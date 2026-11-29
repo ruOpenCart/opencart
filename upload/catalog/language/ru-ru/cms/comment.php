@@ -29,8 +29,8 @@ $_['button_replies']        = 'Показать ответы';
 $_['button_more']           = 'Посмотреть больше ответов...';
 $_['button_login']          = 'Войдите, чтобы оставить комментарий';
 $_['button_login_reply']    = 'Войдите, чтобы ответить';
-$_['button_like']           = 'Like';
-$_['button_dislike']        = 'Dislike';
+$_['button_like']           = 'Нравится';
+$_['button_dislike']        = 'Не нравится';
 
 // Error
 $_['error_article']         = 'Внимание: Статья не найдена!';
