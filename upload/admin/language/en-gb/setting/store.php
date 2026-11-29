@@ -138,3 +138,4 @@ $_['error_image_compare']              = 'Compare Image Size dimensions required
 $_['error_image_wishlist']             = 'Wish List Image Size dimensions required!';
 $_['error_image_cart']                 = 'Cart Image Size dimensions required!';
 $_['error_image_location']             = 'Store Image Size dimensions required!';
+$_['error_store'] = 'Warning: This store cannot be deleted as it has %s orders or subscriptions assigned!';

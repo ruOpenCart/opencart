@@ -31,3 +31,4 @@ $_['error_warning']    = 'Warning: Please check the form carefully for errors!';
 $_['error_permission'] = 'Warning: You do not have permission to modify identifiers!';
 $_['error_name']       = 'Identifier Name must be between 1 and 64 characters!';
 $_['error_code']       = 'Identifier Code must be between 3 and 48 characters!';
+$_['error_exists'] = 'Warning: Identifier code is already in use!';

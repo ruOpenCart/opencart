@@ -76,3 +76,7 @@ $_['error_permission']   = 'Warning: You do not have permission to modify extens
 $_['error_api']          = 'Warning: You must enter your OpenCart API information by clicking the <i class="fa-solid fa-triangle-exclamation"></i> before you can download extensions or make any purchases!';
 $_['error_purchase']     = 'The extension could not be purchased!';
 $_['error_download']     = 'The extension could not be downloaded!';
+$_['error_pin'] = 'Warning: PIN required!';
+$_['error_opencart'] = 'Warning: Enter your OpenCart username and secret in the Marketplace API settings!';
+$_['error_comment'] = 'Warning: Comment could not be added!';
+$_['button_more'] = 'Show more';

@@ -40,3 +40,5 @@ $_['error_mask']               = 'Mask must be between 3 and 128 characters!';
 $_['error_mask_character']     = 'Mask can only use characters a-Z, 0-9, - and _!';
 $_['error_file_type']          = 'Invalid file type!';
 $_['error_product']            = 'Warning: This download cannot be deleted as it is currently assigned to %s products!';
+$_['error_upload'] = 'File could not be uploaded!';
+$_['error_headers_sent'] = 'Error: Headers already sent out!';

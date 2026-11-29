@@ -69,3 +69,4 @@ $_['error_model']         = 'Product Model must be greater than 1 and less than 
 $_['error_quantity']      = 'Return quantity must be at least 1!';
 $_['error_reason']        = 'You must select a return reason!';
 $_['error_action']        = 'You must select a return action!';
+$_['error_return'] = 'Warning: Return could not be found!';

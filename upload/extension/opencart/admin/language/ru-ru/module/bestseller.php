@@ -4,9 +4,9 @@ $_['heading_title']    = 'Хиты продаж';
 
 // Text
 $_['text_extension']   = 'Расширения';
-$_['text_success']     = 'Success: You have modified best sellers module!';
-$_['text_next']        = 'Success: You have modified %s best sellers out of %s!';
-$_['text_edit']        = 'Edit Best Sellers Module';
+$_['text_success']     = 'Успех: Вы изменили модуль хиты продаж!';
+$_['text_next']        = 'Успех: Обновлено %s из %s товаров в хитах продаж!';
+$_['text_edit']        = 'Редактирование модуля хиты продаж';
 $_['text_horizontal']  = 'Горизонтально';
 $_['text_vertical']    = 'Вертикально';
 $_['text_report']      = 'Отчеты';
@@ -24,10 +24,10 @@ $_['entry_height']     = 'Высота изображения';
 $_['entry_status']     = 'Статус';
 
 // Button
-$_['button_sync']      = 'Generate Best Sellers List';
+$_['button_sync']      = 'Сформировать список хитов продаж';
 
 // Error
-$_['error_permission'] = 'Warning: You do not have permission to modify best sellers module!';
+$_['error_permission'] = 'Внимание: У вас нет прав на изменение модуля хиты продаж!';
 $_['error_name']       = 'Название модуля должно быть от 3 до 64 символов!';
 $_['error_width']      = 'Необходимо указать ширину!';
 $_['error_height']     = 'Необходимо указать высоту!';
