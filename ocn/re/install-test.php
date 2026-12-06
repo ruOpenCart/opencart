@@ -15,7 +15,7 @@
  *   - на русской установке у России 89 субъектов;
  *   - ЧПУ включены, .htaccess создан и ссылка с главной в виде ЧПУ открывается (с --no-seo-url — выключены);
  *   - галочка согласия и баннер cookie на русской установке;
- *   - canonical и Open Graph на главной, noindex на поиске;
+ *   - canonical, Open Graph и разметка Organization на главной, noindex на поиске;
  *   - карта сайта, её первая часть и robots.txt.
  * После проверки стенд удаляется; с --keep остаётся открытым на http://localhost:<порт>/.
  *
@@ -233,6 +233,10 @@ try {
 
 		if (!str_contains($body, 'href="' . $base . '" rel="canonical"') || !str_contains($body, 'property="og:site_name"')) {
 			$errors[] = 'на главной нет canonical на корень магазина или Open Graph';
+		}
+
+		if (!str_contains($body, '"@type":"Organization"')) {
+			$errors[] = 'на главной нет разметки Organization';
 		}
 
 		[, $body] = httpGet($base . 'index.php?route=product/search&search=a&language=' . $options['language']);
