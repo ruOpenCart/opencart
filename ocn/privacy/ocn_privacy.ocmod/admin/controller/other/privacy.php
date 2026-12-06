@@ -213,12 +213,12 @@ class Privacy extends \Opencart\System\Engine\Controller {
 				$result['consent_id'],
 				$result['date_added'],
 				$forms[$result['form']] ?? $result['form'],
-				$result['name'],
-				$result['email'],
-				$result['telephone'],
+				$this->csvCell($result['name']),
+				$this->csvCell($result['email']),
+				$this->csvCell($result['telephone']),
 				$result['customer_id'],
 				$result['ip'],
-				$result['user_agent'],
+				$this->csvCell($result['user_agent']),
 				(string)$result['title'],
 				$result['consent_text_id']
 			], ';', '"', '');
@@ -233,6 +233,22 @@ class Privacy extends \Opencart\System\Engine\Controller {
 		$this->response->addHeader('Content-Type: text/csv; charset=utf-8');
 		$this->response->addHeader('Content-Disposition: attachment; filename="consent-' . date('Y-m-d') . '.csv"');
 		$this->response->setOutput($csv);
+	}
+
+	/**
+	 * A value typed by a visitor, safe to open in a spreadsheet: a cell starting with = + - @ is
+	 * read there as a formula, so it gets a leading quote. A telephone number stays as it is.
+	 *
+	 * @param string $value
+	 *
+	 * @return string
+	 */
+	private function csvCell(string $value): string {
+		if ($value !== '' && in_array($value[0], ['=', '+', '-', '@'], true) && !preg_match('/^\+?[0-9 ()-]+$/', $value)) {
+			return "'" . $value;
+		}
+
+		return $value;
 	}
 
 	/**

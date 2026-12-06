@@ -45,19 +45,24 @@ class Consent extends \Opencart\System\Engine\Controller {
 		$result = $this->insertBlock($output, $form['form'], $form['anchor'] ?? '<div class="text-end">', $block);
 
 		if ($result === null) {
-			// A theme with other markup: the form is then accepted without the checkbox.
-			$this->log->write('ocn_privacy: no submit button in #' . $form['form'] . ' of ' . $route . ', the consent checkbox is not shown');
+			// A theme with other markup: the form is accepted without the checkbox while this
+			// is in the cache, and the error log gets a warning once per cache period.
+			if (!$this->cache->get($this->getMissingKey($code))) {
+				$this->log->write('ocn_privacy: no submit button in #' . $form['form'] . ' of ' . $route . ', the consent checkbox is not shown');
+			}
+
+			$this->cache->set($this->getMissingKey($code), 1);
 
 			return;
 		}
 
 		$output = $result;
+
+		$this->session->data['ocn_consent_shown'][$code] = true;
 	}
 
 	/**
 	 * Event: before the controller a form posts to. Without the consent the form gets an error.
-	 *
-	 * The form is checked only if it came with the checkbox (the ocn_consent_form field).
 	 *
 	 * @param string            $route
 	 * @param array<int, mixed> $args
@@ -67,7 +72,7 @@ class Consent extends \Opencart\System\Engine\Controller {
 	public function check(string &$route, array &$args): void {
 		[$code] = $this->getForm($route, 'submit');
 
-		if (!$code || !$this->isShown($code) || !$this->getConsent()) {
+		if (!$code || !$this->isRequired($code) || !$this->getConsent()) {
 			return;
 		}
 
@@ -88,7 +93,7 @@ class Consent extends \Opencart\System\Engine\Controller {
 	public function log(string &$route, array &$args, &$output): void {
 		[$code, $form] = $this->getForm($route, 'submit');
 
-		if (!$code || !$this->isShown($code) || empty($this->request->post['ocn_consent'])) {
+		if (!$code || empty($this->request->post['ocn_consent'])) {
 			return;
 		}
 
@@ -190,14 +195,26 @@ class Consent extends \Opencart\System\Engine\Controller {
 	}
 
 	/**
-	 * Whether the form was sent with the checkbox.
+	 * Whether the form needs the consent. It always does, unless the checkbox could not be added
+	 * to it lately and was not shown to this visitor: a theme with other markup does not lock the form.
 	 *
 	 * @param string $code
 	 *
 	 * @return bool
 	 */
-	private function isShown(string $code): bool {
-		return ($this->request->post['ocn_consent_form'] ?? '') === $code;
+	private function isRequired(string $code): bool {
+		return !empty($this->session->data['ocn_consent_shown'][$code]) || !$this->cache->get($this->getMissingKey($code));
+	}
+
+	/**
+	 * Cache key set while the checkbox cannot be added to the form.
+	 *
+	 * @param string $code
+	 *
+	 * @return string
+	 */
+	private function getMissingKey(string $code): string {
+		return 'ocn_privacy.consent_missing.' . (int)$this->config->get('config_store_id') . '.' . $code;
 	}
 
 	/**

@@ -206,6 +206,16 @@ try {
 		if ($status !== 200 || preg_match('/(Fatal error|Warning:|Notice:)/', $body)) {
 			$errors[] = 'поиск ответил ' . $status . ' или с ошибкой PHP';
 		}
+
+		// Согласие на обработку ПДн (ocn_privacy): галочка в регистрации есть только там, где есть
+		// страница согласия из русских данных установки.
+		[$status, $body] = httpGet($base . 'index.php?route=account/register&language=' . $options['language']);
+		$consent = str_contains($body, 'name="ocn_consent"');
+		$expected = $options['language'] === 'ru-ru';
+
+		if ($status !== 200 || $consent !== $expected) {
+			$errors[] = 'регистрация ответила ' . $status . ', галочка согласия ' . ($consent ? 'есть' : 'нет') . ', ожидалось ' . ($expected ? 'есть' : 'нет');
+		}
 	}
 } finally {
 	if ($options['keep']) {
