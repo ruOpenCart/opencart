@@ -500,11 +500,17 @@ function registerPackageInSql(string $installDir, string $code, array $install, 
 		$maxId = 0;
 
 		foreach ($rows as $row) {
-			$maxId = max($maxId, (int)$row[1]);
-
 			if ($row[6] === $code) {
 				$id = (int)$row[1];
 			}
+		}
+
+		// Новый id — после всех строк, в том числе дописанных для предыдущих пакетов.
+		preg_match_all('/^INSERT INTO `oc_extension_install`.*?\);$/ms', $sql, $statements);
+		preg_match_all($rowPattern, implode("\n", $statements[0]), $all, PREG_SET_ORDER);
+
+		foreach ($all as $row) {
+			$maxId = max($maxId, (int)$row[1]);
 		}
 
 		$append = '';
