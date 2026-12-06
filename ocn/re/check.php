@@ -1,0 +1,252 @@
+<?php
+/**
+ * Проверки собранной русской сборки. build.php вызывает их сам перед упаковкой zip.
+ * Отдельно — по распакованной копии последней сборки:
+ *
+ * php ocn/re/check.php [каталог]   (по умолчанию ocn/re/build/staging)
+ *
+ * Что проверяется:
+ *   - обязательные файлы на месте, удалённые по release.json — отсутствуют;
+ *   - нет локальных файлов: config.php, install.lock, .git, кеш, логи, файлы dev-сервера темы;
+ *   - версия: OCN_RE_VERSION, VERSION ядра и первый заголовок CHANGELOG.md согласованы;
+ *   - архивы пакетов OCN лежат в system/storage/marketplace, код в install.json совпадает;
+ *   - синтаксис всех .php.
+ */
+
+declare(strict_types=1);
+
+if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
+	$reDir = str_replace('\\', '/', realpath(__DIR__));
+	$staging = isset($argv[1]) ? rtrim(str_replace('\\', '/', $argv[1]), '/') : $reDir . '/build/staging';
+
+	if (!is_dir($staging . '/upload')) {
+		fail('Нет ' . $staging . '/upload. Сначала соберите: php ocn/re/build.php');
+	}
+
+	$config = readReleaseConfig($reDir . '/release.json');
+	$version = readReVersion((string)@file_get_contents($staging . '/upload/system/startup.php'));
+	$errors = runChecks($staging, $config, $version, STDOUT);
+
+	if ($errors) {
+		fail("Проверки не прошли:\n  " . implode("\n  ", $errors));
+	}
+
+	exit(0);
+}
+
+/**
+ * @param resource $out
+ * @return list<string> ошибки
+ */
+function runChecks(string $staging, array $config, string $version, $out): array {
+	$upload = $staging . '/upload';
+	$errors = [];
+
+	// Обязательные и удалённые файлы.
+	foreach ($config['required'] as $path) {
+		if (!file_exists($upload . '/' . $path)) {
+			$errors[] = 'нет обязательного файла: ' . $path;
+		}
+	}
+
+	foreach ($config['remove'] as $path) {
+		if (file_exists($upload . '/' . $path)) {
+			$errors[] = 'должен быть удалён: ' . $path;
+		}
+	}
+
+	foreach (array_keys($config['files']) as $name) {
+		if (!is_file($staging . '/' . $name)) {
+			$errors[] = 'нет файла в корне архива: ' . $name;
+		}
+	}
+
+	// Локальные файлы, которым не место в релизе.
+	$php = [];
+	$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($upload, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($iterator as $item) {
+		if (!$item->isFile()) {
+			continue;
+		}
+
+		$relative = substr(str_replace('\\', '/', $item->getPathname()), strlen($upload) + 1);
+		$reason = forbiddenReason($relative);
+
+		if ($reason !== '') {
+			$errors[] = $reason . ': ' . $relative;
+		}
+
+		if (str_ends_with($relative, '.php')) {
+			$php[] = $relative;
+		}
+	}
+
+	// Версии.
+	$core = readCoreVersion((string)@file_get_contents($upload . '/index.php'));
+	$admin = readCoreVersion((string)@file_get_contents($upload . '/admin/index.php'));
+	$changelog = (string)@file_get_contents($staging . '/CHANGELOG.md');
+
+	if ($version === '' || !preg_match('/^\d+\.\d+\.\d+\.\d+\.RE\d+$/', $version)) {
+		$errors[] = 'OCN_RE_VERSION не задана или не в формате 4.1.0.4.RE1: «' . $version . '»';
+	} elseif ($core === '' || !str_starts_with($version, $core . '.RE')) {
+		$errors[] = 'OCN_RE_VERSION ' . $version . ' не соответствует VERSION ядра «' . $core . '»';
+	}
+
+	if ($admin !== $core) {
+		$errors[] = 'VERSION в index.php (' . $core . ') и admin/index.php (' . $admin . ') различаются';
+	}
+
+	if (!preg_match('/^## (\S+)/m', $changelog, $match) || $match[1] !== $version) {
+		$errors[] = 'первый заголовок CHANGELOG.md должен быть «## ' . $version . '»';
+	}
+
+	// Пакеты.
+	foreach ($config['packages'] as $package) {
+		$zip = $upload . '/system/storage/marketplace/' . $package['code'] . '.ocmod.zip';
+
+		if (!is_file($zip)) {
+			$errors[] = 'нет архива пакета: ' . $package['code'];
+			continue;
+		}
+
+		$install = readPackageInstall($zip);
+
+		if ($install === null) {
+			$errors[] = 'в архиве ' . $package['code'] . ' нет читаемого install.json';
+			continue;
+		}
+
+		if (($install['code'] ?? '') !== $package['code']) {
+			$errors[] = 'код в install.json архива ' . $package['code'] . ': «' . ($install['code'] ?? '') . '»';
+		}
+
+		fwrite($out, 'Пакет ' . $package['code'] . ' ' . ($install['version'] ?? '?') . PHP_EOL);
+	}
+
+	// Синтаксис PHP.
+	$broken = 0;
+
+	foreach ($php as $relative) {
+		$code = (string)file_get_contents($upload . '/' . $relative);
+
+		try {
+			PhpToken::tokenize($code, TOKEN_PARSE);
+		} catch (ParseError $e) {
+			$errors[] = 'синтаксис: ' . $relative . ':' . $e->getLine() . ' ' . $e->getMessage();
+			$broken++;
+		}
+	}
+
+	fwrite($out, 'PHP: ' . count($php) . ' файлов, с ошибками синтаксиса: ' . $broken . PHP_EOL);
+	fwrite($out, 'Версия: ' . $version . ', ядро ' . $core . PHP_EOL);
+	fwrite($out, ($errors ? 'Ошибок: ' . count($errors) : 'Проверки пройдены.') . PHP_EOL);
+
+	return $errors;
+}
+
+function forbiddenReason(string $relative): string {
+	$segments = explode('/', $relative);
+	$base = end($segments);
+
+	if (in_array($relative, ['config.php', 'admin/config.php', 'install.lock', '.htaccess'], true)) {
+		return 'локальный файл';
+	}
+
+	if (in_array('.git', $segments, true) || in_array($base, ['.git', '.env', 'hot', 'dev.json'], true)) {
+		return 'файл разработки';
+	}
+
+	foreach (['system/storage/cache/', 'system/storage/logs/', 'system/storage/session/', 'system/storage/upload/', 'system/storage/download/', 'image/cache/'] as $dir) {
+		if (str_starts_with($relative, $dir) && $base !== 'index.html') {
+			return 'данные магазина';
+		}
+	}
+
+	if (str_starts_with($relative, 'extension/ocmod/') && $base !== 'index.html') {
+		return 'кеш окмода';
+	}
+
+	return '';
+}
+
+/**
+ * @return array<string,mixed>|null
+ */
+function readPackageInstall(string $zip): ?array {
+	try {
+		$archive = new PharData($zip);
+
+		if (!isset($archive['install.json'])) {
+			return null;
+		}
+
+		$data = json_decode($archive['install.json']->getContent(), true);
+	} catch (Throwable $e) {
+		return null;
+	}
+
+	return is_array($data) ? $data : null;
+}
+
+function readReVersion(string $startup): string {
+	return preg_match("/define\('OCN_RE_VERSION',\s*'([^']+)'\)/", $startup, $match) ? $match[1] : '';
+}
+
+function readCoreVersion(string $index): string {
+	return preg_match("/define\('VERSION',\s*'([^']+)'\)/", $index, $match) ? $match[1] : '';
+}
+
+/**
+ * @return array{name:string,files:array<string,string>,remove:list<string>,required:list<string>,packages:list<array{code:string,source:string,build:string,zip:string}>}
+ */
+function readReleaseConfig(string $path): array {
+	$data = json_decode((string)@file_get_contents($path), true);
+
+	if (!is_array($data)) {
+		fail('Не удалось прочитать ' . $path);
+	}
+
+	foreach (['name', 'files', 'remove', 'required', 'packages'] as $key) {
+		if (!isset($data[$key])) {
+			fail('В release.json нет ключа ' . $key);
+		}
+	}
+
+	foreach ($data['packages'] as $package) {
+		foreach (['code', 'source', 'build', 'zip'] as $key) {
+			if (!isset($package[$key]) || !is_string($package[$key]) || $package[$key] === '') {
+				fail('В release.json у пакета нет поля ' . $key);
+			}
+		}
+	}
+
+	return $data;
+}
+
+/**
+ * @param list<string> $args
+ */
+function runGit(string $cwd, array $args, bool $trim = true): string {
+	$process = proc_open(array_merge(['git', '-C', $cwd], $args), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+
+	if (!is_resource($process)) {
+		fail('Не удалось запустить git.');
+	}
+
+	$stdout = (string)stream_get_contents($pipes[1]);
+	$stderr = (string)stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	if (proc_close($process) !== 0) {
+		fail('git ' . implode(' ', $args) . ":\n" . trim($stderr));
+	}
+
+	return $trim ? trim($stdout) : $stdout;
+}
+
+function fail(string $message): never {
+	fwrite(STDERR, $message . PHP_EOL);
+	exit(1);
+}

@@ -1,0 +1,421 @@
+<?php
+/**
+ * Собирает архив русской сборки OpenCart: ocn/re/dist/opencart-<версия>.zip.
+ *
+ * Ядро берётся из закоммиченного upload/ (HEAD), а не из рабочего дерева: в архив
+ * не попадут config.php, кеш, install.lock и живые копии пакетов. Пакеты OCN
+ * собираются своими build.php и кладутся в system/storage/marketplace/, откуда их
+ * показывает «Расширения → Установщик». Состав архива задан в release.json.
+ * Версия — константа OCN_RE_VERSION в upload/system/startup.php.
+ *
+ * php ocn/re/build.php [--allow-dirty] [--no-package-build] [--no-check]
+ *
+ *   --allow-dirty       собрать, даже если в исходниках пакетов есть незакоммиченные правки
+ *   --no-package-build  не запускать build.php пакетов, взять готовые zip из их dist/
+ *   --no-check          не проверять результат (check.php)
+ *
+ * Справка: php ocn/re/build.php --help
+ */
+
+declare(strict_types=1);
+
+require __DIR__ . DIRECTORY_SEPARATOR . 'check.php';
+
+$reDir = str_replace('\\', '/', realpath(__DIR__));
+$root = dirname($reDir, 2);
+
+$options = parseBuildOptions(array_slice($argv, 1));
+
+if ($options['help']) {
+	fwrite(STDOUT, helpText());
+	exit(0);
+}
+
+$config = readReleaseConfig($reDir . '/release.json');
+
+$commit = runGit($root, ['rev-parse', 'HEAD']);
+$commitTime = (int)runGit($root, ['show', '-s', '--format=%ct', 'HEAD']);
+$version = readReVersion(runGit($root, ['show', 'HEAD:upload/system/startup.php'], false));
+
+if ($version === '') {
+	fail('В upload/system/startup.php (HEAD) нет константы OCN_RE_VERSION.');
+}
+
+fwrite(STDOUT, "Сборка {$version}, коммит " . substr($commit, 0, 10) . PHP_EOL);
+
+// Исходники пакетов собираются из рабочего дерева, поэтому они должны совпадать с коммитом.
+$dirty = dirtyPackages($root, $config['packages']);
+
+if ($dirty) {
+	$message = "Исходники пакетов не совпадают с HEAD:\n  " . implode("\n  ", $dirty);
+
+	if (!$options['allow-dirty']) {
+		fail($message . "\nЗакоммитьте правки или соберите с --allow-dirty (не для релиза).");
+	}
+
+	fwrite(STDERR, $message . "\nПродолжаю: --allow-dirty." . PHP_EOL);
+}
+
+$buildDir = $reDir . '/build';
+$staging = $buildDir . '/staging';
+$distDir = $reDir . '/dist';
+
+removeTree($staging);
+makeDir($staging . '/upload');
+makeDir($distDir);
+
+// 1. Ядро из HEAD.
+$count = exportUpload($root, $staging . '/upload', $config['remove']);
+fwrite(STDOUT, "Ядро: {$count} файлов из HEAD:upload" . PHP_EOL);
+
+// 2. Пакеты OCN.
+foreach ($config['packages'] as $package) {
+	if (!$options['no-package-build']) {
+		$args = [];
+
+		// Версия пакета из тега его репозитория: так у языкового пакета RE-номер, а не версия OpenCart.
+		if (($package['version'] ?? '') === 'git-tag') {
+			$args[] = '--version=' . runGit($root . '/' . $package['source'], ['describe', '--tags']);
+		}
+
+		fwrite(STDOUT, PHP_EOL . "== {$package['build']} " . implode(' ', $args) . PHP_EOL);
+		runPhp($root, $package['build'], $args);
+	}
+
+	$zip = $root . '/' . $package['zip'];
+
+	if (!is_file($zip)) {
+		fail('Нет архива пакета: ' . $package['zip']);
+	}
+
+	$target = $staging . '/upload/system/storage/marketplace/' . $package['code'] . '.ocmod.zip';
+
+	if (!copy($zip, $target)) {
+		fail('Не удалось скопировать ' . $package['zip']);
+	}
+}
+
+// 3. Файлы в корне архива, тоже из HEAD.
+foreach ($config['files'] as $name => $source) {
+	writeFile($staging . '/' . $name, runGit($root, ['show', 'HEAD:' . $source], false));
+}
+
+// 4. Проверки.
+if (!$options['no-check']) {
+	fwrite(STDOUT, PHP_EOL);
+	$errors = runChecks($staging, $config, $version, STDOUT);
+
+	if ($errors) {
+		fail("Проверки не прошли:\n  " . implode("\n  ", $errors));
+	}
+}
+
+// 5. Архив.
+$zipPath = $distDir . '/' . $config['name'] . '-' . $version . '.zip';
+$entries = writeZipFromDir($staging, $zipPath, $commitTime);
+
+fwrite(STDOUT, PHP_EOL . 'Архив: ' . $zipPath . PHP_EOL);
+fwrite(STDOUT, 'Файлов: ' . $entries . ', размер: ' . round(filesize($zipPath) / 1048576, 1) . ' МБ' . PHP_EOL);
+fwrite(STDOUT, 'SHA-256: ' . hash_file('sha256', $zipPath) . PHP_EOL);
+
+if ($dirty) {
+	fwrite(STDOUT, 'Внимание: собрано с незакоммиченными правками пакетов, для релиза не годится.' . PHP_EOL);
+}
+
+exit(0);
+
+// ---------------------------------------------------------------------------
+
+function helpText(): string {
+	return <<<TXT
+Сборка архива русской сборки OpenCart.
+
+  php ocn/re/build.php [--allow-dirty] [--no-package-build] [--no-check]
+
+  --allow-dirty       собрать, даже если в исходниках пакетов есть незакоммиченные правки
+  --no-package-build  не запускать build.php пакетов, взять готовые zip из их dist/
+  --no-check          не проверять результат
+
+Результат: ocn/re/dist/opencart-<версия>.zip, распакованная копия — ocn/re/build/staging/.
+
+TXT;
+}
+
+/**
+ * @param list<string> $args
+ * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool}
+ */
+function parseBuildOptions(array $args): array {
+	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false];
+
+	foreach ($args as $arg) {
+		$key = ltrim($arg, '-');
+
+		if ($arg === '-h') {
+			$key = 'help';
+		}
+
+		if (!str_starts_with($arg, '-') || !array_key_exists($key, $options)) {
+			fail('Неизвестный аргумент: ' . $arg . "\n" . helpText());
+		}
+
+		$options[$key] = true;
+	}
+
+	return $options;
+}
+
+/**
+ * Пакеты, чьи исходники в рабочем дереве отличаются от HEAD.
+ *
+ * @param list<array{code:string,source:string,build:string,zip:string}> $packages
+ * @return list<string>
+ */
+function dirtyPackages(string $root, array $packages): array {
+	$dirty = [];
+
+	foreach ($packages as $package) {
+		$source = $package['source'];
+		$tree = runGit($root, ['ls-tree', 'HEAD', '--', $source]);
+
+		if (str_starts_with($tree, '160000 ')) {
+			// Сабмодуль: тот же коммит, что записан в форке, и без своих правок.
+			$recorded = preg_split('/\s+/', $tree)[2] ?? '';
+			$actual = runGit($root . '/' . $source, ['rev-parse', 'HEAD']);
+
+			if ($recorded !== $actual) {
+				$dirty[] = $source . ': сабмодуль на ' . substr($actual, 0, 10) . ', в HEAD записан ' . substr($recorded, 0, 10);
+			}
+
+			if (runGit($root . '/' . $source, ['status', '--porcelain']) !== '') {
+				$dirty[] = $source . ': незакоммиченные правки в сабмодуле';
+			}
+
+			continue;
+		}
+
+		if (runGit($root, ['status', '--porcelain', '--untracked-files=all', '--', $source]) !== '') {
+			$dirty[] = $source . ': незакоммиченные или новые файлы';
+		}
+	}
+
+	return $dirty;
+}
+
+/**
+ * Выгружает upload/ из HEAD в $target без файлов из списка remove.
+ * Содержимое берётся из объектов git как есть, без перевода концов строк.
+ *
+ * @param list<string> $remove пути относительно upload/
+ */
+function exportUpload(string $root, string $target, array $remove): int {
+	$list = runGit($root, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD', '--', 'upload'], false);
+	$items = [];
+
+	foreach (explode("\0", rtrim($list, "\0")) as $line) {
+		[$meta, $path] = explode("\t", $line, 2);
+		[$mode, $type, $sha] = explode(' ', $meta);
+
+		if ($type !== 'blob' || $mode === '120000') {
+			fail('В upload/ неожиданный объект (' . $mode . ' ' . $type . '): ' . $path);
+		}
+
+		$relative = substr($path, strlen('upload/'));
+
+		if (isRemoved($relative, $remove)) {
+			continue;
+		}
+
+		$items[] = [$sha, $relative];
+	}
+
+	$process = proc_open(['git', '-C', $root, 'cat-file', '--batch'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
+
+	if (!is_resource($process)) {
+		fail('Не удалось запустить git cat-file.');
+	}
+
+	foreach ($items as [$sha, $relative]) {
+		fwrite($pipes[0], $sha . "\n");
+		fflush($pipes[0]);
+
+		$header = fgets($pipes[1]);
+
+		if ($header === false || !preg_match('/^[0-9a-f]+ blob (\d+)$/', rtrim($header), $match)) {
+			fail('git cat-file вернул неожиданный ответ для ' . $relative);
+		}
+
+		$size = (int)$match[1];
+		$data = $size > 0 ? stream_get_contents($pipes[1], $size) : '';
+
+		if ($data === false || strlen($data) !== $size) {
+			fail('Не удалось прочитать ' . $relative);
+		}
+
+		fread($pipes[1], 1);
+		writeFile($target . '/' . $relative, $data);
+	}
+
+	fclose($pipes[0]);
+	fclose($pipes[1]);
+
+	if (proc_close($process) !== 0) {
+		fail('git cat-file завершился с ошибкой.');
+	}
+
+	return count($items);
+}
+
+/**
+ * @param list<string> $remove
+ */
+function isRemoved(string $relative, array $remove): bool {
+	foreach ($remove as $path) {
+		$path = trim($path, '/');
+
+		if ($relative === $path || str_starts_with($relative, $path . '/')) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * @param list<string> $args
+ */
+function runPhp(string $root, string $script, array $args = []): void {
+	$process = proc_open(array_merge([PHP_BINARY, $script], $args), [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes, $root);
+
+	if (!is_resource($process) || proc_close($process) !== 0) {
+		fail('Сборка пакета не удалась: ' . $script);
+	}
+}
+
+/**
+ * Пишет zip из каталога. Записи отсортированы, время у всех — время коммита,
+ * поэтому повторная сборка того же коммита даёт тот же архив.
+ */
+function writeZipFromDir(string $dir, string $zipPath, int $timestamp): int {
+	$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+	$files = [];
+
+	foreach ($iterator as $item) {
+		if ($item->isFile()) {
+			$files[] = substr(str_replace('\\', '/', $item->getPathname()), strlen($dir) + 1);
+		}
+	}
+
+	sort($files, SORT_STRING);
+
+	if (count($files) > 65535) {
+		fail('Слишком много файлов для zip без ZIP64.');
+	}
+
+	$writer = new ReZipWriter($zipPath, $timestamp);
+
+	foreach ($files as $name) {
+		$data = file_get_contents($dir . '/' . $name);
+
+		if ($data === false) {
+			fail('Не удалось прочитать ' . $name);
+		}
+
+		$writer->add($name, $data);
+	}
+
+	$writer->close();
+
+	return count($files);
+}
+
+final class ReZipWriter {
+	/** @var resource */
+	private $handle;
+	private string $central = '';
+	private int $offset = 0;
+	private int $count = 0;
+	private int $dosTime;
+	private int $dosDate;
+
+	public function __construct(string $path, int $timestamp) {
+		$handle = fopen($path, 'wb');
+
+		if ($handle === false) {
+			fail('Не удалось создать ' . $path);
+		}
+
+		$this->handle = $handle;
+		$time = getdate($timestamp);
+		$this->dosTime = ($time['hours'] << 11) | ($time['minutes'] << 5) | intdiv($time['seconds'], 2);
+		$this->dosDate = (($time['year'] - 1980) << 9) | ($time['mon'] << 5) | $time['mday'];
+	}
+
+	public function add(string $name, string $data): void {
+		$size = strlen($data);
+		$crc = crc32($data);
+		$deflated = $size > 0 ? gzdeflate($data, 9) : false;
+
+		if ($deflated !== false && strlen($deflated) < $size) {
+			$method = 8;
+			$body = $deflated;
+		} else {
+			$method = 0;
+			$body = $data;
+		}
+
+		// Бит 11: имя файла в UTF-8.
+		$flags = 0x0800;
+		$nameLength = strlen($name);
+		$local = pack('VvvvvvVVVvv', 0x04034b50, 20, $flags, $method, $this->dosTime, $this->dosDate, $crc, strlen($body), $size, $nameLength, 0);
+
+		if (fwrite($this->handle, $local . $name . $body) === false) {
+			fail('Не удалось записать zip.');
+		}
+
+		$this->central .= pack('VvvvvvvVVVvvvvvVV', 0x02014b50, (3 << 8) | 20, 20, $flags, $method, $this->dosTime, $this->dosDate, $crc, strlen($body), $size, $nameLength, 0, 0, 0, 0, 0100644 << 16, $this->offset) . $name;
+		$this->offset += strlen($local) + $nameLength + strlen($body);
+		$this->count++;
+	}
+
+	public function close(): void {
+		$eocd = pack('VvvvvVVv', 0x06054b50, 0, 0, $this->count, $this->count, strlen($this->central), $this->offset, 0);
+
+		if (fwrite($this->handle, $this->central . $eocd) === false) {
+			fail('Не удалось записать zip.');
+		}
+
+		fclose($this->handle);
+	}
+}
+
+function makeDir(string $dir): void {
+	if (!is_dir($dir) && !mkdir($dir, 0777, true) && !is_dir($dir)) {
+		fail('Не удалось создать каталог ' . $dir);
+	}
+}
+
+function writeFile(string $path, string $data): void {
+	makeDir(dirname($path));
+
+	if (file_put_contents($path, $data) === false) {
+		fail('Не удалось записать ' . $path);
+	}
+}
+
+function removeTree(string $dir): void {
+	if (!is_dir($dir)) {
+		return;
+	}
+
+	$iterator = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+		RecursiveIteratorIterator::CHILD_FIRST
+	);
+
+	foreach ($iterator as $item) {
+		$item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+	}
+
+	rmdir($dir);
+}

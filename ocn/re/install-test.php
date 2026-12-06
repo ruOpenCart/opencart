@@ -1,0 +1,181 @@
+<?php
+/**
+ * Чистая установка архива сборки в Docker и проверка, что магазин открывается.
+ *
+ * php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--port=8095] [--keep]
+ *
+ * По умолчанию берётся ocn/re/dist/opencart-<OCN_RE_VERSION>.zip. Архив распаковывается
+ * в ocn/re/build/install-test, поднимается отдельный проект ocn-re-install-test
+ * (MySQL 5.7 и образ из tools/), установка идёт через install/cli_install.php.
+ * Проверяется: витрина и админка отвечают 200 без PHP-ошибок, в базе нужный язык.
+ * После проверки стенд удаляется; с --keep остаётся открытым на http://localhost:<порт>/.
+ */
+
+declare(strict_types=1);
+
+require __DIR__ . DIRECTORY_SEPARATOR . 'check.php';
+
+$reDir = str_replace('\\', '/', realpath(__DIR__));
+$root = dirname($reDir, 2);
+$compose = $reDir . '/install-test/compose.yml';
+$target = $reDir . '/build/install-test';
+
+$options = ['zip' => '', 'language' => 'ru-ru', 'port' => '8095', 'keep' => false];
+
+foreach (array_slice($argv, 1) as $arg) {
+	if ($arg === '--keep') {
+		$options['keep'] = true;
+	} elseif (preg_match('/^--(language|port)=(.+)$/', $arg, $match)) {
+		$options[$match[1]] = $match[2];
+	} elseif (!str_starts_with($arg, '-') && $options['zip'] === '') {
+		$options['zip'] = $arg;
+	} else {
+		fail("Неизвестный аргумент: {$arg}\nphp ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--port=8095] [--keep]");
+	}
+}
+
+if (!preg_match('/^[a-z]{2}-[a-z]{2}$/', $options['language']) || !ctype_digit($options['port'])) {
+	fail('Язык в виде ru-ru, порт — число.');
+}
+
+if ($options['zip'] === '') {
+	$version = readReVersion((string)file_get_contents($root . '/upload/system/startup.php'));
+	$options['zip'] = $reDir . '/dist/opencart-' . $version . '.zip';
+}
+
+if (!is_file($options['zip'])) {
+	fail('Нет архива ' . $options['zip'] . '. Сначала: php ocn/re/build.php');
+}
+
+putenv('RE_TEST_PORT=' . $options['port']);
+$base = 'http://localhost:' . $options['port'] . '/';
+
+// Стенд прошлого запуска мог остаться.
+docker(['compose', '-f', $compose, 'down', '-v', '--remove-orphans'], false);
+
+fwrite(STDOUT, 'Распаковка ' . basename($options['zip']) . PHP_EOL);
+clearDir($target);
+(new PharData($options['zip']))->extractTo($target, null, true);
+
+if (!is_file($target . '/upload/install/cli_install.php')) {
+	fail('В архиве нет upload/install/cli_install.php');
+}
+
+fwrite(STDOUT, 'Запуск стенда' . PHP_EOL);
+docker(['compose', '-f', $compose, 'up', '-d', '--wait']);
+
+$errors = [];
+
+try {
+	$install = implode(' && ', [
+		'cd /var/www/html',
+		'cp config-dist.php config.php',
+		'cp admin/config-dist.php admin/config.php',
+		'php install/cli_install.php install --username admin --password admin --email email@example.com'
+			. ' --http_server ' . $base . ' --language ' . $options['language']
+			. ' --db_driver mysqli --db_hostname db --db_username root --db_password opencart'
+			. ' --db_database opencart --db_port 3306 --db_prefix oc_',
+		'chown -R www-data:www-data system/storage image',
+	]);
+
+	$output = docker(['compose', '-f', $compose, 'exec', '-T', 'web', 'bash', '-c', $install], false);
+	fwrite(STDOUT, trim($output) . PHP_EOL);
+
+	if (!str_contains($output, 'SUCCESS')) {
+		$errors[] = 'установка не прошла';
+	} else {
+		foreach (['' => 'витрина', 'admin/' => 'админка'] as $path => $label) {
+			[$status, $body] = httpGet($base . $path);
+			$title = preg_match('#<title>([^<]*)</title>#u', $body, $match) ? trim($match[1]) : '';
+			fwrite(STDOUT, $label . ': ' . $status . ' «' . $title . '»' . PHP_EOL);
+
+			if ($status !== 200) {
+				$errors[] = $label . ' ответила ' . $status;
+			}
+
+			if (preg_match('/(Fatal error|Parse error|Warning:|Notice:|Deprecated:)/', $body, $match)) {
+				$errors[] = $label . ': на странице «' . $match[1] . '»';
+			}
+		}
+
+		$sql = "SELECT code, extension, status FROM oc_language;"
+			. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_currency','config_timezone');";
+		$db = docker(['compose', '-f', $compose, 'exec', '-T', 'db', 'mysql', '-uroot', '-popencart', 'opencart', '-e', $sql], false);
+		fwrite(STDOUT, trim(preg_replace('/^mysql: \[Warning\].*$/m', '', $db)) . PHP_EOL);
+
+		if (!preg_match('/^' . preg_quote($options['language'], '/') . '\t/m', $db)) {
+			$errors[] = 'в oc_language нет ' . $options['language'];
+		}
+	}
+} finally {
+	if ($options['keep']) {
+		fwrite(STDOUT, PHP_EOL . 'Стенд оставлен: ' . $base . ' (admin / admin).' . PHP_EOL);
+		fwrite(STDOUT, 'Остановить: docker compose -f ocn/re/install-test/compose.yml down -v' . PHP_EOL);
+	} else {
+		docker(['compose', '-f', $compose, 'down', '-v'], false);
+	}
+}
+
+if ($errors) {
+	fail("Проверка установки не прошла:\n  " . implode("\n  ", $errors));
+}
+
+fwrite(STDOUT, 'Установка прошла.' . PHP_EOL);
+exit(0);
+
+// ---------------------------------------------------------------------------
+
+/**
+ * @param list<string> $args
+ */
+function docker(array $args, bool $strict = true): string {
+	$process = proc_open(array_merge(['docker'], $args), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+
+	if (!is_resource($process)) {
+		fail('Не удалось запустить docker.');
+	}
+
+	$stdout = (string)stream_get_contents($pipes[1]);
+	$stderr = (string)stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	$code = proc_close($process);
+
+	if ($strict && $code !== 0) {
+		fail('docker ' . implode(' ', array_slice($args, 0, 4)) . ":\n" . trim($stderr));
+	}
+
+	return $stdout . $stderr;
+}
+
+/**
+ * @return array{0:int,1:string}
+ */
+function httpGet(string $url): array {
+	$context = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 60]]);
+	$body = @file_get_contents($url, false, $context);
+	$status = 0;
+
+	foreach ($http_response_header ?? [] as $header) {
+		if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $match)) {
+			$status = (int)$match[1];
+		}
+	}
+
+	return [$status, (string)$body];
+}
+
+function clearDir(string $dir): void {
+	if (is_dir($dir)) {
+		$iterator = new RecursiveIteratorIterator(
+			new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+			RecursiveIteratorIterator::CHILD_FIRST
+		);
+
+		foreach ($iterator as $item) {
+			$item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+		}
+	} elseif (!mkdir($dir, 0777, true) && !is_dir($dir)) {
+		fail('Не удалось создать ' . $dir);
+	}
+}

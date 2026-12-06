@@ -1,0 +1,33 @@
+{
+	"name": "opencart",
+	"files": {
+		"LICENSE.md": "LICENSE.md",
+		"CHANGELOG.md": "ocn/re/CHANGELOG.md"
+	},
+	"remove": [
+		"system/storage/marketplace/oc_language_example.ocmod.zip",
+		"system/storage/marketplace/oc_ocmod_example.ocmod.zip",
+		"system/storage/marketplace/oc_payment_example.ocmod.zip",
+		"system/storage/marketplace/oc_theme_example.ocmod.zip",
+		"install/language/fr-fr",
+		"install/opencart-fr-fr.sql"
+	],
+	"required": [
+		"index.php",
+		"admin/index.php",
+		"install/index.php",
+		"install/opencart-ru-ru.sql",
+		"install/opencart-en-gb.sql",
+		"install/language/ru-ru/default.php",
+		"install/language/en-gb/default.php"
+	],
+	"packages": [
+		{
+			"code": "ocn_language_russian",
+			"source": "ocn/language",
+			"build": "ocn/language/build.php",
+			"zip": "ocn/language/dist/ocn_language_russian.ocmod.zip",
+			"version": "git-tag"
+		}
+	]
+}
