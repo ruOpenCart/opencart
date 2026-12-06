@@ -3,9 +3,12 @@ namespace Opencart\Admin\Controller\Extension\OcnPrivacy\Other;
 /**
  * Class Privacy
  *
- * Connection to opencart.com. While it is off, the admin sends nothing to opencart.com:
- * the marketplace and the upgrade check show a notice instead, the promotion block in the
- * extension lists is skipped.
+ * Connection to opencart.com and the consent to the processing of personal data.
+ *
+ * While the connection is off, the admin sends nothing to opencart.com: the marketplace and the
+ * upgrade check show a notice instead, the promotion block in the extension lists is skipped.
+ * The consent checkbox itself is added to the storefront forms by catalog/controller/other/consent.php;
+ * here are its settings and the consent log.
  *
  * @package Opencart\Admin\Controller\Extension\OcnPrivacy\Other
  */
@@ -39,9 +42,23 @@ class Privacy extends \Opencart\System\Engine\Controller {
 
 		$data['save'] = $this->url->link('extension/ocn_privacy/other/privacy.save', 'user_token=' . $this->session->data['user_token']);
 		$data['back'] = $this->url->link('marketplace/extension', 'user_token=' . $this->session->data['user_token'] . '&type=other');
+		$data['consent'] = $this->url->link('extension/ocn_privacy/other/privacy.consent', 'user_token=' . $this->session->data['user_token']);
+		$data['export'] = $this->url->link('extension/ocn_privacy/other/privacy.export', 'user_token=' . $this->session->data['user_token']);
 
 		$data['other_privacy_status'] = $this->config->get('other_privacy_status');
 		$data['other_privacy_opencart'] = $this->config->get('other_privacy_opencart');
+		$data['other_privacy_consent_status'] = $this->config->get('other_privacy_consent_status');
+		$data['other_privacy_consent_information_id'] = (int)$this->config->get('other_privacy_consent_information_id');
+		$data['other_privacy_policy_information_id'] = (int)$this->config->get('other_privacy_policy_information_id');
+		$data['other_privacy_consent_form'] = (array)$this->config->get('other_privacy_consent_form');
+
+		$this->load->model('catalog/information');
+
+		$data['informations'] = $this->model_catalog_information->getInformations();
+
+		$data['forms'] = $this->getForms();
+
+		$data['consent_list'] = $this->getConsentList();
 
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
@@ -61,15 +78,29 @@ class Privacy extends \Opencart\System\Engine\Controller {
 		$json = [];
 
 		if (!$this->user->hasPermission('modify', 'extension/ocn_privacy/other/privacy')) {
-			$json['error'] = $this->language->get('error_permission');
+			$json['error']['warning'] = $this->language->get('error_permission');
+		}
+
+		$consent_status = !empty($this->request->post['other_privacy_consent_status']);
+		$consent_information_id = (int)($this->request->post['other_privacy_consent_information_id'] ?? 0);
+
+		if (!$json && $consent_status && !$consent_information_id) {
+			$json['error']['warning'] = $this->language->get('error_consent_information');
+			$json['error']['consent_information'] = $this->language->get('error_consent_information');
 		}
 
 		if (!$json) {
+			$forms = array_values(array_intersect(array_keys($this->getForms()), (array)($this->request->post['other_privacy_consent_form'] ?? [])));
+
 			$this->load->model('setting/setting');
 
 			$this->model_setting_setting->editSetting('other_privacy', [
-				'other_privacy_status'   => !empty($this->request->post['other_privacy_status']) ? '1' : '0',
-				'other_privacy_opencart' => !empty($this->request->post['other_privacy_opencart']) ? '1' : '0'
+				'other_privacy_status'                 => !empty($this->request->post['other_privacy_status']) ? '1' : '0',
+				'other_privacy_opencart'               => !empty($this->request->post['other_privacy_opencart']) ? '1' : '0',
+				'other_privacy_consent_status'         => $consent_status ? '1' : '0',
+				'other_privacy_consent_information_id' => (string)$consent_information_id,
+				'other_privacy_policy_information_id'  => (string)(int)($this->request->post['other_privacy_policy_information_id'] ?? 0),
+				'other_privacy_consent_form'           => $forms
 			]);
 
 			// Promotion blocks fetched while the connection was on stay in the cache for a day.
@@ -80,6 +111,177 @@ class Privacy extends \Opencart\System\Engine\Controller {
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
+	}
+
+	/**
+	 * Consent log list, for AJAX.
+	 *
+	 * @return void
+	 */
+	public function consent(): void {
+		$this->load->language('extension/ocn_privacy/other/privacy');
+
+		$this->response->setOutput($this->getConsentList());
+	}
+
+	/**
+	 * Consent log list.
+	 *
+	 * @return string
+	 */
+	private function getConsentList(): string {
+		$filter = $this->getFilter();
+		$page = max(1, (int)($this->request->get['page'] ?? 1));
+		$limit = 20;
+
+		$this->load->model('extension/ocn_privacy/other/privacy');
+
+		$this->model_extension_ocn_privacy_other_privacy->install();
+
+		$forms = $this->getForms();
+
+		$data['consents'] = [];
+
+		$results = $this->model_extension_ocn_privacy_other_privacy->getConsents($filter + ['start' => ($page - 1) * $limit, 'limit' => $limit]);
+
+		foreach ($results as $result) {
+			$data['consents'][] = [
+				'date_added' => date($this->language->get('datetime_format'), strtotime($result['date_added'])),
+				'form'       => $forms[$result['form']] ?? $result['form'],
+				'name'       => $result['name'],
+				'email'      => $result['email'],
+				'telephone'  => $result['telephone'],
+				'ip'         => $result['ip'],
+				'user_agent' => $result['user_agent'],
+				'customer'   => $result['customer_id'] ? $this->url->link('customer/customer.form', 'user_token=' . $this->session->data['user_token'] . '&customer_id=' . $result['customer_id']) : '',
+				'title'      => (string)$result['title'],
+				'text'       => $this->url->link('extension/ocn_privacy/other/privacy.text', 'user_token=' . $this->session->data['user_token'] . '&consent_text_id=' . $result['consent_text_id'])
+			];
+		}
+
+		$total = $this->model_extension_ocn_privacy_other_privacy->getTotalConsents($filter);
+
+		$url = $this->getFilterUrl($filter);
+
+		$data['pagination'] = $this->load->controller('common/pagination', [
+			'total' => $total,
+			'page'  => $page,
+			'limit' => $limit,
+			'url'   => $this->url->link('extension/ocn_privacy/other/privacy.consent', 'user_token=' . $this->session->data['user_token'] . $url . '&page={page}')
+		]);
+
+		$data['results'] = sprintf($this->language->get('text_pagination'), $total ? (($page - 1) * $limit) + 1 : 0, ((($page - 1) * $limit) > ($total - $limit)) ? $total : ((($page - 1) * $limit) + $limit), $total, ceil($total / $limit));
+
+		return $this->load->view('extension/ocn_privacy/other/privacy_consent', $data);
+	}
+
+	/**
+	 * Consent log as CSV, with the current filter.
+	 *
+	 * @return void
+	 */
+	public function export(): void {
+		$this->load->language('extension/ocn_privacy/other/privacy');
+
+		$this->load->model('extension/ocn_privacy/other/privacy');
+
+		$this->model_extension_ocn_privacy_other_privacy->install();
+
+		$forms = $this->getForms();
+
+		$output = fopen('php://temp', 'r+');
+
+		// Excel opens a CSV with a BOM as UTF-8.
+		fwrite($output, "\xEF\xBB\xBF");
+
+		fputcsv($output, [
+			$this->language->get('column_consent_id'),
+			$this->language->get('column_date_added'),
+			$this->language->get('column_form'),
+			$this->language->get('column_name'),
+			$this->language->get('column_email'),
+			$this->language->get('column_telephone'),
+			$this->language->get('column_customer_id'),
+			$this->language->get('column_ip'),
+			$this->language->get('column_user_agent'),
+			$this->language->get('column_text'),
+			$this->language->get('column_consent_text_id')
+		], ';', '"', '');
+
+		foreach ($this->model_extension_ocn_privacy_other_privacy->getConsents($this->getFilter()) as $result) {
+			fputcsv($output, [
+				$result['consent_id'],
+				$result['date_added'],
+				$forms[$result['form']] ?? $result['form'],
+				$result['name'],
+				$result['email'],
+				$result['telephone'],
+				$result['customer_id'],
+				$result['ip'],
+				$result['user_agent'],
+				(string)$result['title'],
+				$result['consent_text_id']
+			], ';', '"', '');
+		}
+
+		rewind($output);
+
+		$csv = (string)stream_get_contents($output);
+
+		fclose($output);
+
+		$this->response->addHeader('Content-Type: text/csv; charset=utf-8');
+		$this->response->addHeader('Content-Disposition: attachment; filename="consent-' . date('Y-m-d') . '.csv"');
+		$this->response->setOutput($csv);
+	}
+
+	/**
+	 * Text a consent was given to: the checkbox label and the consent page as they were then.
+	 *
+	 * @return void
+	 */
+	public function text(): void {
+		$this->load->language('extension/ocn_privacy/other/privacy');
+
+		$this->load->model('extension/ocn_privacy/other/privacy');
+
+		$this->model_extension_ocn_privacy_other_privacy->install();
+
+		$text_info = $this->model_extension_ocn_privacy_other_privacy->getConsentText((int)($this->request->get['consent_text_id'] ?? 0));
+
+		$this->document->setTitle($this->language->get('text_consent_text'));
+
+		$data['breadcrumbs'] = [];
+
+		$data['breadcrumbs'][] = [
+			'text' => $this->language->get('text_home'),
+			'href' => $this->url->link('common/dashboard', 'user_token=' . $this->session->data['user_token'])
+		];
+
+		$data['breadcrumbs'][] = [
+			'text' => $this->language->get('heading_title'),
+			'href' => $this->url->link('extension/ocn_privacy/other/privacy', 'user_token=' . $this->session->data['user_token'])
+		];
+
+		if ($text_info) {
+			$data['date_added'] = date($this->language->get('datetime_format'), strtotime($text_info['date_added']));
+			$data['label'] = nl2br(htmlspecialchars($text_info['label'], ENT_QUOTES, 'UTF-8'));
+			$data['title'] = $text_info['title'];
+			$data['description'] = $text_info['description'];
+		} else {
+			$data['date_added'] = '';
+			$data['label'] = '';
+			$data['title'] = '';
+			$data['description'] = '';
+		}
+
+		$data['back'] = $this->url->link('extension/ocn_privacy/other/privacy', 'user_token=' . $this->session->data['user_token']);
+
+		$data['header'] = $this->load->controller('common/header');
+		$data['column_left'] = $this->load->controller('common/column_left');
+		$data['footer'] = $this->load->controller('common/footer');
+
+		$this->response->setOutput($this->load->view('extension/ocn_privacy/other/privacy_text', $data));
 	}
 
 	/**
@@ -103,15 +305,34 @@ class Privacy extends \Opencart\System\Engine\Controller {
 			$this->model_setting_event->addEvent($event);
 		}
 
+		$settings = $config['ocn_privacy_settings'];
+
+		// The page ids in the defaults are those of the Russian Edition install data.
+		$this->load->model('catalog/information');
+
+		foreach (['other_privacy_consent_information_id', 'other_privacy_policy_information_id'] as $key) {
+			if (!defined('OCN_RE_VERSION') || !$this->model_catalog_information->getInformation((int)$settings[$key])) {
+				$settings[$key] = '0';
+			}
+		}
+
+		if (!$settings['other_privacy_consent_information_id']) {
+			$settings['other_privacy_consent_status'] = '0';
+		}
+
 		$this->load->model('setting/setting');
 
-		$this->model_setting_setting->editSetting('other_privacy', $config['ocn_privacy_settings']);
+		$this->model_setting_setting->editSetting('other_privacy', $settings);
+
+		$this->load->model('extension/ocn_privacy/other/privacy');
+
+		$this->model_extension_ocn_privacy_other_privacy->install();
 	}
 
 	/**
 	 * Uninstall
 	 *
-	 * The settings are removed by Extensions > Extensions > Other.
+	 * The settings are removed by Extensions > Extensions > Other. The consent log is kept.
 	 *
 	 * @return void
 	 */
@@ -215,7 +436,58 @@ class Privacy extends \Opencart\System\Engine\Controller {
 	}
 
 	/**
-	 * Events and default settings, shared with the release build.
+	 * Forms with the consent checkbox: code => name.
+	 *
+	 * @return array<string, string>
+	 */
+	private function getForms(): array {
+		$forms = [];
+
+		foreach (array_keys($this->getPackageConfig()['ocn_privacy_consent_forms']) as $code) {
+			$forms[$code] = $this->language->get('text_form_' . $code);
+		}
+
+		return $forms;
+	}
+
+	/**
+	 * @return array<string, string>
+	 */
+	private function getFilter(): array {
+		$filter = [];
+
+		foreach (['filter_customer', 'filter_form', 'filter_date_from', 'filter_date_to'] as $key) {
+			$filter[$key] = isset($this->request->get[$key]) ? trim((string)$this->request->get[$key]) : '';
+		}
+
+		foreach (['filter_date_from', 'filter_date_to'] as $key) {
+			if ($filter[$key] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $filter[$key])) {
+				$filter[$key] = '';
+			}
+		}
+
+		return $filter;
+	}
+
+	/**
+	 * @param array<string, string> $filter
+	 *
+	 * @return string
+	 */
+	private function getFilterUrl(array $filter): string {
+		$url = '';
+
+		foreach ($filter as $key => $value) {
+			if ($value !== '') {
+				$url .= '&' . $key . '=' . urlencode(html_entity_decode($value, ENT_QUOTES, 'UTF-8'));
+			}
+		}
+
+		return $url;
+	}
+
+	/**
+	 * Events, forms and default settings, shared with the storefront and the release build.
 	 *
 	 * @return array<string, mixed>
 	 */
