@@ -13,7 +13,8 @@
  *   - в базе нужный язык;
  *   - включены выбранные страны, демо-товары есть или их нет;
  *   - на русской установке у России 89 субъектов;
- *   - ЧПУ включены, .htaccess создан и ссылка с главной в виде ЧПУ открывается (с --no-seo-url — выключены);
+ *   - ЧПУ включены, .htaccess создан и ссылка с главной в виде ЧПУ открывается, адрес через index.php
+ *     переадресуется на ЧПУ (с --no-seo-url — выключены);
  *   - галочка согласия и баннер cookie на русской установке;
  *   - canonical, Open Graph и разметка Organization на главной, noindex на поиске;
  *   - карта сайта, её первая часть и robots.txt.
@@ -201,6 +202,14 @@ try {
 					$errors[] = 'ЧПУ ' . $link . ' ответила ' . $status;
 				}
 			}
+
+			// Маршрутизатор ЧПУ (ocn_seo): адрес через index.php переадресуется на ЧПУ страницы.
+			[$status, $location] = httpRedirect($base . 'index.php?route=information/information&information_id=1');
+			fwrite(STDOUT, '301: ' . $status . ' ' . $location . PHP_EOL);
+
+			if ($status !== 301 || !str_starts_with($location, $base) || str_contains($location, 'route=') || httpGet($location)[0] !== 200) {
+				$errors[] = 'index.php?route=information/information ответил ' . $status . ' ' . $location . ', ожидалась 301 на открывающийся ЧПУ';
+			}
 		}
 
 		// Поиск по каталогу работает и с демо-данными, и без них.
@@ -326,6 +335,26 @@ function httpGet(string $url): array {
 	}
 
 	return [$status, (string)$body];
+}
+
+/**
+ * Код ответа и Location без перехода по переадресации.
+ */
+function httpRedirect(string $url): array {
+	$context = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 60, 'follow_location' => 0]]);
+	@file_get_contents($url, false, $context);
+	$status = 0;
+	$location = '';
+
+	foreach ($http_response_header ?? [] as $header) {
+		if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $match)) {
+			$status = (int)$match[1];
+		} elseif (stripos($header, 'Location:') === 0) {
+			$location = trim(substr($header, 9));
+		}
+	}
+
+	return [$status, $location];
 }
 
 function clearDir(string $dir): void {
