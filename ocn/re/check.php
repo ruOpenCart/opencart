@@ -126,6 +126,10 @@ function runChecks(string $staging, array $config, string $version, $out): array
 		if (!empty($package['preinstall'])) {
 			$errors = array_merge($errors, checkPreinstalled($upload, $package['code'], (string)($install['version'] ?? '')));
 		}
+
+		if (isset($package['enable'])) {
+			$errors = array_merge($errors, checkEnabled($upload, $package['code'], $package['enable']['type'], $package['enable']['code']));
+		}
 	}
 
 	// Синтаксис PHP.
@@ -178,6 +182,33 @@ function checkPreinstalled(string $upload, string $code, string $version): array
 
 		if (!str_contains($sql, '(' . $match[1] . ", '" . $code . "')")) {
 			$errors[] = $name . ': нет oc_extension_path для ' . $code;
+		}
+	}
+
+	return $errors;
+}
+
+/**
+ * Включённое расширение пакета: в каждом установочном SQL есть строка oc_extension
+ * и права группы Administrator на его маршрут.
+ *
+ * @return list<string>
+ */
+function checkEnabled(string $upload, string $code, string $type, string $extension): array {
+	$errors = [];
+	$row = "('" . $code . "', '" . $type . "', '" . $extension . "')";
+	$route = str_replace(['\\', '"'], ['\\\\', '\\"'], (string)json_encode('extension/' . $code . '/' . $type . '/' . $extension));
+
+	foreach (glob($upload . '/install/opencart-*.sql') ?: [] as $file) {
+		$sql = (string)file_get_contents($file);
+		$name = basename($file);
+
+		if (!str_contains($sql, $row)) {
+			$errors[] = $name . ': нет oc_extension ' . $row;
+		}
+
+		if (substr_count($sql, $route) !== 2) {
+			$errors[] = $name . ': права Administrator на ' . $code . '/' . $type . '/' . $extension . ' не в access и modify';
 		}
 	}
 
@@ -253,12 +284,25 @@ function readReleaseConfig(string $path): array {
 	}
 
 	foreach ($data['packages'] as $package) {
-		// Пакет либо из дерева сабмодуля (tree), либо собирается своим build.php в zip.
+		// Пакет либо из закоммиченного дерева (tree), либо собирается своим build.php в zip.
 		$keys = isset($package['tree']) ? ['code', 'source', 'tree'] : ['code', 'source', 'build', 'zip'];
 
 		foreach ($keys as $key) {
 			if (!isset($package[$key]) || !is_string($package[$key]) || $package[$key] === '') {
 				fail('В release.json у пакета нет поля ' . $key);
+			}
+		}
+
+		// Включённое расширение пакета: только у предустановленного.
+		if (isset($package['enable'])) {
+			if (empty($package['preinstall'])) {
+				fail('В release.json enable у пакета ' . $package['code'] . ' без preinstall.');
+			}
+
+			foreach (['type', 'code', 'config'] as $key) {
+				if (!isset($package['enable'][$key]) || !is_string($package['enable'][$key]) || !preg_match('/^[a-z0-9_\/.]+$/', $package['enable'][$key])) {
+					fail('В release.json у enable пакета ' . $package['code'] . ' нет поля ' . $key);
+				}
 			}
 		}
 	}

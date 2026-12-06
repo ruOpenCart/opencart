@@ -4,10 +4,13 @@
  *
  * Ядро берётся из закоммиченного upload/ (HEAD), а не из рабочего дерева: в архив
  * не попадут config.php, кеш, install.lock и живые копии пакетов. Пакет с ключом tree
- * упаковывается из дерева сабмодуля того коммита, что записан в HEAD форка (для релиза
- * дерево должно совпадать с тегом версии из его install.json), остальные собираются
- * своими build.php. Архивы кладутся в system/storage/marketplace/, откуда их
- * показывает «Расширения → Установщик». Состав архива задан в release.json.
+ * упаковывается из закоммиченного дерева: у сабмодуля — из коммита, что записан в HEAD
+ * форка (для релиза дерево должно совпадать с тегом версии из его install.json), у
+ * каталога форка — из HEAD. Остальные собираются своими build.php. Архивы кладутся в
+ * system/storage/marketplace/, откуда их показывает «Расширения → Установщик».
+ * Пакет с preinstall сразу разложен в extension/ и записан в установочные SQL, а с
+ * enable ещё и включено его расширение (oc_extension, права, события, настройки).
+ * Состав архива задан в release.json.
  * Версия — константа OCN_RE_VERSION в upload/system/startup.php.
  *
  * php ocn/re/build.php [--allow-dirty] [--no-package-build] [--no-check]
@@ -105,6 +108,12 @@ foreach ($config['packages'] as $package) {
 		$paths = preinstallPackage($staging . '/upload', $package['code'], $zip);
 		$patched = registerPackageInSql($staging . '/upload/install', $package['code'], $install, $paths, $commitTime);
 		fwrite(STDOUT, 'Пакет ' . $package['code'] . ' предустановлен: путей ' . count($paths) . ', SQL: ' . implode(', ', $patched) . PHP_EOL);
+
+		// Расширение пакета сразу включено: как после «Установить» в списке расширений.
+		if (isset($package['enable'])) {
+			$rows = enablePackageInSql($staging . '/upload', $package['code'], $package['enable']);
+			fwrite(STDOUT, 'Расширение ' . $package['enable']['type'] . '/' . $package['enable']['code'] . ' включено: ' . $rows . PHP_EOL);
+		}
 	}
 }
 
@@ -140,8 +149,10 @@ exit(0);
 // ---------------------------------------------------------------------------
 
 /**
- * Пакет из дерева $package['tree'] того коммита сабмодуля $package['source'], что записан в HEAD форка.
- * Версия — из install.json этого дерева. Для релиза тег с этой версией должен указывать на то же дерево.
+ * Пакет из дерева $package['tree'] в $package['source'], закоммиченного в HEAD форка.
+ * Если source — сабмодуль, дерево берётся из того коммита сабмодуля, что записан в форке,
+ * и для релиза тег с версией из install.json должен указывать на то же дерево.
+ * Если source — обычный каталог форка, дерево берётся из HEAD форка.
  *
  * @param array<string, mixed> $package
  * @return array{0:string,1:string} путь к zip и описание расхождения с тегом (пусто, если его нет)
@@ -150,18 +161,20 @@ function buildTreePackage(string $root, array $package, string $outDir, int $tim
 	$source = $package['source'];
 	$tree = trim($package['tree'], '/');
 	$link = runGit($root, ['ls-tree', 'HEAD', '--', $source]);
+	$submodule = str_starts_with($link, '160000 ');
 
-	if (!str_starts_with($link, '160000 ')) {
-		fail($source . ' в HEAD не сабмодуль.');
+	if (!$submodule && !str_starts_with($link, '040000 ')) {
+		fail($source . ' в HEAD нет: ни сабмодуля, ни каталога.');
 	}
 
-	$commit = preg_split('/\s+/', $link)[2] ?? '';
-	$repo = $root . '/' . $source;
+	$commit = $submodule ? (preg_split('/\s+/', $link)[2] ?? '') : runGit($root, ['rev-parse', 'HEAD']);
+	$repo = $submodule ? $root . '/' . $source : $root;
+	$prefix = $submodule ? $tree : $source . '/' . $tree;
 	$stage = $outDir . '/' . $package['code'];
 
 	removeTree($stage);
 	makeDir($stage);
-	exportTree($repo, $commit, $tree, $stage, []);
+	exportTree($repo, $commit, $prefix, $stage, []);
 
 	$install = json_decode((string)file_get_contents($stage . '/install.json'), true);
 	$version = is_array($install) ? (string)($install['version'] ?? '') : '';
@@ -170,14 +183,18 @@ function buildTreePackage(string $root, array $package, string $outDir, int $tim
 		fail($source . '/' . $tree . '/install.json: нет версии или код не ' . $package['code']);
 	}
 
-	// Дерево пакета должно совпадать с деревом под тегом этой версии.
+	// Дерево пакета из сабмодуля должно совпадать с деревом под тегом этой версии.
+	// Пакет в каталоге форка версионируется вместе с форком.
 	$problem = '';
-	$tagged = runGit($repo, ['tag', '--list', $version]) === $version ? runGit($repo, ['rev-parse', 'refs/tags/' . $version . '^{commit}']) : '';
 
-	if ($tagged === '') {
-		$problem = $source . ': нет тега ' . $version . ' (версия из install.json)';
-	} elseif (runGit($repo, ['rev-parse', $tagged . ':' . $tree]) !== runGit($repo, ['rev-parse', $commit . ':' . $tree])) {
-		$problem = $source . ': ' . $tree . ' в коммите ' . substr($commit, 0, 10) . ' отличается от тега ' . $version;
+	if ($submodule) {
+		$tagged = runGit($repo, ['tag', '--list', $version]) === $version ? runGit($repo, ['rev-parse', 'refs/tags/' . $version . '^{commit}']) : '';
+
+		if ($tagged === '') {
+			$problem = $source . ': нет тега ' . $version . ' (версия из install.json)';
+		} elseif (runGit($repo, ['rev-parse', $tagged . ':' . $tree]) !== runGit($repo, ['rev-parse', $commit . ':' . $tree])) {
+			$problem = $source . ': ' . $tree . ' в коммите ' . substr($commit, 0, 10) . ' отличается от тега ' . $version;
+		}
 	}
 
 	$zip = $outDir . '/' . $package['code'] . '.ocmod.zip';
@@ -521,6 +538,93 @@ function registerPackageInSql(string $installDir, string $code, array $install, 
 	}
 
 	return $patched;
+}
+
+/**
+ * Включает расширение предустановленного пакета в каждом install/opencart-*.sql так же,
+ * как «Расширения → <тип> → Установить» (admin/controller/extension/<тип>.php, метод install):
+ * строка oc_extension, права группы Administrator на extension/<пакет>/<тип>/<код>,
+ * а ещё события и настройки, которые ставит метод install самого расширения. Их список
+ * берётся из файла пакета $enable['config']: <пакет>_events и <пакет>_settings.
+ *
+ * @param array{type:string,code:string,config:string} $enable
+ * @return string что добавлено
+ */
+function enablePackageInSql(string $upload, string $code, array $enable): string {
+	$type = $enable['type'];
+	$extension = $enable['code'];
+	$configFile = $upload . '/extension/' . $code . '/' . ltrim($enable['config'], '/');
+
+	if (!is_file($configFile)) {
+		fail('Нет файла ' . $enable['config'] . ' в пакете ' . $code);
+	}
+
+	$config = (static function (string $file): array {
+		$_ = [];
+
+		require $file;
+
+		return $_;
+	})($configFile);
+
+	$events = $config[$code . '_events'] ?? [];
+	$settings = $config[$code . '_settings'] ?? [];
+	$route = 'extension/' . $code . '/' . $type . '/' . $extension;
+
+	// В SQL права хранятся как JSON внутри строки: \"extension\\/other\".
+	$anchor = sqlJson('extension/' . $type) . ',';
+	$granted = sqlJson($route) . ',';
+
+	$append = "\nINSERT INTO `oc_extension` (`extension`, `type`, `code`)\nVALUES (" . sqlString($code) . ', ' . sqlString($type) . ', ' . sqlString($extension) . ");\n";
+
+	if ($events) {
+		$values = array_map(static fn(array $event): string => '(' . implode(', ', [
+			sqlString((string)$event['code']),
+			sqlString((string)$event['description']),
+			sqlString((string)$event['trigger']),
+			sqlString((string)$event['action']),
+			(int)$event['status'],
+			(int)($event['sort_order'] ?? 0)
+		]) . ')', $events);
+
+		$append .= "\nINSERT INTO `oc_event` (`code`, `description`, `trigger`, `action`, `status`, `sort_order`)\nVALUES " . implode(",\n       ", $values) . ";\n";
+	}
+
+	if ($settings) {
+		$values = [];
+
+		foreach ($settings as $key => $value) {
+			$serialized = is_array($value);
+			$values[] = '(0, ' . sqlString($type . '_' . $extension) . ', ' . sqlString((string)$key) . ', ' . sqlString($serialized ? (string)json_encode($value) : (string)$value) . ', ' . (int)$serialized . ')';
+		}
+
+		$append .= "\nINSERT INTO `oc_setting` (`store_id`, `code`, `key`, `value`, `serialized`)\nVALUES " . implode(",\n       ", $values) . ";\n";
+	}
+
+	foreach (glob($upload . '/install/opencart-*.sql') ?: [] as $file) {
+		$sql = (string)file_get_contents($file);
+
+		if (!str_contains($sql, $granted)) {
+			// Права на доступ и на изменение: два вхождения в строке Administrator.
+			$sql = str_replace($anchor, $anchor . $granted, $sql, $count);
+
+			if ($count !== 2) {
+				fail(basename($file) . ': ' . $anchor . ' встречается ' . $count . ' раз, ожидалось 2 (access и modify).');
+			}
+		}
+
+		$sql = rtrim($sql, "\r\n") . "\n" . $append;
+		writeFile($file, $sql);
+	}
+
+	return 'событий ' . count($events) . ', настроек ' . count($settings);
+}
+
+/**
+ * Маршрут в виде JSON-строки внутри строки SQL.
+ */
+function sqlJson(string $route): string {
+	return str_replace(['\\', '"'], ['\\\\', '\\"'], (string)json_encode($route));
 }
 
 function sqlString(string $value): string {

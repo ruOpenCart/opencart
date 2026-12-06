@@ -27,6 +27,17 @@
 			"source": "ocn/language",
 			"tree": "ocn_language_russian.ocmod",
 			"preinstall": true
+		},
+		{
+			"code": "ocn_privacy",
+			"source": "ocn/privacy",
+			"tree": "ocn_privacy.ocmod",
+			"preinstall": true,
+			"enable": {
+				"type": "other",
+				"code": "privacy",
+				"config": "system/config/privacy.php"
+			}
 		}
 	]
 }

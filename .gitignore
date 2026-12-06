@@ -75,3 +75,6 @@
 
 # Сгенерированный кэш окмода. Refresh пишет копии сюда и не меняет исходники ядра.
 /upload/extension/ocmod/
+
+# Живая копия расширения «Приватность». Канон — ocn/privacy/ocn_privacy.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_privacy/
