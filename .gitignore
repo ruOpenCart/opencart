@@ -54,11 +54,24 @@
 /ocn/language/build/
 /ocn/language/dist/
 
+# Installed copy of the Russian language pack.
+# Canonical source is the ocn/language submodule; do not commit the installer output.
+/upload/extension/ocn_language_russian/
+
+# Архивы пакетов OCN, загруженные через установщик. В релиз их кладёт ocn/re/build.php.
+/upload/system/storage/marketplace/ocn_*.ocmod.zip
+
 # Живая копия темы AI Simple. Канон — ocn/theme; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_theme_ai_simple/
 
 # Живая копия слайдера OCN. Канон — ocn/slider; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_slider/
+
+# Живая копия стены категорий OCN. Канон — ocn/theme/ocn_wall; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_wall/
+
+# Живая копия популярных категорий OCN. Канон — ocn/theme/ocn_popular; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_popular/
 
 # Сгенерированный кэш окмода. Refresh пишет копии сюда и не меняет исходники ядра.
 /upload/extension/ocmod/
