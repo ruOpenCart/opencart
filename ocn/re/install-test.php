@@ -3,7 +3,7 @@
  * Чистая установка архива сборки в Docker и проверка, что магазин открывается.
  *
  * php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo]
- *                             [--port=8095] [--keep] [--web]
+ *                             [--no-seo-url] [--port=8095] [--keep] [--web]
  *
  * По умолчанию берётся ocn/re/dist/opencart-<OCN_RE_VERSION>.zip. Архив распаковывается
  * в ocn/re/build/install-test, поднимается отдельный проект ocn-re-install-test
@@ -12,7 +12,8 @@
  *   - витрина и админка отвечают 200 без PHP-ошибок;
  *   - в базе нужный язык;
  *   - включены выбранные страны, демо-товары есть или их нет;
- *   - на русской установке у России 89 субъектов.
+ *   - на русской установке у России 89 субъектов;
+ *   - ЧПУ включены, .htaccess создан и ссылка с главной в виде ЧПУ открывается (с --no-seo-url — выключены).
  * После проверки стенд удаляется; с --keep остаётся открытым на http://localhost:<порт>/.
  *
  * --web: магазин не ставится, стенд остаётся для установки через браузер (http://localhost:<порт>/install/).
@@ -27,9 +28,9 @@ $reDir = str_replace('\\', '/', realpath(__DIR__));
 $root = dirname($reDir, 2);
 $compose = $reDir . '/install-test/compose.yml';
 $target = $reDir . '/build/install-test';
-$usage = 'php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo] [--port=8095] [--keep] [--web]';
+$usage = 'php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo] [--no-seo-url] [--port=8095] [--keep] [--web]';
 
-$options = ['zip' => '', 'language' => 'ru-ru', 'countries' => '', 'demo' => true, 'port' => '8095', 'keep' => false, 'web' => false];
+$options = ['zip' => '', 'language' => 'ru-ru', 'countries' => '', 'demo' => true, 'seo_url' => true, 'port' => '8095', 'keep' => false, 'web' => false];
 
 foreach (array_slice($argv, 1) as $arg) {
 	if ($arg === '--keep') {
@@ -38,6 +39,8 @@ foreach (array_slice($argv, 1) as $arg) {
 		$options['web'] = true;
 	} elseif ($arg === '--no-demo') {
 		$options['demo'] = false;
+	} elseif ($arg === '--no-seo-url') {
+		$options['seo_url'] = false;
 	} elseif (preg_match('/^--(language|port|countries)=(.+)$/', $arg, $match)) {
 		$options[$match[1]] = $match[2];
 	} elseif (!str_starts_with($arg, '-') && $options['zip'] === '') {
@@ -107,7 +110,8 @@ try {
 			. ' --http_server ' . $base . ' --language ' . $options['language']
 			. ' --db_driver mysqli --db_hostname db --db_username root --db_password opencart'
 			. ' --db_database opencart --db_port 3306 --db_prefix oc_'
-			. ' --countries ' . $countries . ' --demo ' . ($options['demo'] ? '1' : '0'),
+			. ' --countries ' . $countries . ' --demo ' . ($options['demo'] ? '1' : '0')
+			. ' --seo_url ' . ($options['seo_url'] ? '1' : '0'),
 		'chown -R www-data:www-data system/storage image',
 	]));
 
@@ -137,7 +141,7 @@ try {
 		}
 
 		$sql = "SELECT code, extension, status FROM oc_language;"
-			. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_zone_id','config_currency','config_timezone');"
+			. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_zone_id','config_currency','config_timezone','config_seo_url');"
 			. " SELECT i.code, i.version, i.status, COUNT(p.path) AS paths FROM oc_extension_install i LEFT JOIN oc_extension_path p ON p.extension_install_id = i.extension_install_id GROUP BY i.extension_install_id;"
 			. " SELECT code, symbol_right, decimal_place, value, status FROM oc_currency;"
 			. " SELECT (SELECT COUNT(*) FROM oc_country WHERE status = 1) AS countries_on, (SELECT COUNT(*) FROM oc_country) AS countries, (SELECT COUNT(*) FROM oc_zone WHERE country_id = 176) AS ru_zones, (SELECT COUNT(*) FROM oc_product) AS products, (SELECT COUNT(*) FROM oc_category) AS categories, (SELECT COUNT(*) FROM oc_module) AS modules;";
@@ -167,6 +171,32 @@ try {
 
 			if (!$options['demo'] && ((int)$count[4] + (int)$count[5]) !== 0) {
 				$errors[] = 'демо-данные остались: товаров ' . $count[4] . ', категорий ' . $count[5];
+			}
+		}
+
+		// ЧПУ: .htaccess создан установщиком, ссылки с главной без index.php открываются.
+		$htaccess = is_file($target . '/upload/.htaccess');
+
+		if (!preg_match('/^config_seo_url	(\d)/m', $db, $seo) || ($seo[1] === '1') !== $options['seo_url'] || $htaccess !== $options['seo_url']) {
+			$errors[] = 'ЧПУ: config_seo_url ' . ($seo[1] ?? '?') . ', .htaccess ' . ($htaccess ? 'есть' : 'нет') . ', ожидалось ' . ($options['seo_url'] ? 'включены' : 'выключены');
+		}
+
+		if ($options['seo_url']) {
+			[, $home] = httpGet($base);
+			preg_match_all('#href="(' . preg_quote($base, '#') . '[^"?]+)"#', $home, $links);
+			$links = array_values(array_filter(array_unique($links[1]), fn($link) => !preg_match('#\.(css|js|png|jpe?g|webp|svg|ico)$#', $link)));
+
+			if (!$links) {
+				$errors[] = 'на главной нет ссылок в виде ЧПУ';
+			}
+
+			foreach (array_slice($links, 0, 5) as $link) {
+				[$status] = httpGet($link);
+				fwrite(STDOUT, 'ЧПУ: ' . $status . ' ' . $link . PHP_EOL);
+
+				if ($status !== 200) {
+					$errors[] = 'ЧПУ ' . $link . ' ответила ' . $status;
+				}
 			}
 		}
 

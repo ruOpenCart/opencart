@@ -14,9 +14,9 @@ git diff upstream/4.x.x.x...4.x.x.x-ru -- upload
 | `upload/install/opencart-ru-ru.sql` | новый файл: русская установка | установщик выбирает SQL по коду языка | — |
 | `upload/install/language/ru-ru/` | новый каталог: перевод установщика | установщик не поддерживает расширения | — |
 | `upload/system/config/install.php` | язык установщика по умолчанию — `ru-ru` | установщик не поддерживает расширения и события | не нужен |
-| `upload/install/ocn_install.php` | новый файл: включённые страны (Россия и СНГ, только Россия, все) и удаление демо-данных после загрузки SQL | то же | — |
-| `upload/install/model/install/install.php`, `upload/install/cli_install.php` | вызов `ocn_install_apply()` после загрузки SQL. В CLI язык по умолчанию `ru-ru` и ключи `--countries`, `--demo` | то же | не нужен |
-| `upload/install/controller/install/step_3.php`, `view/template/install/step_3.twig`, `language/{en-gb,ru-ru}/install/step_3.php` | блок «3. Выберите настройки магазина»: включённые страны и переключатель «Установить демо-данные» (включён) | то же | не нужен |
+| `upload/install/ocn_install.php` | новый файл: включённые страны (Россия и СНГ, только Россия, все), удаление демо-данных и включение ЧПУ с созданием `.htaccess` после загрузки SQL | то же | — |
+| `upload/install/model/install/install.php`, `upload/install/cli_install.php` | вызов `ocn_install_apply()` после загрузки SQL. В CLI язык по умолчанию `ru-ru` и ключи `--countries`, `--demo`, `--seo_url` | то же | не нужен |
+| `upload/install/controller/install/step_3.php`, `view/template/install/step_3.twig`, `language/{en-gb,ru-ru}/install/step_3.php` | блок «3. Выберите настройки магазина»: включённые страны, переключатели «Установить демо-данные» (включён) и «Включить ЧПУ» (включён на Apache и LiteSpeed) | то же | не нужен |
 | `upload/install/controller/install/step_4.php`, `view/template/install/step_4.twig`, `language/{en-gb,ru-ru}/install/step_4.php`; удалён `controller/install/promotion.php` | на последнем шаге нет запроса к opencart.com за промо-блоком, ссылок на магазин расширений, рассылку, Facebook и партнёров. Вместо них — форум ruOpenCart и GitHub | то же | не нужен |
 
 Французский установщик в ветке остался без новых строк шагов 3 и 4: в архив он не попадает.
