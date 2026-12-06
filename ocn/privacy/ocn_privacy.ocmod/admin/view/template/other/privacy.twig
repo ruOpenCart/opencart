@@ -97,6 +97,7 @@
               </div>
             </div>
             <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_consent_info }}</div>
+            <div class="alert {% if cookie_banner %}alert-info{% else %}alert-warning{% endif %}"><i class="fa-solid fa-cookie-bite"></i> {{ text_cookie_banner }}</div>
             <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i> {{ text_template }}</div>
           </div>
           <div id="tab-log" class="tab-pane">

@@ -11,6 +11,8 @@ $_['text_consent']              = 'Personal Data Consent';
 $_['text_log']                  = 'Consent Log';
 $_['text_opencart']             = 'While the connection is off, the admin sends nothing to opencart.com: the Marketplace and Tools > Upgrade show a notice, and the promotion block in the extension lists is not loaded. Extensions from zip files can still be installed with Extensions > Installer.';
 $_['text_consent_info']         = 'Russian law (152-FZ) requires the consent to the processing of personal data to be separate from other documents. The selected forms get a separate checkbox, not checked by default, and are not sent without it. Each consent goes to the log: who, when, from which IP, in which form and to which text. Without a published consent page there is no checkbox. The log is kept when the extension is uninstalled.';
+$_['text_cookie_on']            = 'The cookie banner links to the page «%s». Until the visitor clicks Accept all, no analytics extensions are loaded. Necessary only turns them off for a year; the visitor can change this with the link on the cookie page. The page is chosen in <a href="%s">Settings > Option > Cookie Policy</a>.';
+$_['text_cookie_off']           = 'The cookie banner is off, and analytics extensions are loaded without the visitor consent. To turn the banner on, choose the cookie page in <a href="%s">Settings > Option > Cookie Policy</a>.';
 $_['text_template']             = 'In the Russian Edition the page texts are templates. Replace the data in square brackets and have a lawyer check the texts.';
 $_['text_none']                 = ' --- None --- ';
 $_['text_all']                  = 'All forms';

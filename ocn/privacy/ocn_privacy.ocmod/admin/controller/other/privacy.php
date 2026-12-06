@@ -56,6 +56,18 @@ class Privacy extends \Opencart\System\Engine\Controller {
 
 		$data['informations'] = $this->model_catalog_information->getInformations();
 
+		// Cookie banner: OpenCart shows it while Settings > Option > Cookie Policy is set.
+		$cookie_info = $this->model_catalog_information->getInformation((int)$this->config->get('config_cookie_id'));
+		$setting = $this->url->link('setting/setting', 'user_token=' . $this->session->data['user_token']);
+
+		$data['cookie_banner'] = (bool)$cookie_info;
+
+		if ($cookie_info) {
+			$data['text_cookie_banner'] = sprintf($this->language->get('text_cookie_on'), $cookie_info['title'], $setting);
+		} else {
+			$data['text_cookie_banner'] = sprintf($this->language->get('text_cookie_off'), $setting);
+		}
+
 		$data['forms'] = $this->getForms();
 
 		$data['consent_list'] = $this->getConsentList();

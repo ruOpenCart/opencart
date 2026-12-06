@@ -66,6 +66,14 @@ $_['ocn_privacy_events'] = [
 		'action'      => 'extension/ocn_privacy/other/privacy.block',
 		'status'      => 1,
 		'sort_order'  => 0
+	],
+	[
+		'code'        => 'ocn_privacy_cookie',
+		'description' => 'Cookie banner text: what is stored and that analytics waits for the consent, with Accept all and Necessary only buttons.',
+		'trigger'     => 'catalog/view/common/cookie/before',
+		'action'      => 'extension/ocn_privacy/other/cookie.banner',
+		'status'      => 1,
+		'sort_order'  => 0
 	]
 ];
 

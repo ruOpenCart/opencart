@@ -216,6 +216,14 @@ try {
 		if ($status !== 200 || $consent !== $expected) {
 			$errors[] = 'регистрация ответила ' . $status . ', галочка согласия ' . ($consent ? 'есть' : 'нет') . ', ожидалось ' . ($expected ? 'есть' : 'нет');
 		}
+
+		// Баннер cookie: на русской установке включён страницей 7 и с текстом ocn_privacy.
+		$banner = str_contains($body, 'id="cookie"') && str_contains($body, 'cookie.confirm');
+		$text = str_contains($body, 'Только необходимые');
+
+		if ($banner !== $expected || $text !== $expected) {
+			$errors[] = 'баннер cookie ' . ($banner ? 'есть' : 'нет') . ($text ? ' с текстом ocn_privacy' : '') . ', ожидалось ' . ($expected ? 'есть с текстом ocn_privacy' : 'нет');
+		}
 	}
 } finally {
 	if ($options['keep']) {
