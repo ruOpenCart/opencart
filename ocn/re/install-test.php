@@ -106,12 +106,18 @@ try {
 		$sql = "SELECT code, extension, status FROM oc_language;"
 			. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_currency','config_timezone');"
 			. " SELECT i.code, i.version, i.status, COUNT(p.path) AS paths FROM oc_extension_install i LEFT JOIN oc_extension_path p ON p.extension_install_id = i.extension_install_id GROUP BY i.extension_install_id;"
-			. " SELECT code, symbol_right, decimal_place, value, status FROM oc_currency;";
+			. " SELECT code, symbol_right, decimal_place, value, status FROM oc_currency;"
+			. " SELECT (SELECT COUNT(*) FROM oc_country WHERE status = 1) AS countries_on, (SELECT COUNT(*) FROM oc_zone WHERE country_id = 176) AS ru_zones, (SELECT GROUP_CONCAT(name, ' ', ROUND(rate) ORDER BY tax_rate_id) FROM oc_tax_rate) AS tax_rates;";
 		$db = docker(['compose', '-f', $compose, 'exec', '-T', 'db', 'mysql', '-uroot', '-popencart', 'opencart', '-e', $sql], false);
 		fwrite(STDOUT, trim(preg_replace('/^mysql: \[Warning\].*$/m', '', $db)) . PHP_EOL);
 
 		if (!preg_match('/^' . preg_quote($options['language'], '/') . '\t/m', $db)) {
 			$errors[] = 'в oc_language нет ' . $options['language'];
+		}
+
+		// Русская установка: включены Россия и СНГ, у России все 89 субъектов.
+		if ($options['language'] === 'ru-ru' && !preg_match('/^countries_on\tru_zones\ttax_rates\r?\n10\t89\t/m', $db)) {
+			$errors[] = 'ожидались 10 включённых стран и 89 субъектов РФ';
 		}
 	}
 } finally {
