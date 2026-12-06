@@ -25,9 +25,7 @@
 		{
 			"code": "ocn_language_russian",
 			"source": "ocn/language",
-			"build": "ocn/language/build.php",
-			"zip": "ocn/language/dist/ocn_language_russian.ocmod.zip",
-			"version": "git-tag",
+			"tree": "ocn_language_russian.ocmod",
 			"preinstall": true
 		}
 	]

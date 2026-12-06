@@ -253,7 +253,10 @@ function readReleaseConfig(string $path): array {
 	}
 
 	foreach ($data['packages'] as $package) {
-		foreach (['code', 'source', 'build', 'zip'] as $key) {
+		// Пакет либо из дерева сабмодуля (tree), либо собирается своим build.php в zip.
+		$keys = isset($package['tree']) ? ['code', 'source', 'tree'] : ['code', 'source', 'build', 'zip'];
+
+		foreach ($keys as $key) {
 			if (!isset($package[$key]) || !is_string($package[$key]) || $package[$key] === '') {
 				fail('В release.json у пакета нет поля ' . $key);
 			}

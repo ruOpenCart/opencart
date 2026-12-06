@@ -3,15 +3,17 @@
  * Собирает архив русской сборки OpenCart: ocn/re/dist/opencart-<версия>.zip.
  *
  * Ядро берётся из закоммиченного upload/ (HEAD), а не из рабочего дерева: в архив
- * не попадут config.php, кеш, install.lock и живые копии пакетов. Пакеты OCN
- * собираются своими build.php и кладутся в system/storage/marketplace/, откуда их
+ * не попадут config.php, кеш, install.lock и живые копии пакетов. Пакет с ключом tree
+ * упаковывается из дерева сабмодуля того коммита, что записан в HEAD форка (для релиза
+ * дерево должно совпадать с тегом версии из его install.json), остальные собираются
+ * своими build.php. Архивы кладутся в system/storage/marketplace/, откуда их
  * показывает «Расширения → Установщик». Состав архива задан в release.json.
  * Версия — константа OCN_RE_VERSION в upload/system/startup.php.
  *
  * php ocn/re/build.php [--allow-dirty] [--no-package-build] [--no-check]
  *
  *   --allow-dirty       собрать, даже если в исходниках пакетов есть незакоммиченные правки
- *   --no-package-build  не запускать build.php пакетов, взять готовые zip из их dist/
+ *   --no-package-build  не запускать build.php пакетов без tree, взять готовые zip из их dist/
  *   --no-check          не проверять результат (check.php)
  *
  * Справка: php ocn/re/build.php --help
@@ -70,28 +72,26 @@ fwrite(STDOUT, "Ядро: {$count} файлов из HEAD:upload" . PHP_EOL);
 
 // 2. Пакеты OCN.
 foreach ($config['packages'] as $package) {
-	if (!$options['no-package-build']) {
-		$args = [];
+	if (isset($package['tree'])) {
+		// Пакет из закоммиченного дерева сабмодуля, записанного в форке: не зависит от рабочего дерева.
+		[$zip, $problem] = buildTreePackage($root, $package, $buildDir . '/packages', $commitTime);
 
-		// Версия пакета из тега его репозитория: так у языкового пакета RE-номер, а не версия OpenCart.
-		if (($package['version'] ?? '') === 'git-tag') {
-			$args[] = '--version=' . runGit($root . '/' . $package['source'], ['describe', '--tags']);
+		if ($problem !== '') {
+			if (!$options['allow-dirty']) {
+				fail($problem . "\nДля релиза пакет должен совпадать с тегом. Собрать всё равно: --allow-dirty.");
+			}
+
+			fwrite(STDERR, $problem . "\nПродолжаю: --allow-dirty." . PHP_EOL);
+			$dirty[] = $problem;
 		}
-
-		fwrite(STDOUT, PHP_EOL . "== {$package['build']} " . implode(' ', $args) . PHP_EOL);
-		runPhp($root, $package['build'], $args);
-	}
-
-	$zip = $root . '/' . $package['zip'];
-
-	if (!is_file($zip)) {
-		fail('Нет архива пакета: ' . $package['zip']);
+	} else {
+		$zip = buildScriptPackage($root, $package, $options['no-package-build']);
 	}
 
 	$target = $staging . '/upload/system/storage/marketplace/' . $package['code'] . '.ocmod.zip';
 
 	if (!copy($zip, $target)) {
-		fail('Не удалось скопировать ' . $package['zip']);
+		fail('Не удалось скопировать ' . $zip);
 	}
 
 	// Пакет сразу установлен: файлы в extension/<код>, записи в установочных SQL.
@@ -99,7 +99,7 @@ foreach ($config['packages'] as $package) {
 		$install = readPackageInstall($zip);
 
 		if ($install === null) {
-			fail('В архиве ' . $package['zip'] . ' нет читаемого install.json');
+			fail('В архиве ' . $zip . ' нет читаемого install.json');
 		}
 
 		$paths = preinstallPackage($staging . '/upload', $package['code'], $zip);
@@ -139,6 +139,83 @@ exit(0);
 
 // ---------------------------------------------------------------------------
 
+/**
+ * Пакет из дерева $package['tree'] того коммита сабмодуля $package['source'], что записан в HEAD форка.
+ * Версия — из install.json этого дерева. Для релиза тег с этой версией должен указывать на то же дерево.
+ *
+ * @param array<string, mixed> $package
+ * @return array{0:string,1:string} путь к zip и описание расхождения с тегом (пусто, если его нет)
+ */
+function buildTreePackage(string $root, array $package, string $outDir, int $timestamp): array {
+	$source = $package['source'];
+	$tree = trim($package['tree'], '/');
+	$link = runGit($root, ['ls-tree', 'HEAD', '--', $source]);
+
+	if (!str_starts_with($link, '160000 ')) {
+		fail($source . ' в HEAD не сабмодуль.');
+	}
+
+	$commit = preg_split('/\s+/', $link)[2] ?? '';
+	$repo = $root . '/' . $source;
+	$stage = $outDir . '/' . $package['code'];
+
+	removeTree($stage);
+	makeDir($stage);
+	exportTree($repo, $commit, $tree, $stage, []);
+
+	$install = json_decode((string)file_get_contents($stage . '/install.json'), true);
+	$version = is_array($install) ? (string)($install['version'] ?? '') : '';
+
+	if ($version === '' || ($install['code'] ?? '') !== $package['code']) {
+		fail($source . '/' . $tree . '/install.json: нет версии или код не ' . $package['code']);
+	}
+
+	// Дерево пакета должно совпадать с деревом под тегом этой версии.
+	$problem = '';
+	$tagged = runGit($repo, ['tag', '--list', $version]) === $version ? runGit($repo, ['rev-parse', 'refs/tags/' . $version . '^{commit}']) : '';
+
+	if ($tagged === '') {
+		$problem = $source . ': нет тега ' . $version . ' (версия из install.json)';
+	} elseif (runGit($repo, ['rev-parse', $tagged . ':' . $tree]) !== runGit($repo, ['rev-parse', $commit . ':' . $tree])) {
+		$problem = $source . ': ' . $tree . ' в коммите ' . substr($commit, 0, 10) . ' отличается от тега ' . $version;
+	}
+
+	$zip = $outDir . '/' . $package['code'] . '.ocmod.zip';
+	writeZipFromDir($stage, $zip, $timestamp);
+
+	fwrite(STDOUT, PHP_EOL . 'Пакет ' . $package['code'] . ' ' . $version . ' из ' . $source . '@' . substr($commit, 0, 10) . ':' . $tree . PHP_EOL);
+
+	return [$zip, $problem];
+}
+
+/**
+ * Пакет, который собирает свой build.php в рабочем дереве.
+ *
+ * @param array<string, mixed> $package
+ */
+function buildScriptPackage(string $root, array $package, bool $noBuild): string {
+	if (!$noBuild) {
+		$args = [];
+
+		if (($package['version'] ?? '') === 'git-tag') {
+			$args[] = '--version=' . runGit($root . '/' . $package['source'], ['describe', '--tags']);
+		}
+
+		fwrite(STDOUT, PHP_EOL . "== {$package['build']} " . implode(' ', $args) . PHP_EOL);
+		runPhp($root, $package['build'], $args);
+	}
+
+	$zip = $root . '/' . $package['zip'];
+
+	if (!is_file($zip)) {
+		fail('Нет архива пакета: ' . $package['zip']);
+	}
+
+	return $zip;
+}
+
+// ---------------------------------------------------------------------------
+
 function helpText(): string {
 	return <<<TXT
 Сборка архива русской сборки OpenCart.
@@ -146,7 +223,7 @@ function helpText(): string {
   php ocn/re/build.php [--allow-dirty] [--no-package-build] [--no-check]
 
   --allow-dirty       собрать, даже если в исходниках пакетов есть незакоммиченные правки
-  --no-package-build  не запускать build.php пакетов, взять готовые zip из их dist/
+  --no-package-build  не запускать build.php пакетов без tree, взять готовые zip из их dist/
   --no-check          не проверять результат
 
 Результат: ocn/re/dist/opencart-<версия>.zip, распакованная копия — ocn/re/build/staging/.
@@ -188,6 +265,11 @@ function dirtyPackages(string $root, array $packages): array {
 	$dirty = [];
 
 	foreach ($packages as $package) {
+		// Пакет из дерева берётся из коммита, записанного в форке, рабочее дерево не важно.
+		if (isset($package['tree'])) {
+			continue;
+		}
+
 		$source = $package['source'];
 		$tree = runGit($root, ['ls-tree', 'HEAD', '--', $source]);
 
@@ -217,12 +299,21 @@ function dirtyPackages(string $root, array $packages): array {
 
 /**
  * Выгружает upload/ из HEAD в $target без файлов из списка remove.
- * Содержимое берётся из объектов git как есть, без перевода концов строк.
  *
  * @param list<string> $remove пути относительно upload/
  */
 function exportUpload(string $root, string $target, array $remove): int {
-	$list = runGit($root, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD', '--', 'upload'], false);
+	return exportTree($root, 'HEAD', 'upload', $target, $remove);
+}
+
+/**
+ * Выгружает каталог $prefix из коммита $rev репозитория $root в $target без файлов из списка remove.
+ * Содержимое берётся из объектов git как есть, без перевода концов строк.
+ *
+ * @param list<string> $remove пути относительно $prefix
+ */
+function exportTree(string $root, string $rev, string $prefix, string $target, array $remove): int {
+	$list = runGit($root, ['ls-tree', '-r', '-z', '--full-tree', $rev, '--', $prefix], false);
 	$items = [];
 
 	foreach (explode("\0", rtrim($list, "\0")) as $line) {
@@ -230,10 +321,10 @@ function exportUpload(string $root, string $target, array $remove): int {
 		[$mode, $type, $sha] = explode(' ', $meta);
 
 		if ($type !== 'blob' || $mode === '120000') {
-			fail('В upload/ неожиданный объект (' . $mode . ' ' . $type . '): ' . $path);
+			fail('В ' . $prefix . '/ неожиданный объект (' . $mode . ' ' . $type . '): ' . $path);
 		}
 
-		$relative = substr($path, strlen('upload/'));
+		$relative = substr($path, strlen($prefix) + 1);
 
 		if (isRemoved($relative, $remove)) {
 			continue;
