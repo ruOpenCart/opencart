@@ -26,6 +26,6 @@ git diff upstream/4.x.x.x...4.x.x.x-ru -- upload
 Этого нет в ветке. Это делает `ocn/re/build.php` при сборке zip, список задан в [release.json](release.json):
 
 - в `system/storage/marketplace/` кладутся архивы пакетов OCN, поэтому они сразу видны в «Расширения → Установщик»;
-- пакеты с `"preinstall": true` (сейчас русификатор и `ocn_privacy`) раскладываются в `extension/<код>/`, а в `install/opencart-*.sql` дописываются их строка `oc_extension_install` и пути `oc_extension_path`. Магазин ставится уже с установленным пакетом;
-- у пакета с `enable` (сейчас `ocn_privacy`) расширение ещё и включено, как после «Установить» в списке расширений: в SQL дописываются строка `oc_extension`, права группы Administrator на `extension/<пакет>/<тип>/<код>`, события и настройки из файла пакета, указанного в `enable.config`;
+- пакеты с `"preinstall": true` (сейчас русификатор, `ocn_privacy` и `ocn_seo`) раскладываются в `extension/<код>/`, а в `install/opencart-*.sql` дописываются их строка `oc_extension_install` и пути `oc_extension_path`. Магазин ставится уже с установленным пакетом;
+- у пакета с `enable` (сейчас `ocn_privacy` и `ocn_seo`) расширение ещё и включено, как после «Установить» в списке расширений: в SQL дописываются строка `oc_extension`, права группы Administrator на `extension/<пакет>/<тип>/<код>`, события и настройки из файла пакета, указанного в `enable.config`;
 - из архива убираются примеры `oc_*_example.ocmod.zip`, а также французский установщик (`install/language/fr-fr`, `install/opencart-fr-fr.sql`).
