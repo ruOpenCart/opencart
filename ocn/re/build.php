@@ -93,6 +93,19 @@ foreach ($config['packages'] as $package) {
 	if (!copy($zip, $target)) {
 		fail('Не удалось скопировать ' . $package['zip']);
 	}
+
+	// Пакет сразу установлен: файлы в extension/<код>, записи в установочных SQL.
+	if (!empty($package['preinstall'])) {
+		$install = readPackageInstall($zip);
+
+		if ($install === null) {
+			fail('В архиве ' . $package['zip'] . ' нет читаемого install.json');
+		}
+
+		$paths = preinstallPackage($staging . '/upload', $package['code'], $zip);
+		$patched = registerPackageInSql($staging . '/upload/install', $package['code'], $install, $paths, $commitTime);
+		fwrite(STDOUT, 'Пакет ' . $package['code'] . ' предустановлен: путей ' . count($paths) . ', SQL: ' . implode(', ', $patched) . PHP_EOL);
+	}
 }
 
 // 3. Файлы в корне архива, тоже из HEAD.
@@ -279,6 +292,148 @@ function isRemoved(string $relative, array $remove): bool {
 	}
 
 	return false;
+}
+
+/**
+ * Раскладывает архив пакета так же, как «Расширения → Установщик»
+ * (admin/controller/marketplace/installer.php, метод install): файлы в extension/<код>/,
+ * image/ — в image/, system/storage/ — в storage. Уже существующий файл ядра не
+ * перезаписывается. Возвращает пути для oc_extension_path в том же виде, что пишет установщик.
+ *
+ * @return list<string>
+ */
+function preinstallPackage(string $upload, string $code, string $zip): array {
+	$prefixLength = strlen('phar://' . str_replace('\\', '/', (string)realpath($zip))) + 1;
+	$entries = [];
+
+	foreach (new RecursiveIteratorIterator(new PharData($zip)) as $item) {
+		$entries[substr(str_replace('\\', '/', $item->getPathname()), $prefixLength)] = $item;
+	}
+
+	ksort($entries, SORT_STRING);
+
+	if (is_dir($upload . '/extension/' . $code)) {
+		fail('Каталог extension/' . $code . ' уже есть в ядре.');
+	}
+
+	$paths = [];
+
+	foreach ($entries as $destination => $item) {
+		if (in_array('..', explode('/', $destination), true)) {
+			fail('Недопустимый путь в архиве пакета: ' . $destination);
+		}
+
+		if (str_starts_with($destination, 'ocmod/')) {
+			fail('Предустановка не поддерживает окмоды (ocmod/): ' . $code);
+		}
+
+		$path = $code . '/' . $destination;
+		$base = $upload . '/extension/';
+		$prefix = '';
+
+		if (str_starts_with($destination, 'image/')) {
+			$path = $destination;
+			$base = $upload . '/';
+		}
+
+		if (str_starts_with($destination, 'system/storage/')) {
+			$path = substr($destination, strlen('system/storage/'));
+			$base = $upload . '/system/storage/';
+			$prefix = 'system/storage/';
+		}
+
+		$current = '';
+
+		foreach (explode('/', dirname($path)) as $directory) {
+			$current = $current === '' ? $directory : $current . '/' . $directory;
+
+			if (!is_dir($base . $current)) {
+				makeDir($base . $current);
+				$paths[] = $prefix . $current;
+			}
+		}
+
+		if (!is_file($base . $path)) {
+			writeFile($base . $path, $item->getContent());
+			$paths[] = $prefix . $path;
+		}
+	}
+
+	return $paths;
+}
+
+/**
+ * Регистрирует предустановленный пакет в каждом install/opencart-*.sql:
+ * строка oc_extension_install (своя версия из install.json, либо новая строка)
+ * и oc_extension_path со всеми путями. Без этого установщик расширений не сможет
+ * обновить или удалить пакет.
+ *
+ * @param array<string,mixed> $install
+ * @param list<string> $paths
+ * @return list<string> изменённые файлы
+ */
+function registerPackageInSql(string $installDir, string $code, array $install, array $paths, int $timestamp): array {
+	$files = glob($installDir . '/opencart-*.sql') ?: [];
+	$patched = [];
+
+	foreach ($files as $file) {
+		$sql = (string)file_get_contents($file);
+
+		if (!preg_match('/^INSERT INTO `oc_extension_install`.*?\);$/ms', $sql, $match, PREG_OFFSET_CAPTURE)) {
+			fail('В ' . basename($file) . ' нет oc_extension_install.');
+		}
+
+		[$statement, $offset] = $match[0];
+		$string = "'((?:[^'\\\\]|\\\\.)*)'";
+		$rowPattern = '/\((\d+), (\d+), (\d+), ' . $string . ', ' . $string . ', ' . $string . ', ' . $string . '/';
+		preg_match_all($rowPattern, $statement, $rows, PREG_SET_ORDER);
+
+		$id = 0;
+		$maxId = 0;
+
+		foreach ($rows as $row) {
+			$maxId = max($maxId, (int)$row[1]);
+
+			if ($row[6] === $code) {
+				$id = (int)$row[1];
+			}
+		}
+
+		$append = '';
+
+		if ($id) {
+			// Строка уже есть: версия — из пакета, который лежит в архиве.
+			$statement = preg_replace_callback($rowPattern, static function (array $row) use ($code, $install): string {
+				if ($row[6] !== $code) {
+					return $row[0];
+				}
+
+				return '(' . $row[1] . ', ' . $row[2] . ', ' . $row[3] . ", '" . $row[4] . "', '" . $row[5] . "', '" . $row[6] . "', " . sqlString((string)($install['version'] ?? '')) ;
+			}, $statement);
+
+			$sql = substr_replace($sql, $statement, $offset, strlen($match[0][0]));
+		} else {
+			$id = $maxId + 1;
+			$append .= "\nINSERT INTO `oc_extension_install` (`extension_install_id`, `extension_id`, `extension_download_id`, `name`, `description`, `code`, `version`, `author`, `link`, `status`, `date_added`)\n"
+				. 'VALUES (' . $id . ', 0, 0, ' . implode(', ', array_map(static fn(string $key): string => sqlString((string)($install[$key] ?? '')), ['name', 'description']))
+				. ', ' . sqlString($code) . ', '
+				. implode(', ', array_map(static fn(string $key): string => sqlString((string)($install[$key] ?? '')), ['version', 'author', 'link']))
+				. ', 1, ' . sqlString(date('Y-m-d H:i:s', $timestamp)) . ");\n";
+		}
+
+		$values = array_map(static fn(string $path): string => '(' . $id . ', ' . sqlString($path) . ')', $paths);
+		$append .= "\nINSERT INTO `oc_extension_path` (`extension_install_id`, `path`)\nVALUES " . implode(",\n       ", $values) . ";\n";
+
+		$sql = rtrim($sql, "\r\n") . "\n\n-----------------------------------------------------------\n\n--\n-- " . $code . "\n--\n" . $append;
+		writeFile($file, $sql);
+		$patched[] = basename($file);
+	}
+
+	return $patched;
+}
+
+function sqlString(string $value): string {
+	return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $value) . "'";
 }
 
 /**

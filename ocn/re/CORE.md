@@ -19,4 +19,5 @@ git diff upstream/4.x.x.x...4.x.x.x-ru -- upload
 Этого нет в ветке. Это делает `ocn/re/build.php` при сборке zip, список задан в [release.json](release.json):
 
 - в `system/storage/marketplace/` кладутся архивы пакетов OCN, поэтому они сразу видны в «Расширения → Установщик»;
+- пакеты с `"preinstall": true` (сейчас русификатор) раскладываются в `extension/<код>/`, а в `install/opencart-*.sql` дописываются их строка `oc_extension_install` и пути `oc_extension_path`. Магазин ставится уже с установленным пакетом;
 - из архива убираются примеры `oc_*_example.ocmod.zip`, а также французский установщик (`install/language/fr-fr`, `install/opencart-fr-fr.sql`).

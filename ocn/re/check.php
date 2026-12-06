@@ -122,6 +122,10 @@ function runChecks(string $staging, array $config, string $version, $out): array
 		}
 
 		fwrite($out, 'Пакет ' . $package['code'] . ' ' . ($install['version'] ?? '?') . PHP_EOL);
+
+		if (!empty($package['preinstall'])) {
+			$errors = array_merge($errors, checkPreinstalled($upload, $package['code'], (string)($install['version'] ?? '')));
+		}
 	}
 
 	// Синтаксис PHP.
@@ -141,6 +145,41 @@ function runChecks(string $staging, array $config, string $version, $out): array
 	fwrite($out, 'PHP: ' . count($php) . ' файлов, с ошибками синтаксиса: ' . $broken . PHP_EOL);
 	fwrite($out, 'Версия: ' . $version . ', ядро ' . $core . PHP_EOL);
 	fwrite($out, ($errors ? 'Ошибок: ' . count($errors) : 'Проверки пройдены.') . PHP_EOL);
+
+	return $errors;
+}
+
+/**
+ * Предустановленный пакет: файлы в extension/<код>, а в каждом установочном SQL —
+ * строка oc_extension_install с версией из архива и пути в oc_extension_path.
+ *
+ * @return list<string>
+ */
+function checkPreinstalled(string $upload, string $code, string $version): array {
+	$errors = [];
+
+	if (!is_file($upload . '/extension/' . $code . '/install.json')) {
+		$errors[] = 'пакет ' . $code . ' не разложен в extension/' . $code;
+	}
+
+	foreach (glob($upload . '/install/opencart-*.sql') ?: [] as $file) {
+		$sql = (string)file_get_contents($file);
+		$name = basename($file);
+		$quoted = preg_quote($code, '/');
+
+		if (!preg_match("/\((\d+), \d+, \d+, '(?:[^'\\\\]|\\\\.)*', '(?:[^'\\\\]|\\\\.)*', '" . $quoted . "', '([^']*)'/", $sql, $match)) {
+			$errors[] = $name . ': нет oc_extension_install для ' . $code;
+			continue;
+		}
+
+		if ($match[2] !== $version) {
+			$errors[] = $name . ': версия ' . $code . ' «' . $match[2] . '», в архиве «' . $version . '»';
+		}
+
+		if (!str_contains($sql, '(' . $match[1] . ", '" . $code . "')")) {
+			$errors[] = $name . ': нет oc_extension_path для ' . $code;
+		}
+	}
 
 	return $errors;
 }

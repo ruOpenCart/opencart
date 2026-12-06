@@ -20,7 +20,7 @@ php ocn/re/build.php
 
 1. Выгружает `upload/` из HEAD, без рабочего дерева: в архив не попадают `config.php`, кеш, `install.lock` и живые копии пакетов.
 2. Убирает файлы из `remove` в `release.json`.
-3. Собирает пакеты их `build.php` и кладёт архивы в `system/storage/marketplace/`.
+3. Собирает пакеты их `build.php` и кладёт архивы в `system/storage/marketplace/`. Пакеты с `"preinstall": true` ещё и раскладывает в `extension/` и регистрирует в установочных SQL.
 4. Добавляет в корень архива `LICENSE.md` и `CHANGELOG.md` из HEAD.
 5. Запускает проверки [check.php](check.php):
    - обязательные файлы на месте;

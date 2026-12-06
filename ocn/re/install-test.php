@@ -96,10 +96,17 @@ try {
 			if (preg_match('/(Fatal error|Parse error|Warning:|Notice:|Deprecated:)/', $body, $match)) {
 				$errors[] = $label . ': на странице «' . $match[1] . '»';
 			}
+
+			// Заголовок админки берётся из языкового файла: на русском он должен быть русским.
+			if ($path === 'admin/' && $options['language'] === 'ru-ru' && !preg_match('/\p{Cyrillic}/u', $title)) {
+				$errors[] = 'админка не на русском: «' . $title . '»';
+			}
 		}
 
 		$sql = "SELECT code, extension, status FROM oc_language;"
-			. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_currency','config_timezone');";
+			. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_currency','config_timezone');"
+			. " SELECT i.code, i.version, i.status, COUNT(p.path) AS paths FROM oc_extension_install i LEFT JOIN oc_extension_path p ON p.extension_install_id = i.extension_install_id GROUP BY i.extension_install_id;"
+			. " SELECT code, symbol_right, decimal_place, value, status FROM oc_currency;";
 		$db = docker(['compose', '-f', $compose, 'exec', '-T', 'db', 'mysql', '-uroot', '-popencart', 'opencart', '-e', $sql], false);
 		fwrite(STDOUT, trim(preg_replace('/^mysql: \[Warning\].*$/m', '', $db)) . PHP_EOL);
 
