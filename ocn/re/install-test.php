@@ -15,6 +15,7 @@
  *   - на русской установке у России 89 субъектов;
  *   - ЧПУ включены, .htaccess создан и ссылка с главной в виде ЧПУ открывается (с --no-seo-url — выключены);
  *   - галочка согласия и баннер cookie на русской установке;
+ *   - canonical и Open Graph на главной, noindex на поиске;
  *   - карта сайта, её первая часть и robots.txt.
  * После проверки стенд удаляется; с --keep остаётся открытым на http://localhost:<порт>/.
  *
@@ -225,6 +226,19 @@ try {
 
 		if ($banner !== $expected || $text !== $expected) {
 			$errors[] = 'баннер cookie ' . ($banner ? 'есть' : 'нет') . ($text ? ' с текстом ocn_privacy' : '') . ', ожидалось ' . ($expected ? 'есть с текстом ocn_privacy' : 'нет');
+		}
+
+		// Мета-теги (ocn_seo): canonical главной и Open Graph, noindex на поиске.
+		[, $body] = httpGet($base);
+
+		if (!str_contains($body, 'href="' . $base . '" rel="canonical"') || !str_contains($body, 'property="og:site_name"')) {
+			$errors[] = 'на главной нет canonical на корень магазина или Open Graph';
+		}
+
+		[, $body] = httpGet($base . 'index.php?route=product/search&search=a&language=' . $options['language']);
+
+		if (!str_contains($body, '<meta name="robots" content="noindex, follow"/>')) {
+			$errors[] = 'на поиске нет noindex';
 		}
 
 		// Карта сайта и robots.txt (ocn_seo): файла robots.txt в архиве нет, оба адреса отдаёт OpenCart.
