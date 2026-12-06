@@ -574,6 +574,7 @@ function enablePackageInSql(string $upload, string $code, array $enable): string
 	})($configFile);
 
 	$events = $config[$code . '_events'] ?? [];
+	$startups = $config[$code . '_startups'] ?? [];
 	$settings = $config[$code . '_settings'] ?? [];
 	$route = 'extension/' . $code . '/' . $type . '/' . $extension;
 
@@ -594,6 +595,22 @@ function enablePackageInSql(string $upload, string $code, array $enable): string
 		]) . ')', $events);
 
 		$append .= "\nINSERT INTO `oc_event` (`code`, `description`, `trigger`, `action`, `status`, `sort_order`)\nVALUES " . implode(",\n       ", $values) . ";\n";
+	}
+
+	if ($startups) {
+		$values = array_map(static fn(array $startup): string => '(' . implode(', ', [
+			sqlString((string)$startup['description']),
+			sqlString((string)$startup['code']),
+			sqlString((string)$startup['action']),
+			(int)$startup['status'],
+			(int)($startup['sort_order'] ?? 0)
+		]) . ')', $startups);
+
+		$append .= "
+INSERT INTO `oc_startup` (`description`, `code`, `action`, `status`, `sort_order`)
+VALUES " . implode(",
+       ", $values) . ";
+";
 	}
 
 	if ($settings) {
@@ -623,7 +640,7 @@ function enablePackageInSql(string $upload, string $code, array $enable): string
 		writeFile($file, $sql);
 	}
 
-	return 'событий ' . count($events) . ', настроек ' . count($settings);
+	return 'событий ' . count($events) . ', запусков ' . count($startups) . ', настроек ' . count($settings);
 }
 
 /**
