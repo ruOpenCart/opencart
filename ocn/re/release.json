@@ -10,7 +10,8 @@
 		"system/storage/marketplace/oc_payment_example.ocmod.zip",
 		"system/storage/marketplace/oc_theme_example.ocmod.zip",
 		"install/language/fr-fr",
-		"install/opencart-fr-fr.sql"
+		"install/opencart-fr-fr.sql",
+		"robots.txt"
 	],
 	"required": [
 		"index.php",

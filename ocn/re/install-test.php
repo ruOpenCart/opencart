@@ -13,7 +13,9 @@
  *   - в базе нужный язык;
  *   - включены выбранные страны, демо-товары есть или их нет;
  *   - на русской установке у России 89 субъектов;
- *   - ЧПУ включены, .htaccess создан и ссылка с главной в виде ЧПУ открывается (с --no-seo-url — выключены).
+ *   - ЧПУ включены, .htaccess создан и ссылка с главной в виде ЧПУ открывается (с --no-seo-url — выключены);
+ *   - галочка согласия и баннер cookie на русской установке;
+ *   - карта сайта, её первая часть и robots.txt.
  * После проверки стенд удаляется; с --keep остаётся открытым на http://localhost:<порт>/.
  *
  * --web: магазин не ставится, стенд остаётся для установки через браузер (http://localhost:<порт>/install/).
@@ -223,6 +225,31 @@ try {
 
 		if ($banner !== $expected || $text !== $expected) {
 			$errors[] = 'баннер cookie ' . ($banner ? 'есть' : 'нет') . ($text ? ' с текстом ocn_privacy' : '') . ', ожидалось ' . ($expected ? 'есть с текстом ocn_privacy' : 'нет');
+		}
+
+		// Карта сайта и robots.txt (ocn_seo): файла robots.txt в архиве нет, оба адреса отдаёт OpenCart.
+		// Без ЧПУ сервер не передаёт /sitemap.xml в OpenCart, карта открывается через index.php.
+		$sitemap = $options['seo_url'] ? $base . 'sitemap.xml' : $base . 'index.php?route=extension/ocn_seo/other/sitemap';
+
+		[$status, $body] = httpGet($sitemap);
+
+		if ($status !== 200 || !str_contains($body, '<sitemapindex') || !preg_match('#<loc>([^<]+)</loc>#', $body, $part)) {
+			$errors[] = 'карта сайта ' . $sitemap . ' ответила ' . $status . ' без списка частей';
+		} else {
+			[$status, $body] = httpGet(html_entity_decode($part[1], ENT_QUOTES | ENT_XML1, 'UTF-8'));
+			fwrite(STDOUT, 'Карта сайта: ' . $status . ' ' . $part[1] . ', адресов ' . substr_count($body, '<url>') . PHP_EOL);
+
+			if ($status !== 200 || !substr_count($body, '<url>')) {
+				$errors[] = 'часть карты сайта ' . $part[1] . ' ответила ' . $status . ' без адресов';
+			}
+		}
+
+		if ($options['seo_url']) {
+			[$status, $body] = httpGet($base . 'robots.txt');
+
+			if ($status !== 200 || !str_contains($body, 'Sitemap: ' . $base . 'sitemap.xml')) {
+				$errors[] = 'robots.txt ответил ' . $status . ' без строки Sitemap';
+			}
 		}
 	}
 } finally {
