@@ -2,13 +2,21 @@
 /**
  * Чистая установка архива сборки в Docker и проверка, что магазин открывается.
  *
- * php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--port=8095] [--keep]
+ * php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo]
+ *                             [--port=8095] [--keep] [--web]
  *
  * По умолчанию берётся ocn/re/dist/opencart-<OCN_RE_VERSION>.zip. Архив распаковывается
  * в ocn/re/build/install-test, поднимается отдельный проект ocn-re-install-test
  * (MySQL 5.7 и образ из tools/), установка идёт через install/cli_install.php.
- * Проверяется: витрина и админка отвечают 200 без PHP-ошибок, в базе нужный язык.
+ * Проверяется:
+ *   - витрина и админка отвечают 200 без PHP-ошибок;
+ *   - в базе нужный язык;
+ *   - включены выбранные страны, демо-товары есть или их нет;
+ *   - на русской установке у России 89 субъектов.
  * После проверки стенд удаляется; с --keep остаётся открытым на http://localhost:<порт>/.
+ *
+ * --web: магазин не ставится, стенд остаётся для установки через браузер (http://localhost:<порт>/install/).
+ * Данные базы для формы: хост db, пользователь root, пароль opencart, база opencart.
  */
 
 declare(strict_types=1);
@@ -19,24 +27,36 @@ $reDir = str_replace('\\', '/', realpath(__DIR__));
 $root = dirname($reDir, 2);
 $compose = $reDir . '/install-test/compose.yml';
 $target = $reDir . '/build/install-test';
+$usage = 'php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo] [--port=8095] [--keep] [--web]';
 
-$options = ['zip' => '', 'language' => 'ru-ru', 'port' => '8095', 'keep' => false];
+$options = ['zip' => '', 'language' => 'ru-ru', 'countries' => '', 'demo' => true, 'port' => '8095', 'keep' => false, 'web' => false];
 
 foreach (array_slice($argv, 1) as $arg) {
 	if ($arg === '--keep') {
 		$options['keep'] = true;
-	} elseif (preg_match('/^--(language|port)=(.+)$/', $arg, $match)) {
+	} elseif ($arg === '--web') {
+		$options['web'] = true;
+	} elseif ($arg === '--no-demo') {
+		$options['demo'] = false;
+	} elseif (preg_match('/^--(language|port|countries)=(.+)$/', $arg, $match)) {
 		$options[$match[1]] = $match[2];
 	} elseif (!str_starts_with($arg, '-') && $options['zip'] === '') {
 		$options['zip'] = $arg;
 	} else {
-		fail("Неизвестный аргумент: {$arg}\nphp ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--port=8095] [--keep]");
+		fail("Неизвестный аргумент: {$arg}\n{$usage}");
 	}
 }
 
 if (!preg_match('/^[a-z]{2}-[a-z]{2}$/', $options['language']) || !ctype_digit($options['port'])) {
 	fail('Язык в виде ru-ru, порт — число.');
 }
+
+if (!in_array($options['countries'], ['', 'cis', 'ru', 'all'], true)) {
+	fail('Страны: cis, ru или all.');
+}
+
+// Так же выбирает установщик, если страны не заданы.
+$countries = $options['countries'] !== '' ? $options['countries'] : ($options['language'] === 'ru-ru' ? 'cis' : 'all');
 
 if ($options['zip'] === '') {
 	$version = readReVersion((string)file_get_contents($root . '/upload/system/startup.php'));
@@ -64,19 +84,32 @@ if (!is_file($target . '/upload/install/cli_install.php')) {
 fwrite(STDOUT, 'Запуск стенда' . PHP_EOL);
 docker(['compose', '-f', $compose, 'up', '-d', '--wait']);
 
+$prepare = [
+	'cd /var/www/html',
+	'cp config-dist.php config.php',
+	'cp admin/config-dist.php admin/config.php',
+];
+
+if ($options['web']) {
+	docker(['compose', '-f', $compose, 'exec', '-T', 'web', 'bash', '-c', implode(' && ', array_merge($prepare, ['chown -R www-data:www-data .']))]);
+
+	fwrite(STDOUT, PHP_EOL . 'Установщик: ' . $base . 'install/' . PHP_EOL);
+	fwrite(STDOUT, 'База: хост db, пользователь root, пароль opencart, база opencart.' . PHP_EOL);
+	fwrite(STDOUT, 'Остановить: docker compose -f ocn/re/install-test/compose.yml down -v' . PHP_EOL);
+	exit(0);
+}
+
 $errors = [];
 
 try {
-	$install = implode(' && ', [
-		'cd /var/www/html',
-		'cp config-dist.php config.php',
-		'cp admin/config-dist.php admin/config.php',
+	$install = implode(' && ', array_merge($prepare, [
 		'php install/cli_install.php install --username admin --password admin --email email@example.com'
 			. ' --http_server ' . $base . ' --language ' . $options['language']
 			. ' --db_driver mysqli --db_hostname db --db_username root --db_password opencart'
-			. ' --db_database opencart --db_port 3306 --db_prefix oc_',
+			. ' --db_database opencart --db_port 3306 --db_prefix oc_'
+			. ' --countries ' . $countries . ' --demo ' . ($options['demo'] ? '1' : '0'),
 		'chown -R www-data:www-data system/storage image',
-	]);
+	]));
 
 	$output = docker(['compose', '-f', $compose, 'exec', '-T', 'web', 'bash', '-c', $install], false);
 	fwrite(STDOUT, trim($output) . PHP_EOL);
@@ -104,10 +137,10 @@ try {
 		}
 
 		$sql = "SELECT code, extension, status FROM oc_language;"
-			. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_currency','config_timezone');"
+			. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_zone_id','config_currency','config_timezone');"
 			. " SELECT i.code, i.version, i.status, COUNT(p.path) AS paths FROM oc_extension_install i LEFT JOIN oc_extension_path p ON p.extension_install_id = i.extension_install_id GROUP BY i.extension_install_id;"
 			. " SELECT code, symbol_right, decimal_place, value, status FROM oc_currency;"
-			. " SELECT (SELECT COUNT(*) FROM oc_country WHERE status = 1) AS countries_on, (SELECT COUNT(*) FROM oc_zone WHERE country_id = 176) AS ru_zones, (SELECT GROUP_CONCAT(name, ' ', ROUND(rate) ORDER BY tax_rate_id) FROM oc_tax_rate) AS tax_rates;";
+			. " SELECT (SELECT COUNT(*) FROM oc_country WHERE status = 1) AS countries_on, (SELECT COUNT(*) FROM oc_country) AS countries, (SELECT COUNT(*) FROM oc_zone WHERE country_id = 176) AS ru_zones, (SELECT COUNT(*) FROM oc_product) AS products, (SELECT COUNT(*) FROM oc_category) AS categories, (SELECT COUNT(*) FROM oc_module) AS modules;";
 		$db = docker(['compose', '-f', $compose, 'exec', '-T', 'db', 'mysql', '-uroot', '-popencart', 'opencart', '-e', $sql], false);
 		fwrite(STDOUT, trim(preg_replace('/^mysql: \[Warning\].*$/m', '', $db)) . PHP_EOL);
 
@@ -115,9 +148,33 @@ try {
 			$errors[] = 'в oc_language нет ' . $options['language'];
 		}
 
-		// Русская установка: включены Россия и СНГ, у России все 89 субъектов.
-		if ($options['language'] === 'ru-ru' && !preg_match('/^countries_on\tru_zones\ttax_rates\r?\n10\t89\t/m', $db)) {
-			$errors[] = 'ожидались 10 включённых стран и 89 субъектов РФ';
+		if (!preg_match('/^countries_on\tcountries\tru_zones\tproducts\tcategories\tmodules\r?\n(\d+)\t(\d+)\t(\d+)\t(\d+)\t(\d+)\t(\d+)/m', $db, $count)) {
+			$errors[] = 'не прочитаны счётчики стран и товаров';
+		} else {
+			$expected = ['cis' => 10, 'ru' => 1, 'all' => (int)$count[2]][$countries];
+
+			if ((int)$count[1] !== $expected) {
+				$errors[] = 'включено стран: ' . $count[1] . ', ожидалось ' . $expected . ' (' . $countries . ')';
+			}
+
+			if ($options['language'] === 'ru-ru' && (int)$count[3] !== 89) {
+				$errors[] = 'субъектов РФ: ' . $count[3] . ', ожидалось 89';
+			}
+
+			if ($options['demo'] && (int)$count[4] === 0) {
+				$errors[] = 'нет демо-товаров';
+			}
+
+			if (!$options['demo'] && ((int)$count[4] + (int)$count[5]) !== 0) {
+				$errors[] = 'демо-данные остались: товаров ' . $count[4] . ', категорий ' . $count[5];
+			}
+		}
+
+		// Поиск по каталогу работает и с демо-данными, и без них.
+		[$status, $body] = httpGet($base . 'index.php?route=product/search&search=a&language=' . $options['language']);
+
+		if ($status !== 200 || preg_match('/(Fatal error|Warning:|Notice:)/', $body)) {
+			$errors[] = 'поиск ответил ' . $status . ' или с ошибкой PHP';
 		}
 	}
 } finally {
