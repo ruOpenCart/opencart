@@ -1,6 +1,8 @@
 # ocn_privacy
 
-Расширение «Приватность» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4.
+Расширение «Приватность» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. Две части: связь с opencart.com и согласие на обработку персональных данных по 152-ФЗ. Всё работает на событиях, ядро и шаблоны темы не меняются.
+
+## Связь с opencart.com
 
 Пока настройка «Связь с opencart.com» выключена (так по умолчанию), админка ничего не отправляет на opencart.com:
 
@@ -12,8 +14,6 @@
 
 Расширения из zip ставятся через «Расширения → Установщик» и без связи.
 
-Работает на событиях, ядро не меняется:
-
 | Событие | Триггер | Действие |
 |---|---|---|
 | `ocn_privacy_marketplace` | `admin/controller/marketplace/marketplace*/before` | `privacy.block` |
@@ -22,9 +22,42 @@
 
 Обработчик события подменяет маршрут на `privacy.notice`, `privacy.error` или `privacy.nothing`, поэтому исходный контроллер не запускается.
 
-Настройки (код `other_privacy`): `other_privacy_status` — расширение включено, `other_privacy_opencart` — связь с opencart.com разрешена.
+## Согласие на обработку персональных данных
 
-Список событий и настройки по умолчанию лежат в `system/config/privacy.php`. Оттуда их берёт метод `install` расширения и сборка `ocn/re/build.php`, которая в русской сборке пишет те же строки в установочные SQL: расширение установлено и включено сразу.
+Отдельная галочка, по умолчанию не отмеченная, со ссылками на страницу согласия и на политику обработки ПДн (открываются в окне). Без неё форма не отправляется. Каждое принятое согласие записывается в журнал.
+
+| Форма | Шаблон | Куда отправляется |
+|---|---|---|
+| Регистрация | `account/register` | `account/register.register` |
+| Оформление заказа (и гостем) | `checkout/register` | `checkout/register.save` |
+| Обратная связь | `information/contact` | `information/contact.send` |
+| Отзыв о товаре | `product/review` | `product/review.write` |
+| Возврат товара | `account/returns_form` | `account/returns.save` |
+
+На каждую форму три события (`ocn_privacy_consent_<форма>_view`, `_check`, `_log`):
+
+- `catalog/view/<шаблон>/after` — вставляет галочку в HTML формы: перед последним якорем (по умолчанию `<div class="text-end">`) перед кнопкой отправки или прямо перед кнопкой. Тема может переложить шаблон, поэтому шаблон узнаётся по концу маршрута;
+- `catalog/controller/<маршрут>/before` — без `ocn_consent` подменяет маршрут на `consent.error`, форма получает ошибку под галочкой;
+- `catalog/controller/<маршрут>/after` — если форма принята (в ответе нет `error`), пишет согласие в журнал. Повторная отправка той же формы с теми же данными в одной сессии новой записи не даёт.
+
+Если галочку не удалось вставить (тема с другой разметкой), форма принимается без неё, пока в кеше стоит отметка об этом, а в журнал ошибок раз в период кеша пишется предупреждение. Если галочка была показана посетителю, без согласия форма не пройдёт.
+
+Журнал — таблицы `oc_ocn_consent` (форма, имя, e-mail, телефон, покупатель, IP, браузер, дата) и `oc_ocn_consent_text` (подпись у галочки, заголовок и текст страницы согласия, каждый вариант один раз). Таблицы создаются при первом обращении: установщик OpenCart выполняет только `INSERT`. При удалении расширения журнал остаётся. В админке на вкладке «Журнал согласий» — фильтр, выгрузка в CSV и просмотр текста, на который дано согласие.
+
+## Настройки
+
+Код `other_privacy`:
+
+| Ключ | Что |
+|---|---|
+| `other_privacy_status` | расширение включено |
+| `other_privacy_opencart` | связь с opencart.com разрешена |
+| `other_privacy_consent_status` | спрашивать согласие |
+| `other_privacy_consent_information_id` | страница согласия, без неё галочки нет |
+| `other_privacy_policy_information_id` | страница политики, необязательно |
+| `other_privacy_consent_form` | формы, список кодов |
+
+Формы, события и настройки по умолчанию лежат в `system/config/privacy.php`. Оттуда их берут расширение и сборка `ocn/re/build.php`, которая в русской сборке пишет те же строки в установочные SQL: расширение установлено и включено сразу, страницы 5 (согласие) и 3 (политика) — из русских данных установки. При установке через «Расширения → Другие» на другом магазине страницы не выбраны и согласие выключено, пока их не выбрать в настройках.
 
 ## Файлы
 
@@ -33,9 +66,16 @@ ocn_privacy.ocmod/
   install.json
   system/config/privacy.php
   admin/controller/other/privacy.php
+  admin/model/other/privacy.php
   admin/language/{ru-ru,en-gb}/other/privacy.php
   admin/view/template/other/privacy.twig
+  admin/view/template/other/privacy_consent.twig
   admin/view/template/other/privacy_notice.twig
+  admin/view/template/other/privacy_text.twig
+  catalog/controller/other/consent.php
+  catalog/model/other/consent.php
+  catalog/language/{ru-ru,en-gb}/other/consent.php
+  catalog/view/template/other/consent.twig
 ```
 
 Архив для «Расширения → Установщик»: содержимое `ocn_privacy.ocmod/` в zip с именем `ocn_privacy.ocmod.zip`.
