@@ -883,14 +883,9 @@ VALUES ('currency', 'Updates currency conversion values.', 'day', 'cron/currency
 --
 
 INSERT INTO `oc_currency` (`title`, `code`, `symbol_left`, `symbol_right`, `decimal_place`, `value`, `status`, `date_modified`)
-VALUES ('Pound Sterling', 'GBP', '£', '', '2', 0.61250001, 1, '2014-09-25 14:40:00'),
-       ('US Dollar', 'USD', '$', '', '2', 1.00000000, 1, '2014-09-25 14:40:00'),
-       ('Euro', 'EUR', '', '€', '2', 0.78460002, 1, '2014-09-25 14:40:00'),
-       ('Hong Kong Dollar', 'HKD', 'HK$', '', '2', 7.82224000, 0, '2018-02-16 12:00:00'),
-       ('Indian Rupee', 'INR', '₹', '', '2', 64.40000000, 0, '2018-02-16 12:00:00'),
-       ('Российский рубль', 'RUB', '', '₽', '2', 56.40360000, 0, '2018-02-16 12:00:00'),
-       ('Chinese Yuan Renminbi', 'CNY', '¥', '', '2', 6.34510000, 0, '2018-02-16 12:00:00'),
-       ('Australian Dollar', 'AUD', '$', '', '2', 1.26544000, 0, '2018-02-16 12:00:00');
+VALUES ('Российский рубль', 'RUB', '', ' ₽', '0', 1.00000000, 1, '2018-02-16 12:00:00'),
+       ('Доллар США', 'USD', '$', '', '2', 0.01772937, 0, '2018-02-16 12:00:00'),
+       ('Евро', 'EUR', '', ' €', '2', 0.01391046, 0, '2018-02-16 12:00:00');
 
 -----------------------------------------------------------
 
@@ -2275,8 +2270,8 @@ VALUES (0, 'config', 'config_shared', '0', 0),
        (0, 'config', 'config_timezone', 'Europe/Moscow', 0),
        (0, 'config', 'config_language_catalog', 'ru-ru', 0),
        (0, 'config', 'config_language_admin', 'ru-ru', 0),
-       (0, 'config', 'config_currency', 'USD', 0),
-       (0, 'config', 'config_currency_auto', '1', 0),
+       (0, 'config', 'config_currency', 'RUB', 0),
+       (0, 'config', 'config_currency_auto', '0', 0),
        (0, 'config', 'config_currency_engine', 'ecb', 0),
        (0, 'config', 'config_length_class_id', '1', 0),
        (0, 'config', 'config_weight_class_id', '1', 0),
