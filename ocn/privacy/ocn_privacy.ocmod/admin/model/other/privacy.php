@@ -167,9 +167,9 @@ class Privacy extends \Opencart\System\Engine\Model {
 	 * Script addresses of foreign counters, pixels and tag managers.
 	 */
 	private const DOMAINS = [
-		'googletagmanager.com'          => 'Google Tag Manager / Google Analytics',
-		'google-analytics.com'          => 'Google Analytics',
-		'analytics.google.com'          => 'Google Analytics',
+		'googletagmanager.com'          => 'Google Analytics / Tag Manager',
+		'google-analytics.com'          => 'Google Analytics / Tag Manager',
+		'analytics.google.com'          => 'Google Analytics / Tag Manager',
 		'googleadservices.com'          => 'Google Ads',
 		'googlesyndication.com'         => 'Google Ads',
 		'doubleclick.net'               => 'Google Ads',
@@ -192,7 +192,7 @@ class Privacy extends \Opencart\System\Engine\Model {
 	 * Codes of analytics extensions for foreign services.
 	 */
 	private const EXTENSION_CODES = [
-		'/google|gtag|^ga4?(_|$)|gtm/i'  => 'Google Analytics / Google Tag Manager',
+		'/google|gtag|^ga4?(_|$)|gtm/i'  => 'Google Analytics / Tag Manager',
 		'/facebook|fb_?pixel|meta_?pixel/i' => 'Meta Pixel',
 		'/hotjar/i'                      => 'Hotjar',
 		'/clarity/i'                     => 'Microsoft Clarity',
@@ -203,8 +203,8 @@ class Privacy extends \Opencart\System\Engine\Model {
 	 * Google tag ids, looked for only in the settings of analytics extensions.
 	 */
 	private const TAG_IDS = [
-		'/\b(G|UA)-[A-Z0-9]{6,}(-\d+)?\b/' => 'Google Analytics',
-		'/\bGTM-[A-Z0-9]{4,}\b/'           => 'Google Tag Manager',
+		'/\b(G|UA)-[A-Z0-9]{6,}(-\d+)?\b/' => 'Google Analytics / Tag Manager',
+		'/\bGTM-[A-Z0-9]{4,}\b/'           => 'Google Analytics / Tag Manager',
 		'/\bAW-\d{6,}\b/'                  => 'Google Ads'
 	];
 
