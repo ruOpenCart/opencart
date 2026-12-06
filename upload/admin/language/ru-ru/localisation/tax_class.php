@@ -22,7 +22,7 @@ $_['entry_title']       = 'Заголовок налогового класса'
 $_['entry_description'] = 'Описание';
 $_['entry_rate']        = 'Налоговая ставка';
 $_['entry_based']       = 'На основе';
-$_['entry_geo_zone']    = 'Гео-зона';
+$_['entry_geo_zone']    = 'Геозона';
 $_['entry_priority']    = 'Приоритет';
 
 // Error

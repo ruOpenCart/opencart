@@ -9,7 +9,7 @@ $_['text_edit']        = 'Редактирование бесплатной до
 
 // Entry
 $_['entry_total']      = 'Подитог';
-$_['entry_geo_zone']   = 'Гео-зона';
+$_['entry_geo_zone']   = 'Геозона';
 $_['entry_status']     = 'Статус';
 $_['entry_sort_order'] = 'Порядок сортировки';
 

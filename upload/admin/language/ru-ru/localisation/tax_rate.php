@@ -14,7 +14,7 @@ $_['text_amount']          = 'Фиксированная сумма';
 $_['column_name']          = 'Название налога';
 $_['column_rate']          = 'Налоговая ставка';
 $_['column_type']          = 'Тип';
-$_['column_geo_zone']      = 'Гео-зона';
+$_['column_geo_zone']      = 'Геозона';
 $_['column_action']        = 'Действие';
 
 // Entry
@@ -22,7 +22,7 @@ $_['entry_name']           = 'Название налога';
 $_['entry_rate']           = 'Налоговая ставка';
 $_['entry_type']           = 'Тип';
 $_['entry_customer_group'] = 'Группа покупателя';
-$_['entry_geo_zone']       = 'Гео-зона';
+$_['entry_geo_zone']       = 'Геозона';
 
 // Error
 $_['error_permission']     = 'Внимание: У вас нет прав на изменение налоговых ставок!';

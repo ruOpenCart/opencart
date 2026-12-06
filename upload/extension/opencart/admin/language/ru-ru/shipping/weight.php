@@ -10,7 +10,7 @@ $_['text_edit']        = 'Редактирование доставки на о�
 // Entry
 $_['entry_rate']       = 'Ставки';
 $_['entry_tax_class']  = 'Класс налога';
-$_['entry_geo_zone']   = 'Гео-зона';
+$_['entry_geo_zone']   = 'Геозона';
 $_['entry_status']     = 'Статус';
 $_['entry_sort_order'] = 'Порядок сортировки';
 

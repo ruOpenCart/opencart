@@ -1,6 +1,6 @@
 <?php
 // Heading
-$_['heading_title']     = 'Отчет по онлайну';
+$_['heading_title']     = 'Кто онлайн';
 
 // Text
 $_['text_extension']    = 'Расширения';

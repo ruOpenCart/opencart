@@ -10,7 +10,7 @@ $_['text_edit']          = 'Редактирование чека / денежн
 // Entry
 $_['entry_payable']      = 'Получатель';
 $_['entry_order_status'] = 'Статус заказа';
-$_['entry_geo_zone']     = 'Гео-зона';
+$_['entry_geo_zone']     = 'Геозона';
 $_['entry_status']       = 'Статус';
 $_['entry_sort_order']   = 'Порядок сортировки';
 

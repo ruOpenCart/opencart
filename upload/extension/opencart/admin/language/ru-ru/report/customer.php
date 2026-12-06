@@ -10,7 +10,7 @@ $_['text_filter']       = 'Фильтр';
 $_['text_year']         = 'Годы';
 $_['text_month']        = 'Месяцы';
 $_['text_week']         = 'Недели';
-$_['text_day']          = 'Дней';
+$_['text_day']          = 'Дни';
 $_['text_all_status']   = 'Все статусы';
 
 // Column

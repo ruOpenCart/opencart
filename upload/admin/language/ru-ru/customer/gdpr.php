@@ -1,6 +1,6 @@
 <?php
 // Heading
-$_['heading_title']     = 'Одобрения GDPR';
+$_['heading_title']     = 'Запросы GDPR';
 
 // Text
 $_['text_success']      = 'Успех: Вы изменили одобрения GDPR!';

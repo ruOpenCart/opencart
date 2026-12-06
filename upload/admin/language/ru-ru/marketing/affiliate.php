@@ -77,3 +77,6 @@ $_['error_bank_account_name']   = 'Имя счета обязательно!';
 $_['error_bank_account_number'] = 'Номер счета обязателен!';
 $_['error_custom_field']        = '%s обязательно к заполнению!';
 $_['error_regex'] = '%s не является допустимым вводом!';
+$_['text_payment_cheque'] = 'Выплата чеком';
+$_['text_payment_paypal'] = 'Выплата через PayPal';
+$_['text_payment_bank'] = 'Выплата банковским переводом';
