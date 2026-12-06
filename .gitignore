@@ -78,3 +78,6 @@
 
 # Живая копия расширения «Приватность». Канон — ocn/privacy/ocn_privacy.ocmod; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_privacy/
+
+# Живая копия расширения «SEO». Канон — ocn/seo/ocn_seo.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_seo/

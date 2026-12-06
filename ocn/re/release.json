@@ -38,6 +38,17 @@
 				"code": "privacy",
 				"config": "system/config/privacy.php"
 			}
+		},
+		{
+			"code": "ocn_seo",
+			"source": "ocn/seo",
+			"tree": "ocn_seo.ocmod",
+			"preinstall": true,
+			"enable": {
+				"type": "other",
+				"code": "seo",
+				"config": "system/config/seo.php"
+			}
 		}
 	]
 }
