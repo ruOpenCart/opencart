@@ -35,9 +35,11 @@ $_['entry_password']         = 'Password';
 $_['entry_email']            = 'E-Mail';
 $_['entry_countries']        = 'Enabled countries';
 $_['entry_demo']             = 'Install demo data';
+$_['entry_seo_url']          = 'Use SEO URLs';
 
 // Help
 $_['help_demo']              = 'Products, categories, manufacturers, banners, options and attributes to see the store at work. Without them the store starts empty.';
+$_['help_seo_url']           = 'Readable page addresses instead of index.php?route=… The installer creates .htaccess from .htaccess.txt, which works on Apache and LiteSpeed with mod_rewrite. On nginx leave it off, set up rewriting in the server configuration and switch SEO URLs on in the store settings.';
 
 // Error
 $_['error_db_driver']        = 'Database Driver required!';

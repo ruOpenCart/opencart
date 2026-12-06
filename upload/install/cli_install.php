@@ -25,6 +25,7 @@
 //
 //                               --countries   cis (Russia and the CIS), ru (Russia only) or all; cis for ru-ru, all for other languages
 //                               --demo        1 keeps the demo catalogue, 0 installs an empty store; 1 by default
+//                               --seo_url     1 creates .htaccess and switches SEO URLs on (Apache, LiteSpeed); 0 by default
 //
 // Example:
 //
@@ -396,7 +397,7 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 			// Russian Edition: countries and demo data
 			require_once(DIR_APPLICATION . 'ocn_install.php');
 
-			ocn_install_apply($db, $db_prefix, ocn_install_options($option, $option['language']));
+			ocn_install_apply($db, $db_prefix, ocn_install_options($option, $option['language'], $option['http_server']));
 		}
 
 		// Write config files
@@ -561,7 +562,9 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 			'--countries',
 			'cis',
 			'--demo',
-			'1'
+			'1',
+			'--seo_url',
+			'0'
 		]);
 
 		$output  = 'Usage:' . "\n";

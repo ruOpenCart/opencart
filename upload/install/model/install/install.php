@@ -142,6 +142,6 @@ class Install extends \Opencart\System\Engine\Model {
 		// Russian Edition: countries and demo data
 		require_once(DIR_APPLICATION . 'ocn_install.php');
 
-		ocn_install_apply($db, $data['db_prefix'], ocn_install_options($data, $this->config->get('language_code')));
+		ocn_install_apply($db, $data['db_prefix'], ocn_install_options($data, $this->config->get('language_code'), HTTP_OPENCART));
 	}
 }

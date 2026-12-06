@@ -145,6 +145,14 @@
                   </div>
                   <div class="form-text">{{ help_demo }}</div>
                 </div>
+                <div class="mb-3">
+                  <div class="form-check form-switch">
+                    <input type="hidden" name="seo_url" value="0"/>
+                    <input type="checkbox" name="seo_url" value="1" id="input-seo-url" class="form-check-input"{% if seo_url %} checked{% endif %}/>
+                    <label for="input-seo-url" class="form-check-label">{{ entry_seo_url }}</label>
+                  </div>
+                  <div class="form-text">{{ help_seo_url }}</div>
+                </div>
               </div>
             </div>
           </fieldset>

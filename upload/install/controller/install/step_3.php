@@ -69,6 +69,8 @@ class Step3 extends \Opencart\System\Engine\Controller {
 		$data['entry_countries'] = $this->language->get('entry_countries');
 		$data['entry_demo'] = $this->language->get('entry_demo');
 		$data['help_demo'] = $this->language->get('help_demo');
+		$data['entry_seo_url'] = $this->language->get('entry_seo_url');
+		$data['help_seo_url'] = $this->language->get('help_seo_url');
 
 		$data['countries'] = [];
 
@@ -80,6 +82,10 @@ class Step3 extends \Opencart\System\Engine\Controller {
 		}
 
 		$data['country'] = $this->config->get('language_code') == 'ru-ru' ? 'cis' : 'all';
+
+		require_once(DIR_APPLICATION . 'ocn_install.php');
+
+		$data['seo_url'] = ocn_install_seo_url_default($this->request->server);
 
 		$data['back'] = $this->url->link('install/step_2', 'language=' . $this->config->get('language_code'));
 
