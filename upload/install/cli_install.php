@@ -10,7 +10,7 @@
 //                               --email       email@example.com
 //                               --password    password
 //                               --http_server http://localhost/opencart/
-//                               --language    en-gb
+//                               --language    ru-ru
 //                               --db_driver   mysqli
 //                               --db_hostname localhost
 //                               --db_username root
@@ -22,6 +22,9 @@
 //                               --db_ssl_key
 //                               --db_ssl_cert
 //                               --db_ssl_ca
+//
+//                               --countries   cis (Russia and the CIS), ru (Russia only) or all; cis for ru-ru, all for other languages
+//                               --demo        1 keeps the demo catalogue, 0 installs an empty store; 1 by default
 //
 // Example:
 //
@@ -138,7 +141,7 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 		// Options
 		$option = [
 			'username'    => 'admin',
-			'language'    => 'en-gb',
+			'language'    => 'ru-ru',
 			'db_driver'   => 'mysqli',
 			'db_hostname' => 'localhost',
 			'db_password' => '',
@@ -389,6 +392,11 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 
 			// Set the current years prefix
 			$db->query("UPDATE `" . $db_prefix . "setting` SET `value` = 'INV-" . date('Y') . "-00' WHERE `key` = 'config_invoice_prefix'");
+
+			// Russian Edition: countries and demo data
+			require_once(DIR_APPLICATION . 'ocn_install.php');
+
+			ocn_install_apply($db, $db_prefix, ocn_install_options($option, $option['language']));
 		}
 
 		// Write config files
@@ -549,7 +557,11 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 			'--db_port',
 			'3306',
 			'--db_prefix',
-			'oc_'
+			'oc_',
+			'--countries',
+			'cis',
+			'--demo',
+			'1'
 		]);
 
 		$output  = 'Usage:' . "\n";

@@ -6,21 +6,12 @@ $_['heading_title']               = 'Installation complete';
 $_['text_step_4']                 = 'Ready to start selling!';
 $_['text_catalog']                = 'Go to your Online Shop';
 $_['text_admin']                  = 'Login to your Administration';
-$_['text_extension']              = 'Visit the extensions store';
-$_['text_mail']                   = 'Join the mailing list';
-$_['text_mail_description']       = 'Stay informed of OpenCart updates and events.';
-$_['text_facebook']               = 'Like us on Facebook';
-$_['text_facebook_description']   = 'Tell us how much you like OpenCart!';
-$_['text_facebook_visit']         = 'Visit our Facebook page';
-$_['text_forum']                  = 'Community forums';
-$_['text_forum_description']      = 'Get help from other OpenCart users';
-$_['text_forum_visit']            = 'Visit our forums';
-$_['text_commercial']             = 'Commercial support';
-$_['text_commercial_description'] = 'Development services from OpenCart partners';
-$_['text_commercial_visit']       = 'Visit our partner page';
-
-// Button
-$_['button_mail']                 = 'Join here';
+$_['text_forum']                  = 'ruOpenCart forum';
+$_['text_forum_description']      = 'Questions, answers and news of the Russian OpenCart edition';
+$_['text_forum_visit']            = 'Visit the forum';
+$_['text_github']                 = 'Source code';
+$_['text_github_description']     = 'Releases, changelog and bug reports';
+$_['text_github_visit']           = 'Visit GitHub';
 
 // Error
 $_['error_warning']               = 'Don\'t forget to delete your installation directory!';

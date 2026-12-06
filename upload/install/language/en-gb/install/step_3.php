@@ -13,6 +13,10 @@ $_['text_help']              = 'Information about setting up a databases on diff
 $_['text_cpanel']            = 'CPanel DB Setup';
 $_['text_plesk']             = 'Plesk DB Setup';
 $_['text_db_ssl']            = 'Certificate inputs should be added as a single line like: "MIIDrzCCApegAwIBAgIQ....=="';
+$_['text_store']             = '3. Choose the store settings.';
+$_['text_countries_cis']     = 'Russia and the CIS';
+$_['text_countries_ru']      = 'Russia only';
+$_['text_countries_all']     = 'All countries';
 
 // Entry
 $_['entry_db_driver']        = 'DB Driver';
@@ -29,6 +33,11 @@ $_['entry_db_ssl_ca']        = 'SSL CA';
 $_['entry_username']         = 'Username';
 $_['entry_password']         = 'Password';
 $_['entry_email']            = 'E-Mail';
+$_['entry_countries']        = 'Enabled countries';
+$_['entry_demo']             = 'Install demo data';
+
+// Help
+$_['help_demo']              = 'Products, categories, manufacturers, banners, options and attributes to see the store at work. Without them the store starts empty.';
 
 // Error
 $_['error_db_driver']        = 'Database Driver required!';

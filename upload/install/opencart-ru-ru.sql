@@ -1644,10 +1644,10 @@ VALUES (1, 3, 1),
 --
 
 INSERT INTO `oc_information_description` (`information_id`, `language_id`, `title`, `description`, `meta_title`, `meta_description`, `meta_keyword`)
-VALUES (1, 2, 'About Us', '&lt;p&gt;\r\n	About Us&lt;/p&gt;\r\n', 'About Us', '', ''),
-       (2, 2, 'Terms &amp; Conditions', '&lt;p&gt;\r\n	Terms &amp;amp; Conditions&lt;/p&gt;\r\n', 'Terms &amp; Conditions', '', ''),
-       (3, 2, 'Privacy Policy', '&lt;p&gt;\r\n	Privacy Policy&lt;/p&gt;\r\n', 'Privacy Policy', '', ''),
-       (4, 2, 'Delivery Information', '&lt;p&gt;\r\n	Delivery Information&lt;/p&gt;\r\n', 'Delivery Information', '', '');
+VALUES (1, 2, 'О нас', '&lt;p&gt;О нас&lt;/p&gt;', 'О нас', '', ''),
+       (2, 2, 'Условия использования', '&lt;p&gt;Условия использования&lt;/p&gt;', 'Условия использования', '', ''),
+       (3, 2, 'Политика конфиденциальности', '&lt;p&gt;Политика конфиденциальности&lt;/p&gt;', 'Политика конфиденциальности', '', ''),
+       (4, 2, 'Доставка и оплата', '&lt;p&gt;Доставка и оплата&lt;/p&gt;', 'Доставка и оплата', '', '');
 
 -----------------------------------------------------------
 

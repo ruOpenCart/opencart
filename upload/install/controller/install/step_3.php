@@ -64,6 +64,23 @@ class Step3 extends \Opencart\System\Engine\Controller {
 			}
 		}
 
+		// Russian Edition: countries and demo data
+		$data['text_store'] = $this->language->get('text_store');
+		$data['entry_countries'] = $this->language->get('entry_countries');
+		$data['entry_demo'] = $this->language->get('entry_demo');
+		$data['help_demo'] = $this->language->get('help_demo');
+
+		$data['countries'] = [];
+
+		foreach (['cis', 'ru', 'all'] as $countries) {
+			$data['countries'][] = [
+				'text'  => $this->language->get('text_countries_' . $countries),
+				'value' => $countries
+			];
+		}
+
+		$data['country'] = $this->config->get('language_code') == 'ru-ru' ? 'cis' : 'all';
+
 		$data['back'] = $this->url->link('install/step_2', 'language=' . $this->config->get('language_code'));
 
 		$data['language'] = $this->config->get('language_code');

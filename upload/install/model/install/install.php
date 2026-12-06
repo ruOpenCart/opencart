@@ -138,5 +138,10 @@ class Install extends \Opencart\System\Engine\Model {
 
 		// Set the current years prefix
 		$db->query("UPDATE `" . $data['db_prefix'] . "setting` SET `value` = 'INV-" . date('Y') . "-00' WHERE `key` = 'config_invoice_prefix'");
+
+		// Russian Edition: countries and demo data
+		require_once(DIR_APPLICATION . 'ocn_install.php');
+
+		ocn_install_apply($db, $data['db_prefix'], ocn_install_options($data, $this->config->get('language_code')));
 	}
 }
