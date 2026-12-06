@@ -68,6 +68,22 @@ $_['ocn_privacy_events'] = [
 		'sort_order'  => 0
 	],
 	[
+		'code'        => 'ocn_privacy_counters_dashboard',
+		'description' => 'Warns on the dashboard about foreign counters on the storefront: their cross-border transfer needs a notice to Roskomnadzor.',
+		'trigger'     => 'admin/view/common/dashboard/after',
+		'action'      => 'extension/ocn_privacy/other/privacy.dashboard',
+		'status'      => 1,
+		'sort_order'  => 0
+	],
+	[
+		'code'        => 'ocn_privacy_counters_analytics',
+		'description' => 'Warns in the list of analytics extensions about foreign counters on the storefront.',
+		'trigger'     => 'admin/view/extension/analytics/after',
+		'action'      => 'extension/ocn_privacy/other/privacy.analytics',
+		'status'      => 1,
+		'sort_order'  => 0
+	],
+	[
 		'code'        => 'ocn_privacy_cookie',
 		'description' => 'Cookie banner text: what is stored and that analytics waits for the consent, with Accept all and Necessary only buttons.',
 		'trigger'     => 'catalog/view/common/cookie/before',

@@ -25,6 +25,14 @@ $_['text_consent_text']         = 'Consent Text';
 $_['text_consent_label']        = 'Checkbox label';
 $_['text_consent_date']         = 'Text first saved';
 $_['text_no_text']              = 'Text not found.';
+$_['text_counters']             = 'Foreign Counters';
+$_['text_counters_info']        = 'Foreign counters, pixels and tag managers (Google Analytics, Google Tag Manager, Meta Pixel and others) send visitor data — IP address, cookies, page views — abroad. Under article 12 of Russian Federal Law 152-FZ the operator notifies Roskomnadzor before the cross-border transfer starts, and Roskomnadzor may ban or restrict the transfer to countries without adequate protection of personal data. Russian services such as Yandex Metrica are the safer choice.';
+$_['text_counters_scope']       = 'Checked: enabled analytics extensions (code, settings and files), store settings, enabled modules, information pages, templates from the theme editor and storefront template files. A service is found by its script address. The dashboard warning uses a daily check, this page checks anew.';
+$_['text_counters_none']        = 'No foreign counters found.';
+$_['text_counters_alert']       = 'Foreign counters found on the storefront: %s. Sending visitor data abroad requires a notice to Roskomnadzor. <a href="%s" class="alert-link">Details</a>.';
+$_['text_counters_hint']        = 'Foreign counters (Google Analytics, Meta Pixel and others) send visitor data abroad, which requires a notice to Roskomnadzor. The storefront check is in the <a href="%s" class="alert-link">privacy settings</a>.';
+$_['column_service']            = 'Service';
+$_['column_source']             = 'Found in';
 $_['text_notice_title']         = 'Connection to opencart.com is off';
 $_['text_notice']               = 'This page loads data from opencart.com, and the connection to it is off. You can turn it on in the <a href="%s">privacy settings</a>.';
 

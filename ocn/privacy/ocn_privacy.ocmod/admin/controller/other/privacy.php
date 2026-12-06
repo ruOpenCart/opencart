@@ -75,6 +75,9 @@ class Privacy extends \Opencart\System\Engine\Controller {
 
 		$data['consent_list'] = $this->getConsentList();
 
+		// The settings page always checks anew and refreshes what the dashboard shows.
+		$data['counters'] = $this->getForeignCounters(true);
+
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
 		$data['footer'] = $this->load->controller('common/footer');
@@ -448,6 +451,98 @@ class Privacy extends \Opencart\System\Engine\Controller {
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode(['error' => $this->language->get('error_blocked')]));
+	}
+
+	/**
+	 * Event: after the dashboard template. A warning above the widgets if foreign counters are found.
+	 *
+	 * @param string               $route
+	 * @param array<string, mixed> $data
+	 * @param string               $output
+	 *
+	 * @return void
+	 */
+	public function dashboard(string &$route, array &$data, string &$output): void {
+		$alert = $this->getCountersAlert();
+
+		if ($alert === '') {
+			return;
+		}
+
+		// The second container-fluid of #content holds the widgets, the first one the page header.
+		$start = strpos($output, 'id="content"');
+		$first = $start !== false ? strpos($output, '<div class="container-fluid">', $start) : false;
+		$second = $first !== false ? strpos($output, '<div class="container-fluid">', $first + 1) : false;
+
+		if ($second !== false) {
+			$position = $second + strlen('<div class="container-fluid">');
+
+			$output = substr_replace($output, $alert, $position, 0);
+		}
+	}
+
+	/**
+	 * Event: after the list of analytics extensions. The same warning above the list.
+	 *
+	 * @param string               $route
+	 * @param array<string, mixed> $data
+	 * @param string               $output
+	 *
+	 * @return void
+	 */
+	public function analytics(string &$route, array &$data, string &$output): void {
+		$output = $this->getCountersAlert(true) . $output;
+	}
+
+	/**
+	 * Warning about foreign counters, or an empty string.
+	 *
+	 * @param bool $always_info in the analytics list, say what is checked even if nothing is found
+	 *
+	 * @return string
+	 */
+	private function getCountersAlert(bool $always_info = false): string {
+		if (!$this->config->get('other_privacy_status') || !$this->user->hasPermission('access', 'extension/ocn_privacy/other/privacy')) {
+			return '';
+		}
+
+		$this->load->language('extension/ocn_privacy/other/privacy', 'ocn_privacy');
+
+		$counters = $this->getForeignCounters();
+		$link = $this->url->link('extension/ocn_privacy/other/privacy', 'user_token=' . $this->session->data['user_token']);
+
+		if ($counters) {
+			$services = array_unique(array_column($counters, 'service'));
+
+			return '<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i> ' . sprintf($this->language->get('ocn_privacy_text_counters_alert'), htmlspecialchars(implode(', ', $services), ENT_QUOTES, 'UTF-8'), $link) . '</div>';
+		}
+
+		if ($always_info) {
+			return '<div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> ' . sprintf($this->language->get('ocn_privacy_text_counters_hint'), $link) . '</div>';
+		}
+
+		return '';
+	}
+
+	/**
+	 * Foreign counters on the storefront, checked once a day.
+	 *
+	 * @param bool $refresh check now
+	 *
+	 * @return array<int, array{service:string, source:string}>
+	 */
+	private function getForeignCounters(bool $refresh = false): array {
+		$counters = $refresh ? null : $this->cache->get('ocn_privacy.counters');
+
+		if (!is_array($counters)) {
+			$this->load->model('extension/ocn_privacy/other/privacy');
+
+			$counters = $this->model_extension_ocn_privacy_other_privacy->getForeignCounters();
+
+			$this->cache->set('ocn_privacy.counters', $counters, 86400);
+		}
+
+		return $counters;
 	}
 
 	/**

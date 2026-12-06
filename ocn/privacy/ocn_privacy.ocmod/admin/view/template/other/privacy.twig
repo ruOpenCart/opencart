@@ -21,6 +21,7 @@
           <li class="nav-item"><a href="#tab-general" data-bs-toggle="tab" class="nav-link active">{{ text_general }}</a></li>
           <li class="nav-item"><a href="#tab-consent" data-bs-toggle="tab" class="nav-link">{{ text_consent }}</a></li>
           <li class="nav-item"><a href="#tab-log" data-bs-toggle="tab" class="nav-link">{{ text_log }}</a></li>
+          <li class="nav-item"><a href="#tab-counters" data-bs-toggle="tab" class="nav-link">{{ text_counters }}{% if counters %} <span class="badge bg-warning text-dark">{{ counters|length }}</span>{% endif %}</a></li>
         </ul>
         <form id="form-privacy" action="{{ save }}" method="post" data-oc-toggle="ajax">
         <div class="tab-content">
@@ -129,6 +130,32 @@
               </div>
             </div>
             <div id="consent-list">{{ consent_list }}</div>
+          </div>
+          <div id="tab-counters" class="tab-pane">
+            <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_counters_info }}</div>
+            {% if counters %}
+              <div class="table-responsive">
+                <table class="table table-bordered table-hover">
+                  <thead>
+                    <tr>
+                      <td class="text-start">{{ column_service }}</td>
+                      <td class="text-start">{{ column_source }}</td>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for counter in counters %}
+                      <tr>
+                        <td class="text-start text-nowrap">{{ counter.service }}</td>
+                        <td class="text-start"><code>{{ counter.source|e }}</code></td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> {{ text_counters_none }}</div>
+            {% endif %}
+            <div class="form-text">{{ text_counters_scope }}</div>
           </div>
         </div>
         </form>
