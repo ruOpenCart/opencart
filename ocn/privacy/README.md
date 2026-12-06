@@ -1,6 +1,6 @@
 # ocn_privacy
 
-Расширение «Приватность» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. Две части: связь с opencart.com и согласие на обработку персональных данных по 152-ФЗ. Всё работает на событиях, ядро и шаблоны темы не меняются.
+Расширение «Приватность» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. Три части: связь с opencart.com, согласие на обработку персональных данных по 152-ФЗ и баннер о cookie. Всё работает на событиях, ядро и шаблоны темы не меняются.
 
 ## Связь с opencart.com
 
@@ -44,6 +44,14 @@
 
 Журнал — таблицы `oc_ocn_consent` (форма, имя, e-mail, телефон, покупатель, IP, браузер, дата) и `oc_ocn_consent_text` (подпись у галочки, заголовок и текст страницы согласия, каждый вариант один раз). Таблицы создаются при первом обращении: установщик OpenCart выполняет только `INSERT`. При удалении расширения журнал остаётся. В админке на вкладке «Журнал согласий» — фильтр, выгрузка в CSV и просмотр текста, на который дано согласие.
 
+## Cookie
+
+Баннер о cookie в OpenCart 4.1.0.4 уже есть (`common/cookie`): он показывается, пока в «Настройки → Опции → Политика cookies» выбрана страница и посетитель не сделал выбор, а `common/header` подключает расширения аналитики только после согласия (cookie `policy` = 1). Расширение не меняет эту логику:
+
+- событие `ocn_privacy_cookie` (`catalog/view/common/cookie/before`) подставляет текст: что хранится и что счётчики подключаются только после «Принять все», и кнопки «Принять все» / «Только необходимые»;
+- `extension/ocn_privacy/other/cookie.reset` удаляет cookie `policy` и ведёт на главную, где баннер появится снова. Ссылка на него стоит на странице о cookie в русской сборке;
+- на вкладке «Согласие на обработку ПДн» видно, включён ли баннер.
+
 ## Настройки
 
 Код `other_privacy`:
@@ -73,8 +81,10 @@ ocn_privacy.ocmod/
   admin/view/template/other/privacy_notice.twig
   admin/view/template/other/privacy_text.twig
   catalog/controller/other/consent.php
+  catalog/controller/other/cookie.php
   catalog/model/other/consent.php
   catalog/language/{ru-ru,en-gb}/other/consent.php
+  catalog/language/{ru-ru,en-gb}/other/cookie.php
   catalog/view/template/other/consent.twig
 ```
 

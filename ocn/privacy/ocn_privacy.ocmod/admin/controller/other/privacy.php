@@ -63,7 +63,10 @@ class Privacy extends \Opencart\System\Engine\Controller {
 		$data['cookie_banner'] = (bool)$cookie_info;
 
 		if ($cookie_info) {
-			$data['text_cookie_banner'] = sprintf($this->language->get('text_cookie_on'), $cookie_info['title'], $setting);
+			$descriptions = $this->model_catalog_information->getDescriptions((int)$cookie_info['information_id']);
+			$title = $descriptions[(int)$this->config->get('config_language_id')]['title'] ?? (string)(reset($descriptions)['title'] ?? $cookie_info['information_id']);
+
+			$data['text_cookie_banner'] = sprintf($this->language->get('text_cookie_on'), $title, $setting);
 		} else {
 			$data['text_cookie_banner'] = sprintf($this->language->get('text_cookie_off'), $setting);
 		}
