@@ -67,6 +67,17 @@
 			"source": "ocn/captcha_yandex",
 			"tree": "ocn_captcha_yandex.ocmod",
 			"preinstall": true
+		},
+		{
+			"code": "ocn_metrika",
+			"source": "ocn/metrika",
+			"tree": "ocn_metrika.ocmod",
+			"preinstall": true,
+			"enable": {
+				"type": "analytics",
+				"code": "metrika",
+				"config": "system/config/metrika.php"
+			}
 		}
 	]
 }

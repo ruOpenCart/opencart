@@ -87,3 +87,6 @@
 
 # Живая копия расширения «Yandex SmartCaptcha». Канон — ocn/captcha_yandex/ocn_captcha_yandex.ocmod; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_captcha_yandex/
+
+# Живая копия расширения «Яндекс Метрика». Канон — ocn/metrika/ocn_metrika.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_metrika/
