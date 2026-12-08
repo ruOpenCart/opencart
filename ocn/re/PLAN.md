@@ -56,7 +56,7 @@
 | Компонент | Где | Состояние |
 |---|---|---|
 | Ядро 4.1.0.4 | ветка `4.x.x.x-ru` | синхронизировано с upstream |
-| Русский язык | `ocn/language` (submodule), `ocn_language_russian` 4.1.0.4.RE10 | готово, Crowdin |
+| Русский язык | `ocn/language` (submodule), `ocn_language_russian` 4.1.0.4.RE11 | готово, Crowdin |
 | Тема AI Simple | `ocn/theme` — локальный сабмодуль, в форк не закоммичена | в работе, в архив сборки не входит |
 | Модули `ocn_popular`, `ocn_wall` | `ocn/theme/*` | в работе |
 | Слайдер | `ocn/slider` | готово как отдельный пакет, в архив сборки пока не входит |
