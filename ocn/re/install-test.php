@@ -17,7 +17,7 @@
  *     переадресуется на ЧПУ (с --no-seo-url — выключены);
  *   - галочка согласия и баннер cookie на русской установке;
  *   - canonical, Open Graph и разметка Organization на главной, noindex на поиске;
- *   - карта сайта, её первая часть и robots.txt.
+ *   - карта сайта, её первая часть и robots.txt; ненайденный адрес в журнале 404, а они — нет.
  * После проверки стенд удаляется; с --keep остаётся открытым на http://localhost:<порт>/.
  *
  * --web: магазин не ставится, стенд остаётся для установки через браузер (http://localhost:<порт>/install/).
@@ -276,6 +276,18 @@ try {
 
 			if ($status !== 200 || !str_contains($body, 'Sitemap: ' . $base . 'sitemap.xml')) {
 				$errors[] = 'robots.txt ответил ' . $status . ' без строки Sitemap';
+			}
+
+			// Журнал 404 (ocn_seo): ненайденный адрес попадает в журнал, карта сайта и robots.txt — нет.
+			[$status] = httpGet($base . 'install-test-missing');
+
+			$log = docker(['compose', '-f', $compose, 'exec', '-T', 'db', 'mysql', '-uroot', '-popencart', 'opencart', '-N', '-e', "SELECT `url` FROM `oc_ocn_seo_not_found` ORDER BY `url`"], false);
+			$log = array_values(array_filter(array_map('trim', explode("\n", preg_replace('/^mysql: \[Warning\].*$/m', '', $log)))));
+
+			fwrite(STDOUT, 'Журнал 404: ' . $status . ', адреса: ' . implode(', ', $log) . PHP_EOL);
+
+			if ($status !== 404 || $log != ['/install-test-missing']) {
+				$errors[] = 'журнал 404 ведётся неверно: ' . ($log ? implode(', ', $log) : 'пуст');
 			}
 		}
 	}
