@@ -84,3 +84,6 @@
 
 # Живая копия расширения «Курсы ЦБ РФ». Канон — ocn/currency_cbr/ocn_currency_cbr.ocmod; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_currency_cbr/
+
+# Живая копия расширения «Yandex SmartCaptcha». Канон — ocn/captcha_yandex/ocn_captcha_yandex.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_captcha_yandex/
