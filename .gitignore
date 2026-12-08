@@ -81,3 +81,6 @@
 
 # Живая копия расширения «SEO». Канон — ocn/seo/ocn_seo.ocmod; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_seo/
+
+# Живая копия расширения «Курсы ЦБ РФ». Канон — ocn/currency_cbr/ocn_currency_cbr.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_currency_cbr/

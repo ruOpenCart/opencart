@@ -50,6 +50,17 @@
 				"code": "seo",
 				"config": "system/config/seo.php"
 			}
+		},
+		{
+			"code": "ocn_currency_cbr",
+			"source": "ocn/currency_cbr",
+			"tree": "ocn_currency_cbr.ocmod",
+			"preinstall": true,
+			"enable": {
+				"type": "currency",
+				"code": "cbr",
+				"config": "system/config/cbr.php"
+			}
 		}
 	]
 }
