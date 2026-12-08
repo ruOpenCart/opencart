@@ -147,7 +147,11 @@ class Cbr extends \Opencart\System\Engine\Controller {
 	}
 
 	/**
-	 * Refresh button of Localisation > Currencies while the Bank of Russia is the currency engine.
+	 * Called by OpenCart while the Bank of Russia is the currency engine: by the refresh button
+	 * of Localisation > Currencies and by the event admin_currency_* after a currency is added
+	 * or edited and after any settings are saved. Saving the settings of another extension
+	 * needs no rates, so only the refresh, a currency form and a new default currency of the
+	 * store settings go to cbr.ru; a store whose server cannot reach it saves the rest at once.
 	 *
 	 * @param string $default code of the default currency
 	 *
@@ -158,8 +162,26 @@ class Cbr extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
+		$default = $default ?: (string)$this->config->get('config_currency');
+
+		$route = (string)($this->request->get['route'] ?? '');
+
+		if ($route == 'setting/setting.save') {
+			// The event of OpenCart 4.1 passes the default currency as it was before the save:
+			// its check of the route is written for 4.0. The form has the new one.
+			if (!empty($this->request->post['config_currency'])) {
+				$default = (string)$this->request->post['config_currency'];
+			}
+
+			if ($this->config->get('currency_cbr_date') && $default == $this->config->get('currency_cbr_default')) {
+				return;
+			}
+		} elseif ($route != 'localisation/currency.refresh' && $route != 'localisation/currency.save') {
+			return;
+		}
+
 		try {
-			Rates::update($this->registry, $default ?: (string)$this->config->get('config_currency'));
+			Rates::update($this->registry, $default);
 		} catch (\RuntimeException $e) {
 			$this->log->write('Bank of Russia rates: ' . $e->getCode() . ' ' . $e->getMessage());
 		}

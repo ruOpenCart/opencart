@@ -23,7 +23,7 @@ class Cbr {
 	/**
 	 * Keys of the settings that keep the last update.
 	 */
-	public const STATE = ['currency_cbr_date', 'currency_cbr_time', 'currency_cbr_updated', 'currency_cbr_error'];
+	public const STATE = ['currency_cbr_date', 'currency_cbr_time', 'currency_cbr_default', 'currency_cbr_updated', 'currency_cbr_error'];
 
 	/**
 	 * Takes the rates and writes the values of the currencies of the store that the Bank of
@@ -67,7 +67,7 @@ class Cbr {
 
 			$registry->get('cache')->delete('currency');
 
-			self::saveState($db, ['currency_cbr_date' => $rates['date'], 'currency_cbr_time' => date('Y-m-d H:i:s'), 'currency_cbr_updated' => implode(',', $updated), 'currency_cbr_error' => '']);
+			self::saveState($db, ['currency_cbr_date' => $rates['date'], 'currency_cbr_time' => date('Y-m-d H:i:s'), 'currency_cbr_default' => $default, 'currency_cbr_updated' => implode(', ', $updated), 'currency_cbr_error' => '']);
 
 			return ['date' => $rates['date'], 'updated' => $updated, 'missing' => $missing];
 		} catch (\RuntimeException $e) {
