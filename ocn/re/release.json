@@ -89,6 +89,17 @@
 				"code": "yml",
 				"config": "system/config/yml.php"
 			}
+		},
+		{
+			"code": "ocn_cdek",
+			"source": "ocn/cdek",
+			"tree": "ocn_cdek.ocmod",
+			"preinstall": true,
+			"enable": {
+				"type": "shipping",
+				"code": "cdek",
+				"config": "system/config/cdek.php"
+			}
 		}
 	]
 }
