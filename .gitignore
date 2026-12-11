@@ -90,3 +90,6 @@
 
 # Живая копия расширения «Яндекс Метрика». Канон — ocn/metrika/ocn_metrika.ocmod; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_metrika/
+
+# Живая копия расширения «YML для Яндекс Маркета и Директа». Канон — ocn/yml/ocn_yml.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_yml/

@@ -78,6 +78,17 @@
 				"code": "metrika",
 				"config": "system/config/metrika.php"
 			}
+		},
+		{
+			"code": "ocn_yml",
+			"source": "ocn/yml",
+			"tree": "ocn_yml.ocmod",
+			"preinstall": true,
+			"enable": {
+				"type": "feed",
+				"code": "yml",
+				"config": "system/config/yml.php"
+			}
 		}
 	]
 }
