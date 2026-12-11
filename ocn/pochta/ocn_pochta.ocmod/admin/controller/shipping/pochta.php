@@ -137,7 +137,7 @@ class Pochta extends \Opencart\System\Engine\Controller {
 
 			if ($tariff->calculate($config['ocn_pochta_kinds']['parcel']['plain'], $setting['shipping_pochta_from'], $setting['shipping_pochta_from'], 1000) === null) {
 				if ($tariff->getErrorCode() == 'tariff') {
-					$json['error']['from'] = sprintf($this->language->get('error_from_unknown'), $tariff->getError());
+					$json['error']['from'] = sprintf($this->language->get('error_from_unknown'), explode('; ', $tariff->getError())[0]);
 				} else {
 					$warning = sprintf($this->language->get('error_connection'), $tariff->getError());
 				}
