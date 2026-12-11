@@ -96,3 +96,6 @@
 
 # Живая копия расширения «Доставка СДЭК». Канон — ocn/cdek/ocn_cdek.ocmod; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_cdek/
+
+# Живая копия расширения «Почта России». Канон — ocn/pochta/ocn_pochta.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_pochta/
