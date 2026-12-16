@@ -1,237 +1,232 @@
-{% macro row(index, slide, languages, placeholder, texts) %}
-<div class="card mb-3" data-ocn-slide>
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <span>{{ texts.text_slide_item }}</span>
-    <button type="button" class="btn btn-danger" data-ocn-slide-remove><i class="fa-solid fa-minus-circle"></i> {{ texts.button_slide_remove }}</button>
-  </div>
-  <div class="card-body">
-    <div class="row mb-3">
-      <label class="col-sm-2 col-form-label">{{ texts.entry_image }}</label>
-      <div class="col-sm-10">
-        <div class="border rounded d-block" style="max-width: 220px;">
-          <img src="{{ slide.thumb }}" alt="" id="thumb-image-{{ index }}" data-oc-placeholder="{{ placeholder }}" class="img-fluid"/>
-          <input type="hidden" name="slide[{{ index }}][image]" value="{{ slide.image }}" id="input-image-{{ index }}"/>
-          <div class="d-grid">
-            <button type="button" data-oc-toggle="image" data-oc-target="#input-image-{{ index }}" data-oc-thumb="#thumb-image-{{ index }}" class="btn btn-primary rounded-0"><i class="fa-solid fa-pencil"></i></button>
-            <button type="button" data-oc-toggle="clear" data-oc-target="#input-image-{{ index }}" data-oc-thumb="#thumb-image-{{ index }}" class="btn btn-warning rounded-0"><i class="fa-regular fa-trash-can"></i></button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <ul class="nav nav-tabs">
-      {% for language in languages %}
-        <li class="nav-item"><button type="button" class="nav-link{% if loop.first %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#slide-{{ index }}-language-{{ language.language_id }}">{{ language.name }}</button></li>
-      {% endfor %}
-    </ul>
-    <div class="tab-content border border-top-0 rounded-bottom p-3 mb-3">
-      {% for language in languages %}
-        <div id="slide-{{ index }}-language-{{ language.language_id }}" class="tab-pane{% if loop.first %} active{% endif %}">
-          <div class="row mb-3">
-            <label class="col-sm-2 col-form-label" for="input-title-{{ index }}-{{ language.language_id }}">{{ texts.entry_title }}</label>
-            <div class="col-sm-10">
-              <input type="text" name="slide[{{ index }}][description][{{ language.language_id }}][title]" value="{{ slide.description[language.language_id] ? slide.description[language.language_id].title }}" placeholder="{{ texts.entry_title }}" id="input-title-{{ index }}-{{ language.language_id }}" class="form-control"/>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label class="col-sm-2 col-form-label" for="input-text-{{ index }}-{{ language.language_id }}">{{ texts.entry_text }}</label>
-            <div class="col-sm-10">
-              <textarea name="slide[{{ index }}][description][{{ language.language_id }}][text]" placeholder="{{ texts.entry_text }}" id="input-text-{{ index }}-{{ language.language_id }}" rows="3" class="form-control">{{ slide.description[language.language_id] ? slide.description[language.language_id].text }}</textarea>
-            </div>
-          </div>
-        </div>
-      {% endfor %}
-    </div>
-    <div class="row mb-3">
-      <label class="col-sm-2 col-form-label" for="input-link-{{ index }}">{{ texts.entry_link }}</label>
-      <div class="col-sm-10">
-        <input type="text" name="slide[{{ index }}][link]" value="{{ slide.link }}" placeholder="{{ texts.entry_link }}" id="input-link-{{ index }}" class="form-control"/>
-      </div>
-    </div>
-    <div class="row">
-      <label class="col-sm-2 col-form-label" for="input-sort-{{ index }}">{{ texts.entry_sort_order }}</label>
-      <div class="col-sm-10">
-        <input type="number" name="slide[{{ index }}][sort_order]" value="{{ slide.sort_order }}" placeholder="{{ texts.entry_sort_order }}" id="input-sort-{{ index }}" class="form-control" style="max-width: 8rem;"/>
-      </div>
-    </div>
-  </div>
-</div>
+{% macro field(key, value, title, type='text', options=[], ui={}, min=0, max=4000) %}
+  <label class="os-field">
+    <span>{{ title }}</span>
+    {% if type == 'select' %}
+      <select class="form-select" name="{{ key }}">
+        {% for option in options %}<option value="{{ option }}"{% if option == value %} selected{% endif %}>{{ ui['text_' ~ option] }}</option>{% endfor %}
+      </select>
+    {% elseif type == 'textarea' %}
+      <textarea class="form-control" rows="2" maxlength="2000" name="{{ key }}">{{ value|e }}</textarea>
+    {% else %}
+      <input class="form-control" type="{{ type }}" name="{{ key }}" value="{{ value|e }}"{% if type == 'number' %} min="{{ min }}" max="{{ max }}" required{% elseif 'icon' in key %} placeholder="fa-solid fa-arrow-right"{% elseif 'link' in key %} maxlength="1024" placeholder="https://"{% else %} maxlength="255"{% endif %}/>
+    {% endif %}
+  </label>
 {% endmacro %}
-{% import _self as form %}
+
+{% macro toggle(key, value, title) %}
+  <label class="os-toggle"><span>{{ title }}</span><span class="form-check form-switch form-switch-lg">
+    <input type="hidden" name="{{ key }}" value="0"/>
+    <input type="checkbox" role="switch" name="{{ key }}" value="1" class="form-check-input"{% if value %} checked{% endif %}/>
+  </span></label>
+{% endmacro %}
+
+{% macro row(index, slide, ui) %}
+  {% set prefix = 'slide[' ~ index ~ ']' %}
+  <article class="os-slide" data-slide="{{ index }}">
+    <header>
+      <i class="fa-solid fa-grip-vertical" draggable="true" title="{{ ui.text_drag }}" aria-hidden="true"></i>
+      <button class="os-open" type="button" data-action="open" aria-controls="os-body-{{ index }}" aria-expanded="false">
+        <span class="os-number"></span><span data-caption>{{ ui.text_slide_item }}</span><i class="fa-solid fa-chevron-down"></i>
+      </button>
+      {% for action,icon in {up:'arrow-up',down:'arrow-down',copy:'copy',slide_remove:'trash-can'} %}
+        <button type="button" class="btn btn-sm {{ action == 'slide_remove' ? 'btn-outline-danger' : 'btn-light' }}" data-action="{{ action }}" title="{{ ui['button_' ~ action] }}" aria-label="{{ ui['button_' ~ action] }}"><i class="fa-solid fa-{{ icon }}"></i></button>
+      {% endfor %}
+      <input type="hidden" name="{{ prefix }}[sort_order]" data-order value="{{ slide.sort_order }}"/>
+    </header>
+    <div id="os-body-{{ index }}" class="os-body" hidden>
+      {{ _self.toggle(prefix ~ '[enabled]', slide.enabled ?? 1, ui.entry_enabled) }}
+      <div class="os-grid">
+        {% for key,thumb in {image:'thumb',mobile_image:'mobile_thumb'} %}
+          {% set id = key ~ '-' ~ index %}
+          <div class="os-image">
+            <img src="{{ slide[thumb] ?: ui.placeholder }}" alt="" id="thumb-{{ id }}" data-oc-placeholder="{{ ui.placeholder }}"/>
+            <input type="hidden" name="{{ prefix }}[{{ key }}]" value="{{ slide[key]|e }}" id="input-{{ id }}"/>
+            <div><strong>{{ ui['entry_' ~ key] }}</strong>
+              <div class="d-flex gap-2 mt-2">
+                <button type="button" class="btn btn-outline-primary" data-oc-toggle="image" data-oc-target="#input-{{ id }}" data-oc-thumb="#thumb-{{ id }}"><i class="fa-solid fa-image"></i> {{ ui.button_select }}</button>
+                <button type="button" class="btn btn-light" aria-label="{{ ui.button_clear }}" data-oc-toggle="clear" data-oc-target="#input-{{ id }}" data-oc-thumb="#thumb-{{ id }}"><i class="fa-solid fa-trash-can"></i></button>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="form-text">{{ ui.help_mobile }}</p>
+      {% set locale = ui.languages|filter(language => language.code == ui.code)|first ?: ui.languages|first %}
+      <div class="nav nav-tabs">
+        {% for lang in ui.languages %}
+          <button type="button" data-lang="{{ lang.language_id }}" class="nav-link{% if lang.language_id == locale.language_id %} active{% endif %}" aria-controls="os-lang-{{ index }}-{{ lang.language_id }}" aria-pressed="{{ lang.language_id == locale.language_id ? 'true' : 'false' }}">{{ lang.name }}</button>
+        {% endfor %}
+      </div>
+      {% for lang in ui.languages %}
+        {% set desc = slide.description[lang.language_id] %}
+        <div class="os-grid os-translation" id="os-lang-{{ index }}-{{ lang.language_id }}" data-translation="{{ lang.language_id }}"{% if lang.language_id != locale.language_id %} hidden{% endif %}>
+          {% for key in ['title','subtitle','text','button','button2'] %}
+            {{ _self.field(prefix ~ '[description][' ~ lang.language_id ~ '][' ~ key ~ ']', desc[key], ui['entry_' ~ key], key == 'text' ? 'textarea' : 'text') }}
+          {% endfor %}
+        </div>
+      {% endfor %}
+      <div class="os-grid">
+        {% for suffix,label in {'':ui.text_primary,'2':ui.text_secondary} %}
+          <div>
+            <h4>{{ label }}</h4>
+            {{ _self.field(prefix ~ '[link' ~ suffix ~ ']', slide['link' ~ suffix], ui.entry_link) }}
+            {{ _self.field(prefix ~ '[icon' ~ suffix ~ ']', slide['icon' ~ suffix], ui.entry_icon) }}
+          </div>
+        {% endfor %}
+      </div>
+      <p class="form-text">{{ ui.help_buttons }}</p>
+      <details>
+        <summary>{{ ui.text_advanced }}</summary>
+        <div class="os-grid os-three">
+          {{ _self.field(prefix ~ '[align]',slide.align ?? 'left',ui.entry_align,'select',['left','center','right'],ui) }}
+          {{ _self.field(prefix ~ '[valign]',slide.valign ?? 'bottom',ui.entry_valign,'select',['top','center','bottom'],ui) }}
+          {{ _self.field(prefix ~ '[overlay]',slide.overlay ?? 0,ui.entry_overlay,'number',[],{},0,100) }}
+          {% for key in ['color','background','button_color'] %}
+            <div class="os-field">
+              <span>{{ ui['entry_' ~ key] }}</span>
+              <div class="input-group">
+                <input type="color" class="form-control form-control-color" aria-label="{{ ui['entry_' ~ key] }}" value="{{ (slide[key] ?: '#ffffff')|e }}" data-picker/>
+                <input class="form-control" type="text" name="{{ prefix }}[{{ key }}]" value="{{ slide[key]|e }}" aria-label="{{ ui['entry_' ~ key] }}" pattern="#[a-fA-F0-9]{6}" placeholder="#RRGGBB" maxlength="7"/>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        <h4>{{ ui.text_hide }}</h4>
+        {% for device in ['desktop','tablet','mobile'] %}{{ _self.toggle(prefix ~ '[hide_' ~ device ~ ']',slide['hide_' ~ device],ui['text_' ~ device]) }}{% endfor %}
+      </details>
+    </div>
+  </article>
+{% endmacro %}
+
 {{ header }}{{ column_left }}
 <div id="content">
-  <div class="page-header">
-    <div class="container-fluid">
-      <div class="float-end">
-        <button type="submit" form="form-module" data-bs-toggle="tooltip" title="{{ button_save }}" class="btn btn-primary"><i class="fa-solid fa-save"></i></button>
-        <a href="{{ back }}" data-bs-toggle="tooltip" title="{{ button_back }}" class="btn btn-light"><i class="fa-solid fa-reply"></i></a>
+  <div class="page-header"><div class="container-fluid">
+    <h1>{{ heading_title }}</h1>
+    <ol class="breadcrumb">{% for crumb in breadcrumbs %}<li class="breadcrumb-item"><a href="{{ crumb.href }}">{{ crumb.text }}</a></li>{% endfor %}</ol>
+  </div></div>
+  <div class="container-fluid" id="os-editor">
+    <div class="os-actions">
+      <div class="os-status">
+        <label class="form-check form-switch">
+          <input form="form-module" type="hidden" name="status" value="0"/>
+          <input form="form-module" type="checkbox" class="form-check-input" name="status" id="input-status" value="1" role="switch"{% if status %} checked{% endif %}/>
+          {{ entry_status }}
+        </label>
       </div>
-      <h1>{{ heading_title }}</h1>
-      <ol class="breadcrumb">
-        {% for breadcrumb in breadcrumbs %}
-          <li class="breadcrumb-item"><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
+      <button type="button" class="btn btn-outline-success" data-preview aria-controls="os-preview" aria-expanded="false"><i class="fa-solid fa-eye"></i> {{ button_preview }}</button>
+      <a class="btn btn-light" href="{{ back }}" data-back><i class="fa-solid fa-arrow-left"></i> {{ button_cancel }}</a>
+      <button type="submit" form="form-module" class="btn btn-outline-primary"><i class="fa-solid fa-floppy-disk"></i> {{ button_save }}</button>
+      <button type="submit" form="form-module" class="btn btn-primary" data-close><i class="fa-solid fa-check"></i> {{ button_save_close }}</button>
+    </div>
+    <form id="form-module" class="card" action="{{ save }}" method="post" novalidate data-preview-url="{{ preview }}" data-failure="{{ error_request }}" data-confirm="{{ text_remove }}" data-caption="{{ text_slide_item }}">
+      <input type="hidden" name="module_id" value="{{ module_id }}"/>
+      <div class="os-tabs" role="tablist" aria-label="{{ text_edit }}">
+        {% for tab in ['general','slides','style','motion','controls','devices','version'] %}
+          <button type="button" id="os-tab-{{ tab }}" role="tab" data-tab="{{ tab }}" aria-controls="os-{{ tab }}" aria-selected="{{ loop.first ? 'true' : 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %}>{{ _context['tab_' ~ tab] }}</button>
         {% endfor %}
-      </ol>
-    </div>
-  </div>
-  <div class="container-fluid">
-    <div class="card">
-      <div class="card-header"><i class="fa-solid fa-pencil"></i> {{ text_edit }}</div>
-      <div class="card-body">
-        <form id="form-module" action="{{ save }}" method="post" data-oc-toggle="ajax">
-          <div class="row mb-3 required">
-            <label for="input-name" class="col-sm-2 col-form-label">{{ entry_name }}</label>
-            <div class="col-sm-10">
-              <input type="text" name="name" value="{{ name }}" placeholder="{{ entry_name }}" id="input-name" class="form-control"/>
-              <div id="error-name" class="invalid-feedback"></div>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label for="input-effect" class="col-sm-2 col-form-label">{{ entry_effect }}</label>
-            <div class="col-sm-10">
-              <select name="effect" id="input-effect" class="form-select">
-                <option value="slide"{% if effect == 'slide' %} selected{% endif %}>{{ text_slide }}</option>
-                <option value="fade"{% if effect == 'fade' %} selected{% endif %}>{{ text_fade }}</option>
-              </select>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label for="input-interval" class="col-sm-2 col-form-label">{{ entry_interval }}</label>
-            <div class="col-sm-10">
-              <input type="number" name="interval" value="{{ interval }}" placeholder="{{ entry_interval }}" id="input-interval" class="form-control"/>
-              <div id="error-interval" class="invalid-feedback"></div>
-              <div class="form-text">{{ help_interval }}</div>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label class="col-sm-2 col-form-label">{{ entry_autoplay }}</label>
-            <div class="col-sm-10">
-              <div class="form-check form-switch form-switch-lg">
-                <input type="hidden" name="autoplay" value="0"/>
-                <input type="checkbox" name="autoplay" value="1" id="input-autoplay" class="form-check-input"{% if autoplay %} checked{% endif %}/>
-              </div>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label class="col-sm-2 col-form-label">{{ entry_pause }}</label>
-            <div class="col-sm-10">
-              <div class="form-check form-switch form-switch-lg">
-                <input type="hidden" name="pause" value="0"/>
-                <input type="checkbox" name="pause" value="1" id="input-pause" class="form-check-input"{% if pause %} checked{% endif %}/>
-              </div>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label class="col-sm-2 col-form-label">{{ entry_arrows }}</label>
-            <div class="col-sm-10">
-              <div class="form-check form-switch form-switch-lg">
-                <input type="hidden" name="arrows" value="0"/>
-                <input type="checkbox" name="arrows" value="1" id="input-arrows" class="form-check-input"{% if arrows %} checked{% endif %}/>
-              </div>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label class="col-sm-2 col-form-label">{{ entry_dots }}</label>
-            <div class="col-sm-10">
-              <div class="form-check form-switch form-switch-lg">
-                <input type="hidden" name="dots" value="0"/>
-                <input type="checkbox" name="dots" value="1" id="input-dots" class="form-check-input"{% if dots %} checked{% endif %}/>
-              </div>
-            </div>
-          </div>
-          <div class="row mb-3 required">
-            <label for="input-width" class="col-sm-2 col-form-label">{{ entry_width }}</label>
-            <div class="col-sm-10">
-              <input type="number" name="width" value="{{ width }}" placeholder="{{ entry_width }}" id="input-width" class="form-control"/>
-              <div id="error-width" class="invalid-feedback"></div>
-            </div>
-          </div>
-          <div class="row mb-3 required">
-            <label for="input-height" class="col-sm-2 col-form-label">{{ entry_height }}</label>
-            <div class="col-sm-10">
-              <input type="number" name="height" value="{{ height }}" placeholder="{{ entry_height }}" id="input-height" class="form-control"/>
-              <div id="error-height" class="invalid-feedback"></div>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label class="col-sm-2 col-form-label">{{ entry_status }}</label>
-            <div class="col-sm-10">
-              <div class="form-check form-switch form-switch-lg">
-                <input type="hidden" name="status" value="0"/>
-                <input type="checkbox" name="status" value="1" id="input-status" class="form-check-input"{% if status %} checked{% endif %}/>
-              </div>
-            </div>
-          </div>
-          <fieldset>
-            <legend>{{ text_slide_item }}</legend>
-            <p class="form-text">{{ help_slide }}</p>
-            <div id="slide-list" data-next="{{ slide_next }}">
-              {% for slide in slides %}
-                {{ form.row(loop.index0, slide, languages, placeholder, {
-                  text_slide_item: text_slide_item,
-                  button_slide_remove: button_slide_remove,
-                  entry_image: entry_image,
-                  entry_title: entry_title,
-                  entry_text: entry_text,
-                  entry_link: entry_link,
-                  entry_sort_order: entry_sort_order
-                }) }}
-              {% endfor %}
-            </div>
-            <button type="button" id="button-slide-add" class="btn btn-primary"><i class="fa-solid fa-plus-circle"></i> {{ button_slide_add }}</button>
-          </fieldset>
-          <input type="hidden" name="module_id" value="{{ module_id }}" id="input-module-id"/>
-        </form>
-        <template id="ocn-slider-prototype">
-          {{ form.row('__INDEX__', { image: '', thumb: placeholder, link: '', sort_order: slide_next, description: {} }, languages, placeholder, {
-            text_slide_item: text_slide_item,
-            button_slide_remove: button_slide_remove,
-            entry_image: entry_image,
-            entry_title: entry_title,
-            entry_text: entry_text,
-            entry_link: entry_link,
-            entry_sort_order: entry_sort_order
-          }) }}
-        </template>
       </div>
-    </div>
+      <div role="alert" hidden data-message></div>
+      <section id="os-general" role="tabpanel" aria-labelledby="os-tab-general">
+        {{ _self.field('name',name,entry_name) }}
+
+        <h4>{{ text_size }}</h4>
+        <div class="os-grid">{{ _self.field('width',width,entry_width,'number',[],{},1) }}{{ _self.field('height',height,entry_height,'number',[],{},1) }}</div>
+      </section>
+      <section id="os-slides" role="tabpanel" aria-labelledby="os-tab-slides" hidden>
+        <p>{{ help_slide }} {{ text_drag }}</p>
+        <div id="slide-list" data-next="{{ slides|length }}">{% for slide in slides %}{{ _self.row(loop.index0,slide,_context) }}{% endfor %}</div>
+        <button type="button" class="btn btn-primary" id="button-slide-add"><i class="fa-solid fa-plus"></i> {{ button_slide_add }}</button>
+      </section>
+      <section id="os-style" role="tabpanel" aria-labelledby="os-tab-style" hidden>
+        <h4>{{ text_style }}</h4>
+        <div class="os-styles">
+          {% for key in ['classic','split','minimal','cards','showcase'] %}
+            <label class="os-preset">
+              <span class="os-thumb os-{{ key }}"><i></i><i></i><i></i></span>
+              <span><input type="radio" name="style" value="{{ key }}" class="form-check-input" {% if style == key %}checked{% endif %}/> {{ _context['text_' ~ key] }}</span>
+              <small>{{ _context['help_' ~ key] }}</small>
+            </label>
+          {% endfor %}
+        </div>
+        {{ _self.toggle('full_width',full_width,entry_full_width) }}{{ _self.toggle('shadow',shadow,entry_shadow) }}
+        <div class="os-grid">{{ _self.field('radius',radius,entry_radius,'number',[],{},0,100) }}{{ _self.field('gap',gap,entry_gap,'number',[],{},0,80) }}</div>
+      </section>
+      <section id="os-motion" role="tabpanel" aria-labelledby="os-tab-motion" hidden>
+        <div class="os-grid">
+          {{ _self.field('effect',effect,entry_effect,'select',['slide','vertical','fade','zoom_in','zoom_out','stack','parallax','ken_burns'],_context) }}
+          {{ _self.field('duration',duration,entry_duration,'number',[],{},100,3000) }}
+          {{ _self.field('animation',animation,entry_animation,'select',['none','fade','up'],_context) }}
+          {{ _self.field('interval',interval,entry_interval,'number',[],{},1000,60000) }}
+        </div>
+        <p class="form-text">{{ help_interval }}</p>
+        {% set motion = {autoplay:autoplay,pause:pause,loop:loop,progress:progress} %}{% for key,value in motion %}{{ _self.toggle(key,value,_context['entry_' ~ key]) }}{% endfor %}
+        <p class="form-text">{{ help_animation }}</p>
+      </section>
+      <section id="os-controls" role="tabpanel" aria-labelledby="os-tab-controls" hidden>
+        {{ _self.toggle('arrows',arrows,entry_arrows) }}
+        <div class="os-grid">
+          {{ _self.field('arrow_style',arrow_style,entry_arrow_style,'select',['circle','square','plain'],_context) }}
+          {{ _self.field('arrow_position',arrow_position,entry_arrow_position,'select',['sides','bottom'],_context) }}
+        </div>
+        {{ _self.toggle('dots',dots,entry_indicators) }}
+        {{ _self.field('navigation',navigation,entry_navigation,'select',['dots','bars','numbers','thumbs'],_context) }}
+        {{ _self.toggle('keyboard',keyboard,entry_keyboard) }}
+      </section>
+      <section id="os-devices" role="tabpanel" aria-labelledby="os-tab-devices" hidden>
+        <p>{{ help_size }}</p>
+        <div class="os-grid os-three">
+          {% for device in ['desktop','tablet','mobile'] %}
+            {% set suffix = device == 'desktop' ? '' : '_' ~ device %}
+            <div class="os-device">
+              <h4>{{ _context['text_' ~ device] }}</h4>
+              {% if suffix %}{{ _self.field('height' ~ suffix,_context['height' ~ suffix],entry_height,'number') }}{% else %}<label class="os-field">{{ entry_height }}<input class="form-control" type="number" min="1" max="4000" data-height value="{{ height }}"/></label>{% endif %}
+              {{ _self.field('columns' ~ suffix,_context['columns' ~ suffix],entry_columns,'number',[],{},1,6) }}
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      <section id="os-version" role="tabpanel" aria-labelledby="os-tab-version" tabindex="0" hidden>
+        <table class="table table-bordered align-middle mb-0">
+          <tbody>
+            <tr>
+              <th scope="row" class="w-50">{{ text_theme_version }}</th>
+              <td class="fw-semibold">{{ theme_package_version|default(text_version_unknown) }}</td>
+            </tr>
+            <tr>
+              <th scope="row" class="w-50">{{ text_module_version }}</th>
+              <td class="fw-semibold">{{ theme_package_version|default(text_version_unknown) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </form>
+    <template id="os-template">{{ _self.row('__INDEX__',{},_context) }}</template>
+    <dialog id="os-preview" aria-labelledby="os-preview-title">
+      <header>
+        <strong id="os-preview-title">{{ button_preview }}</strong>
+        <button type="button" class="btn-close" aria-label="{{ button_close }}"></button>
+        <div class="btn-group w-100" data-placement role="group" aria-label="{{ button_preview }}">
+          <button type="button" class="btn btn-outline-primary" data-preview-drawer aria-pressed="true"><i class="fa-solid fa-window-maximize" aria-hidden="true"></i> {{ button_unpin }}</button>
+          <button type="button" class="btn btn-outline-primary" data-preview-pin aria-pressed="false"><i class="fa-solid fa-table-columns" aria-hidden="true"></i> {{ button_pin }}</button>
+        </div>
+        <div class="btn-group w-100" role="group" aria-label="{{ text_preview_device }}">
+          {% for device,info in {mobile:['mobile-screen',text_preview_phone,390],tablet:['tablet-screen-button',text_tablet,768],desktop:['desktop',text_preview_pc,1440]} %}
+            <button type="button" class="btn btn-outline-primary" data-device="{{ device }}" data-width="{{ info[2] }}" aria-pressed="false">
+              <i class="fa-solid fa-{{ info[0] }}" aria-hidden="true"></i> {{ info[1] }}<small>{{ info[2] }} px</small>
+            </button>
+          {% endfor %}
+        </div>
+      </header>
+      <div class="os-screen">
+        <div class="d-flex gap-2 flex-wrap">
+          <select class="form-select w-auto" aria-label="{{ text_language }}" data-preview-language>{% for lang in languages %}<option value="{{ lang.language_id }}"{% if lang.code == code %} selected{% endif %}>{{ lang.name }}</option>{% endfor %}</select>
+        </div>
+        <p class="form-text">{{ help_preview }}</p>
+        <div data-state role="status">{{ text_loading }}</div>
+        <div class="os-frame"><iframe title="{{ button_preview }}" sandbox="allow-scripts"></iframe></div>
+      </div>
+    </dialog>
   </div>
+  <script src="../extension/ocn_slider/admin/view/javascript/slider.js?v={{ script_revision }}"></script>
 </div>
-<script type="text/javascript">
-(function () {
-  var add = document.getElementById('button-slide-add');
-  var list = document.getElementById('slide-list');
-  var prototype = document.getElementById('ocn-slider-prototype');
-
-  if (!add || !list || !prototype) {
-    return;
-  }
-
-  add.addEventListener('click', function () {
-    var next = Number(list.getAttribute('data-next') || '0');
-    var html = prototype.innerHTML.split('__INDEX__').join(String(next));
-    var wrap = document.createElement('div');
-
-    wrap.innerHTML = html.trim();
-
-    if (wrap.firstElementChild) {
-      list.appendChild(wrap.firstElementChild);
-      list.setAttribute('data-next', String(next + 1));
-    }
-  });
-
-  list.addEventListener('click', function (event) {
-    var button = event.target.closest('[data-ocn-slide-remove]');
-
-    if (!button) {
-      return;
-    }
-
-    var slide = button.closest('[data-ocn-slide]');
-
-    if (slide) {
-      slide.remove();
-    }
-  });
-})();
-</script>
 {{ footer }}

@@ -29,6 +29,12 @@ if (!is_array($install) || ($install['code'] ?? '') !== 'ocn_slider' || !is_stri
 	exit(1);
 }
 
+$theme = json_decode(file_get_contents(dirname(__DIR__) . '/theme/ocn_theme_ai_simple.ocmod/install.json'), true, 512, JSON_THROW_ON_ERROR);
+if (($theme['code'] ?? '') !== 'ocn_theme_ai_simple' || empty($theme['version'])) {
+	throw new RuntimeException('Не удалось определить версию AI Simple.');
+}
+$install['version'] = $theme['version'];
+
 $buildRoot = $scriptDir . DIRECTORY_SEPARATOR . 'build';
 $stagingDir = $buildRoot . DIRECTORY_SEPARATOR . 'staging';
 $distDir = $scriptDir . DIRECTORY_SEPARATOR . 'dist';
@@ -42,6 +48,7 @@ if (!mkdir($stagingDir, 0777, true) && !is_dir($stagingDir)) {
 }
 
 $copied = copyPackage($packageRoot, $stagingDir);
+file_put_contents($stagingDir . '/install.json', json_encode($install, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL);
 
 if (!is_dir($distDir) && !mkdir($distDir, 0777, true) && !is_dir($distDir)) {
 	fwrite(STDERR, "Не удалось создать dist.\n");
@@ -54,7 +61,7 @@ if (is_file($zipPath)) {
 
 $entries = writeZip($stagingDir, $zipPath);
 
-foreach (['install.json', 'admin/controller/module/slider.php', 'catalog/controller/module/slider.php', 'catalog/view/javascript/slider.js', 'catalog/view/stylesheet/slider.css', 'catalog/view/template/module/slider.twig'] as $required) {
+foreach (['install.json', 'system/library/slider.php', 'admin/controller/module/slider.php', 'admin/view/template/module/slider.twig', 'admin/view/javascript/slider.js', 'admin/view/stylesheet/slider.css', 'catalog/controller/module/slider.php', 'catalog/view/javascript/slider.js', 'catalog/view/stylesheet/slider.css', 'catalog/view/template/module/slider.twig'] as $required) {
 	if (!in_array($required, $entries, true)) {
 		fwrite(STDERR, "В zip нет {$required}\n");
 		exit(1);

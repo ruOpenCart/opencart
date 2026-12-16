@@ -1,11 +1,30 @@
 <?php
 namespace Opencart\Admin\Controller\Extension\OcnSlider\Module;
+use Opencart\System\Library\Extension\OcnSlider\Slider as SliderData;
+require_once DIR_EXTENSION . 'ocn_slider/system/library/slider.php';
 /**
  * Class Slider
  *
  * @package Opencart\Admin\Controller\Extension\OcnSlider\Module
  */
 class Slider extends \Opencart\System\Engine\Controller {
+	private function packageVersion(): string {
+		// Standalone Slider packages carry the theme version used for the build.
+		foreach (['ocn_theme_ai_simple', 'ocn_slider'] as $code) {
+			$manifest = DIR_EXTENSION . $code . '/install.json';
+			if (!is_readable($manifest)) {
+				continue;
+			}
+			$package = json_decode((string)file_get_contents($manifest), true);
+			$version = $package['version'] ?? '';
+			if (($package['code'] ?? '') === $code && is_string($version) && preg_match('/^\d+\.\d+\.\d+\.\d+$/D', $version)) {
+				return $version;
+			}
+		}
+
+		return '';
+	}
+
 	/**
 	 * Index
 	 *
@@ -60,198 +79,146 @@ class Slider extends \Opencart\System\Engine\Controller {
 			}
 		}
 
-		$data['name'] = $module_info['name'] ?? '';
-		$data['effect'] = (($module_info['effect'] ?? '') === 'fade') ? 'fade' : 'slide';
-		$data['interval'] = (int)($module_info['interval'] ?? 5000);
-		$data['autoplay'] = array_key_exists('autoplay', $module_info) ? (int)$module_info['autoplay'] : 1;
-		$data['pause'] = array_key_exists('pause', $module_info) ? (int)$module_info['pause'] : 1;
-		$data['arrows'] = array_key_exists('arrows', $module_info) ? (int)$module_info['arrows'] : 1;
-		$data['dots'] = array_key_exists('dots', $module_info) ? (int)$module_info['dots'] : 1;
-		$data['width'] = (int)($module_info['width'] ?? 1140);
-		$data['height'] = (int)($module_info['height'] ?? 380);
-		$data['status'] = (int)($module_info['status'] ?? 1);
-
-		if (isset($this->request->get['module_id'])) {
-			$data['module_id'] = (int)$this->request->get['module_id'];
-		} else {
-			$data['module_id'] = 0;
+		$data['preview'] = $this->url->link('extension/ocn_slider/module/slider.preview', 'user_token=' . $this->session->data['user_token']);
+		$data['theme_package_version'] = $this->packageVersion();
+		$data['module_id'] = (int)($this->request->get['module_id'] ?? 0);
+		$data['code'] = $this->config->get('config_language_admin');
+		$data['name'] = html_entity_decode($module_info['name'] ?? '', ENT_QUOTES, 'UTF-8');
+		$data += SliderData::prepare(['slide' => []] + $module_info, 0, fn() => '');
+		foreach (['status', 'arrows', 'dots', 'autoplay', 'pause'] as $key) {
+			$data[$key] = (int)($module_info[$key] ?? 1);
 		}
-
 		$this->load->model('localisation/language');
-
 		$data['languages'] = $this->model_localisation_language->getLanguages();
-
 		$this->load->model('tool/image');
-
 		$data['placeholder'] = $this->model_tool_image->resize('no_image.png', 100, 100);
-
-		$data['slides'] = [];
-
-		if (isset($module_info['slide']) && is_array($module_info['slide'])) {
-			$rows = array_values(array_filter($module_info['slide'], 'is_array'));
-
-			usort($rows, function (array $a, array $b): int {
-				return ((int)($a['sort_order'] ?? 0)) <=> ((int)($b['sort_order'] ?? 0));
-			});
-
-			foreach ($rows as $row) {
-				$image = (string)($row['image'] ?? '');
-				$decoded = html_entity_decode($image, ENT_QUOTES, 'UTF-8');
-				$thumb = $data['placeholder'];
-
-				if ($decoded !== '' && is_file(DIR_IMAGE . $decoded)) {
-					$thumb = $this->model_tool_image->resize($decoded, 100, 100);
-				}
-
-				$data['slides'][] = [
-					'image'       => $image,
-					'thumb'       => $thumb,
-					'link'        => (string)($row['link'] ?? ''),
-					'sort_order'  => (int)($row['sort_order'] ?? 0),
-					'description' => is_array($row['description'] ?? null) ? $row['description'] : []
-				];
+		$rows = array_values(array_filter($module_info['slide'] ?? [], 'is_array'));
+		usort($rows, static fn($a, $b) => ($a['sort_order'] ?? 0) <=> ($b['sort_order'] ?? 0));
+		foreach ($rows as $row) {
+			$row += ['enabled' => 1, 'align' => 'left', 'valign' => 'bottom', 'overlay' => 0];
+			foreach (['image' => 'thumb', 'mobile_image' => 'mobile_thumb'] as $key => $thumb) {
+				$path = html_entity_decode($row[$key] ?? '', ENT_QUOTES, 'UTF-8');
+				$row[$thumb] = $path && is_file(DIR_IMAGE . $path) ? $this->model_tool_image->resize($path, 100, 100) : $data['placeholder'];
 			}
+			$data['slides'][] = $this->decode($row);
 		}
-
-		$data['slide_next'] = count($data['slides']);
-
+		$data['slide_next'] = count($rows);
+		$data['script_revision'] = filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/javascript/slider.js');
+		$this->document->addStyle('../extension/ocn_slider/admin/view/stylesheet/slider.css?v=' . filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/stylesheet/slider.css'));
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
 		$data['footer'] = $this->load->controller('common/footer');
-
 		$this->response->setOutput($this->load->view('extension/ocn_slider/module/slider', $data));
 	}
 
-	/**
-	 * Save
-	 *
-	 * @return void
-	 */
+	// OpenCart encodes request strings before storage. Twig escapes editor values on output.
+	private function decode(array $row): array {
+		array_walk_recursive($row, static function (&$value) {
+			if (is_string($value)) $value = html_entity_decode($value, ENT_QUOTES, 'UTF-8');
+		});
+		return $row;
+	}
+
+	public function preview(): void {
+		$this->load->language('extension/ocn_slider/module/slider');
+		if (!$this->user->hasPermission('modify', 'extension/ocn_slider/module/slider')) {
+			$this->response->setOutput($this->language->get('error_permission'));
+			return;
+		}
+		$this->load->model('tool/image');
+		$this->load->model('localisation/language');
+		$post = $this->request->post;
+		$id = (int)($post['preview_language_id'] ?? $this->config->get('config_language_id'));
+		$code = $this->config->get('config_language_admin');
+		foreach ($this->model_localisation_language->getLanguages() as $language) {
+			if ((int)$language['language_id'] === $id) $code = $language['code'];
+		}
+		$dir = DIR_EXTENSION . 'ocn_slider/catalog/';
+		$data = SliderData::prepare($post, $id, fn($path, $w, $h) => $this->model_tool_image->resize($path, $w, $h));
+		$data['module'] = 0;
+		$data['preview'] = ($post['preview_device'] ?? '') === 'mobile' ? 'mobile' : '';
+		$_ = [];
+		require $dir . 'language/en-gb/module/slider.php';
+		if ($code !== 'en-gb' && is_file($dir . 'language/' . $code . '/module/slider.php')) {
+			require $dir . 'language/' . $code . '/module/slider.php';
+		}
+		$this->template->addPath('extension/ocn_slider_preview', $dir . 'view/template/');
+		$html = $data['slides'] ? $this->template->render('extension/ocn_slider_preview/module/slider', $data + $_) : $this->language->get('error_image');
+		$base = htmlspecialchars(HTTP_CATALOG, ENT_QUOTES, 'UTF-8');
+		$this->response->addHeader('Content-Type: text/html; charset=utf-8');
+		$this->response->addHeader('Cache-Control: no-store');
+		$this->response->setOutput('<!doctype html><html lang="' . $code . '"><head><meta charset="utf-8"><base href="' . $base . '">'
+			. '<link rel="stylesheet" href="extension/ocn_slider/catalog/view/stylesheet/slider.css">'
+			. '<link rel="stylesheet" href="' . htmlspecialchars(HTTP_SERVER, ENT_QUOTES, 'UTF-8') . 'view/stylesheet/fonts/fontawesome/css/all.min.css">'
+			. '<style>*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;color:#1e293b}a{pointer-events:none}</style></head><body>'
+			. $html . '<script src="extension/ocn_slider/catalog/view/javascript/slider.js"></script></body></html>');
+	}
+
 	public function save(): void {
 		$this->load->language('extension/ocn_slider/module/slider');
-
-		$json = [];
-
+		$post = $this->request->post;
+		$errors = [];
+		$settings = ['name' => trim((string)($post['name'] ?? '')), 'slide' => []];
 		if (!$this->user->hasPermission('modify', 'extension/ocn_slider/module/slider')) {
-			$json['error']['warning'] = $this->language->get('error_permission');
+			$errors['warning'] = $this->language->get('error_permission');
 		}
-
-		$post_info = $this->request->post + [
-			'module_id' => 0,
-			'name'      => '',
-			'interval'  => 0,
-			'width'     => 0,
-			'height'    => 0
-		];
-
-		if (!oc_validate_length((string)$post_info['name'], 3, 64)) {
-			$json['error']['name'] = $this->language->get('error_name');
+		if (!oc_validate_length($settings['name'], 3, 64)) $errors['name'] = $this->language->get('error_name');
+		foreach (SliderData::CHOICES as $key => $values) {
+			$value = $post[$key] ?? $values[0];
+			if (!in_array($value, $values, true)) $errors['warning'] ??= $this->language->get('error_settings');
+			$settings[$key] = $value;
 		}
-
-		$width = (int)$post_info['width'];
-		$height = (int)$post_info['height'];
-		$interval = (int)$post_info['interval'];
-		$autoplay = empty($post_info['autoplay']) ? 0 : 1;
-
-		if ($width < 1 || $width > 4000) {
-			$json['error']['width'] = $this->language->get('error_width');
-		}
-
-		if ($height < 1 || $height > 4000) {
-			$json['error']['height'] = $this->language->get('error_height');
-		}
-
-		if ($autoplay && ($interval < 1000 || $interval > 60000)) {
-			$json['error']['interval'] = $this->language->get('error_interval');
-		}
-
-		$slides = [];
-
-		if (isset($post_info['slide']) && is_array($post_info['slide'])) {
-			foreach ($post_info['slide'] as $slide) {
-				if (!is_array($slide)) {
-					continue;
-				}
-
-				$image = trim((string)($slide['image'] ?? ''));
-				$link = str_replace(["\r", "\n"], '', trim((string)($slide['link'] ?? '')));
-				$descriptions = [];
-				$has_text = false;
-
-				if (isset($slide['description']) && is_array($slide['description'])) {
-					foreach ($slide['description'] as $language_id => $description) {
-						if (!is_array($description)) {
-							continue;
-						}
-
-						$title = trim((string)($description['title'] ?? ''));
-						$text = trim((string)($description['text'] ?? ''));
-
-						if (oc_strlen($title) > 255) {
-							$json['error']['warning'] = $this->language->get('error_title');
-						}
-
-						if (oc_strlen($text) > 2000) {
-							$json['error']['warning'] = $this->language->get('error_text');
-						}
-
-						if ($title !== '' || $text !== '') {
-							$has_text = true;
-						}
-
-						$descriptions[(int)$language_id] = [
-							'title' => $title,
-							'text'  => $text
-						];
-					}
-				}
-
-				if (oc_strlen($link) > 1024) {
-					$json['error']['warning'] = $this->language->get('error_link');
-				}
-
-				if ($image === '' && $link === '' && !$has_text) {
-					continue;
-				}
-
-				$slides[] = [
-					'image'       => $image,
-					'link'        => $link,
-					'sort_order'  => (int)($slide['sort_order'] ?? 0),
-					'description' => $descriptions
-				];
+		foreach (SliderData::SIZES as $key => [$default, $min, $max]) {
+			$value = (int)($post[$key] ?? $default);
+			if ($key === 'interval' && empty($post['autoplay']) && !$value) $value = $default;
+			if ($value < $min || $value > $max) {
+				if (in_array($key, ['width','height','interval'])) $errors[$key] = $this->language->get('error_' . $key);
+				$errors['warning'] ??= $this->language->get('error_settings');
 			}
+			$settings[$key] = $value;
 		}
-
-		usort($slides, function (array $a, array $b): int {
-			return $a['sort_order'] <=> $b['sort_order'];
-		});
-
-		if (!$json) {
-			$post_info['name'] = (string)$post_info['name'];
-			$post_info['width'] = $width;
-			$post_info['height'] = $height;
-			$post_info['interval'] = $interval > 0 ? $interval : 5000;
-			$post_info['autoplay'] = $autoplay;
-			$post_info['pause'] = empty($post_info['pause']) ? 0 : 1;
-			$post_info['arrows'] = empty($post_info['arrows']) ? 0 : 1;
-			$post_info['dots'] = empty($post_info['dots']) ? 0 : 1;
-			$post_info['effect'] = (($post_info['effect'] ?? '') === 'fade') ? 'fade' : 'slide';
-			$post_info['status'] = empty($post_info['status']) ? 0 : 1;
-			$post_info['slide'] = $slides;
-			$post_info['module_id'] = (int)$post_info['module_id'];
-
-			$this->load->model('setting/module');
-
-			if (!$post_info['module_id']) {
-				$json['module_id'] = $this->model_setting_module->addModule('ocn_slider.slider', $post_info);
-			} else {
-				$this->model_setting_module->editModule($post_info['module_id'], $post_info);
+		foreach (['status','arrows','dots','autoplay','pause','keyboard','progress','loop','shadow','full_width'] as $key) {
+			$settings[$key] = (int)!empty($post[$key]);
+		}
+		foreach ($post['slide'] ?? [] as $slide) {
+			if (!is_array($slide)) continue;
+			$row = ['sort_order' => (int)($slide['sort_order'] ?? 0), 'description' => []];
+			foreach (['image','mobile_image','link','link2','icon','icon2','color','background','button_color'] as $key) {
+				$row[$key] = trim((string)($slide[$key] ?? ''));
 			}
-
-			$json['success'] = $this->language->get('text_success');
+			foreach (['image','mobile_image'] as $key) {
+				$path = html_entity_decode($row[$key], ENT_QUOTES, 'UTF-8');
+				if (($path !== '' || $key === 'image') && !is_file(DIR_IMAGE . $path)) $errors['warning'] ??= $this->language->get('error_image');
+			}
+			foreach (['link','link2'] as $key) {
+				if (oc_strlen($row[$key]) > 1024 || preg_match('~^(?!https?://)[a-z][a-z0-9+.-]*:~i', $row[$key])) $errors['warning'] ??= $this->language->get('error_link');
+			}
+			foreach (['enabled','hide_mobile','hide_tablet','hide_desktop'] as $key) $row[$key] = (int)!empty($slide[$key]);
+			$row['align'] = in_array($slide['align'] ?? '', ['center','right'], true) ? $slide['align'] : 'left';
+			$row['valign'] = in_array($slide['valign'] ?? '', ['top','center'], true) ? $slide['valign'] : 'bottom';
+			$row['overlay'] = max(0, min(100, (int)($slide['overlay'] ?? 0)));
+			foreach ($slide['description'] ?? [] as $id => $description) {
+				foreach (['title','subtitle','text','button','button2'] as $key) {
+					$text = trim((string)($description[$key] ?? ''));
+					if (oc_strlen($text) > ($key === 'text' ? 2000 : 255)) $errors['warning'] ??= $this->language->get($key === 'text' ? 'error_text' : 'error_title');
+					$row['description'][(int)$id][$key] = $text;
+				}
+			}
+			$settings['slide'][] = $row;
 		}
-
+		if (!$settings['slide']) $errors['warning'] ??= $this->language->get('error_image');
+		$id = (int)($post['module_id'] ?? $this->request->get['module_id'] ?? 0);
+		$this->load->model('setting/module');
+		if ($id && !in_array($id, array_column($this->model_setting_module->getModulesByCode('ocn_slider.slider'), 'module_id'))) {
+			$errors['warning'] = $this->language->get('error_permission');
+		}
+		if ($errors) {
+			$json = ['error' => $errors];
+		} else {
+			if ($id) $this->model_setting_module->editModule($id, $settings);
+			else $id = $this->model_setting_module->addModule('ocn_slider.slider', $settings);
+			$json = ['module_id' => $id, 'success' => $this->language->get('text_success')];
+		}
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
 	}
