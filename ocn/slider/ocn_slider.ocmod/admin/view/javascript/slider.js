@@ -3,6 +3,11 @@
   if (!root) return
   const form = root.querySelector('#form-module')
   const list = form.querySelector('#slide-list')
+  const reset = root.querySelector('[data-settings-reset]')
+  const historyPanel = form.querySelector('[data-settings-history]')
+  reset.addEventListener('click', () => {
+    if (!form.hasAttribute('aria-busy') && confirm(reset.dataset.confirm)) location.reload()
+  })
   const message = form.querySelector('[data-message]')
   const preview = root.querySelector('#os-preview')
   const frame = preview.querySelector('iframe')
@@ -64,18 +69,20 @@
     }
   }
 
-  tabs.forEach((item, index) => {
+  tabs.forEach(item => {
     item.addEventListener('keydown', event => {
+      const visible = tabs.filter(button => !button.hidden)
+      const index = visible.indexOf(event.currentTarget)
       const target = {
-        ArrowLeft: (index + tabs.length - 1) % tabs.length,
-        ArrowRight: (index + 1) % tabs.length,
+        ArrowLeft: (index + visible.length - 1) % visible.length,
+        ArrowRight: (index + 1) % visible.length,
         Home: 0,
-        End: tabs.length - 1
+        End: visible.length - 1
       }[event.key]
       if (target === undefined) return
       event.preventDefault()
-      tab(tabs[target])
-      tabs[target].focus()
+      tab(visible[target])
+      visible[target].focus()
     })
   })
 
@@ -181,6 +188,10 @@
         form.dataset.previewUrl = updated(form.dataset.previewUrl)
         history.replaceState(history.state,'',updated(location.href))
       }
+      if (historyPanel) {
+        historyPanel.dataset.id = form.elements.module_id.value
+        historyPanel.dispatchEvent(new Event('ocn:settings-saved'))
+      }
       message.className = 'alert alert-success'
       message.textContent = data.success
     } catch (error) {
@@ -245,6 +256,24 @@
       }
     }
   }
+  const toolbar = root.querySelector('.os-actions')
+  const tabsBar = form.querySelector('.os-tabs')
+  function fitPreview() {
+    if (!root.classList.contains('os-pinned')) return
+    const bounds = form.getBoundingClientRect()
+    preview.style.setProperty('--os-form-height', bounds.height + 'px')
+    preview.style.setProperty('--os-form-end', Math.min(innerHeight, bounds.bottom) + 'px')
+  }
+  function alignPreview() {
+    if (!root.classList.contains('os-pinned')) return
+    root.style.setProperty('--os-toolbar-height', toolbar.getBoundingClientRect().height + 'px')
+    preview.style.setProperty('--os-tabs-height', tabsBar.getBoundingClientRect().height + 'px')
+    fitPreview()
+  }
+  window.addEventListener('scroll', fitPreview, {passive:true})
+  window.addEventListener('resize', fitPreview)
+  const alignment = new ResizeObserver(alignPreview)
+  for (const element of [toolbar, tabsBar, form]) alignment.observe(element, {box:'border-box'})
   function display() {
     const docked = pinned && desktop.matches
     if (preview.open) preview.close()
@@ -255,8 +284,10 @@
     drawer.setAttribute('aria-pressed',String(!docked))
     pin.classList.toggle('active',docked)
     drawer.classList.toggle('active',!docked)
-    if (docked) preview.show()
-    else preview.showModal()
+    if (docked) {
+      preview.show()
+      alignPreview()
+    } else preview.showModal()
     render()
   }
   function schedule() {

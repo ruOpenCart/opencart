@@ -18,6 +18,7 @@
     const all = [...root.querySelectorAll('[data-ocn-slide]')]
     if (!viewport || !track || !all.length || mounted.has(root)) return
     const dots = [...root.querySelectorAll('[data-ocn-dot]')]
+    const sources = root.querySelectorAll('picture source')
     const prev = root.querySelector('[data-ocn-prev]')
     const next = root.querySelector('[data-ocn-next]')
     const play = root.querySelector('[data-ocn-play]')
@@ -79,7 +80,7 @@
 
     function offset(delta = 0) {
       const rtl = getComputedStyle(root).direction === 'rtl'
-      const step = (viewport.clientWidth + parseFloat(getComputedStyle(track).columnGap)) / columns
+      const step = (viewport.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap)) / columns
       track.style.transform = 'translate3d(' + ((rtl ? index : -index) * step + delta) + 'px,0,0)'
     }
 
@@ -118,9 +119,19 @@
         const pos = slides.indexOf(all[i])
         const active = pos === index
         dot.hidden = pos < 0 || pos > last
+        if (!dot.hidden) {
+          if (root.dataset.dotLabel) dot.setAttribute('aria-label', root.dataset.dotLabel.replace('%s', pos + 1))
+          if (root.dataset.navigation === 'numbers') dot.textContent = String(pos + 1)
+        }
         dot.classList.toggle('is-active', active)
         if (active) dot.setAttribute('aria-current', 'true')
         else dot.removeAttribute('aria-current')
+        if (active && dot.parentElement.scrollWidth > dot.parentElement.clientWidth) {
+          const row = dot.parentElement
+          const item = dot.getBoundingClientRect()
+          const bounds = row.getBoundingClientRect()
+          if (item.left < bounds.left || item.right > bounds.right) row.scrollLeft += item.left - bounds.left + (item.width - bounds.width) / 2
+        }
       })
       if (!loop && index === last && last) paused = true
       schedule()
@@ -134,18 +145,37 @@
     }
 
     function resize() {
-      const width = root.clientWidth
+      const width = root.getBoundingClientRect().width
       if (previousWidth === width) return
       previousWidth = width
       const mode = width < 768 ? 'mobile' : width < 1024 ? 'tablet' : 'desktop'
+      // A sidebar can need the mobile artwork even on a wide desktop.
+      const media = mode === 'mobile' ? 'all' : 'not all'
+      for (const source of sources) if (source.media !== media) source.media = media
       const current = slides[index]
       slides = all.filter(slide => {
         slide.hidden = slide.hasAttribute('data-hide-' + mode)
+        if (slide.hidden) {
+          slide.classList.remove('is-active')
+          slide.inert = true
+          slide.setAttribute('aria-hidden', 'true')
+        }
         return !slide.hidden
       })
       root.classList.toggle('is-empty', !slides.length)
       const prop = mode === 'mobile' ? '--os-count-m' : mode === 'tablet' ? '--os-count-t' : '--os-count'
-      columns = root.dataset.style === 'cards' ? Math.min(slides.length, Number(getComputedStyle(root).getPropertyValue(prop)) || 1) || 1 : 1
+      columns = 1
+      if (root.dataset.style === 'cards') {
+        const requested = Number(getComputedStyle(root).getPropertyValue(prop)) || 1
+        const gap = parseFloat(getComputedStyle(track).columnGap) || 0
+        // Keep narrow cards usable even when all six columns are enabled.
+        const fitting = space => Math.max(1, Math.floor((space + gap) / (136 + gap)))
+        columns = Math.min(slides.length || 1, requested, fitting(width))
+        if (slides.length > columns && width >= 768 && prev && root.dataset.arrows === 'sides') {
+          root.classList.remove('is-static')
+          columns = Math.min(columns, fitting(viewport.getBoundingClientRect().width))
+        }
+      }
       root.style.setProperty('--os-visible', columns)
       last = Math.max(0, slides.length - columns)
       index = Math.min(last, Math.max(0, slides.indexOf(current)))

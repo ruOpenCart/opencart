@@ -105,6 +105,14 @@ class Slider extends \Opencart\System\Engine\Controller {
 		$data['slide_next'] = count($rows);
 		$data['script_revision'] = filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/javascript/slider.js');
 		$this->document->addStyle('../extension/ocn_slider/admin/view/stylesheet/slider.css?v=' . filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/stylesheet/slider.css'));
+		$history_view = DIR_EXTENSION . 'ocn_theme_ai_simple/admin/view/';
+		if (is_file($history_view . 'javascript/settings-history.js') && is_file($history_view . 'stylesheet/settings-history.css') && is_file(DIR_EXTENSION . 'ocn_theme_ai_simple/admin/language/en-gb/component/settings_history.php')) {
+			$this->load->language('extension/ocn_theme_ai_simple/component/settings_history');
+			$data['settings_history_url'] = $this->url->link('extension/ocn_slider/module/slider.settingsHistory', 'user_token=' . $this->session->data['user_token']);
+			$data['settings_history_version'] = filemtime($history_view . 'javascript/settings-history.js');
+			$this->document->addStyle('../extension/ocn_theme_ai_simple/admin/view/stylesheet/settings-history.css?v=' . filemtime($history_view . 'stylesheet/settings-history.css'));
+		}
+
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
 		$data['footer'] = $this->load->controller('common/footer');
@@ -152,6 +160,12 @@ class Slider extends \Opencart\System\Engine\Controller {
 			. '<link rel="stylesheet" href="' . htmlspecialchars(HTTP_SERVER, ENT_QUOTES, 'UTF-8') . 'view/stylesheet/fonts/fontawesome/css/all.min.css">'
 			. '<style>*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;color:#1e293b}a{pointer-events:none}</style></head><body>'
 			. $html . '<script src="extension/ocn_slider/catalog/view/javascript/slider.js"></script></body></html>');
+	}
+
+	public function settingsHistory(): void {
+		if (!is_file(DIR_EXTENSION . 'ocn_theme_ai_simple/admin/model/settings_history.php')) return;
+		$this->load->model('extension/ocn_theme_ai_simple/settings_history');
+		$this->model_extension_ocn_theme_ai_simple_settings_history->handle('slider');
 	}
 
 	public function save(): void {
@@ -215,8 +229,12 @@ class Slider extends \Opencart\System\Engine\Controller {
 		if ($errors) {
 			$json = ['error' => $errors];
 		} else {
+			$history = is_file(DIR_EXTENSION . 'ocn_theme_ai_simple/admin/model/settings_history.php');
+			if ($history) $this->load->model('extension/ocn_theme_ai_simple/settings_history');
+			if ($history) $before = $this->model_extension_ocn_theme_ai_simple_settings_history->read('slider', $id);
 			if ($id) $this->model_setting_module->editModule($id, $settings);
 			else $id = $this->model_setting_module->addModule('ocn_slider.slider', $settings);
+			if ($history) $this->model_extension_ocn_theme_ai_simple_settings_history->record('slider', $id, $before);
 			$json = ['module_id' => $id, 'success' => $this->language->get('text_success')];
 		}
 		$this->response->addHeader('Content-Type: application/json');
