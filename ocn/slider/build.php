@@ -48,6 +48,11 @@ if (!mkdir($stagingDir, 0777, true) && !is_dir($stagingDir)) {
 }
 
 $copied = copyPackage($packageRoot, $stagingDir);
+$panel = 'admin/view/javascript/preview-panel.js';
+if (!copy(dirname(__DIR__) . '/theme/ocn_theme_ai_simple.ocmod/' . $panel, $stagingDir . '/' . $panel)) {
+	throw new RuntimeException('Не удалось включить общую панель предпросмотра.');
+}
+$copied++;
 file_put_contents($stagingDir . '/install.json', json_encode($install, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL);
 
 if (!is_dir($distDir) && !mkdir($distDir, 0777, true) && !is_dir($distDir)) {

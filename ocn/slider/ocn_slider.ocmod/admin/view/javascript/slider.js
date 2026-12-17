@@ -3,11 +3,7 @@
   if (!root) return
   const form = root.querySelector('#form-module')
   const list = form.querySelector('#slide-list')
-  const reset = root.querySelector('[data-settings-reset]')
   const historyPanel = form.querySelector('[data-settings-history]')
-  reset.addEventListener('click', () => {
-    if (!form.hasAttribute('aria-busy') && confirm(reset.dataset.confirm)) location.reload()
-  })
   const message = form.querySelector('[data-message]')
   const preview = root.querySelector('#os-preview')
   const frame = preview.querySelector('iframe')
@@ -209,13 +205,6 @@
   const defaultDevice = () => preview.querySelector('[data-device="' + (phone.matches ? 'mobile' : tablet.matches ? 'tablet' : 'desktop') + '"]')
   let device = defaultDevice()
   let chosen = false
-  const trigger = root.querySelector('[data-preview]')
-  const pin = preview.querySelector('[data-preview-pin]')
-  const drawer = preview.querySelector('[data-preview-drawer]')
-  const desktop = matchMedia('(min-width: 1200px)')
-  const key = 'ocn.slider.preview.pinned'
-  let pinned = false
-  try { pinned = localStorage.getItem(key) === '1' } catch {}
   let timer
   let request
   function resize() {
@@ -256,40 +245,7 @@
       }
     }
   }
-  const toolbar = root.querySelector('.os-actions')
-  const tabsBar = form.querySelector('.os-tabs')
-  function fitPreview() {
-    if (!root.classList.contains('os-pinned')) return
-    const bounds = form.getBoundingClientRect()
-    preview.style.setProperty('--os-form-height', bounds.height + 'px')
-    preview.style.setProperty('--os-form-end', Math.min(innerHeight, bounds.bottom) + 'px')
-  }
-  function alignPreview() {
-    if (!root.classList.contains('os-pinned')) return
-    root.style.setProperty('--os-toolbar-height', toolbar.getBoundingClientRect().height + 'px')
-    preview.style.setProperty('--os-tabs-height', tabsBar.getBoundingClientRect().height + 'px')
-    fitPreview()
-  }
-  window.addEventListener('scroll', fitPreview, {passive:true})
-  window.addEventListener('resize', fitPreview)
-  const alignment = new ResizeObserver(alignPreview)
-  for (const element of [toolbar, tabsBar, form]) alignment.observe(element, {box:'border-box'})
-  function display() {
-    const docked = pinned && desktop.matches
-    if (preview.open) preview.close()
-    root.classList.toggle('os-pinned',docked)
-    trigger.setAttribute('aria-expanded','true')
-    preview.querySelector('[data-placement]').hidden = !desktop.matches
-    pin.setAttribute('aria-pressed',String(docked))
-    drawer.setAttribute('aria-pressed',String(!docked))
-    pin.classList.toggle('active',docked)
-    drawer.classList.toggle('active',!docked)
-    if (docked) {
-      preview.show()
-      alignPreview()
-    } else preview.showModal()
-    render()
-  }
+  preview.addEventListener('ocn:preview-show', render)
   function schedule() {
     if (!preview.open) return
     clearTimeout(timer)
@@ -299,17 +255,6 @@
   root.addEventListener('change', e => { if (!preview.contains(e.target)) schedule() })
   // OpenCart's file manager sets the image URL without dispatching input.
   new MutationObserver(schedule).observe(list,{childList:true,subtree:true,attributes:true,attributeFilter:['src']})
-  trigger.addEventListener('click', () => preview.open ? preview.close() : display())
-  function placement(dock) {
-    if (dock === pinned || !desktop.matches) return
-    pinned = dock
-    try { localStorage.setItem(key,pinned ? '1' : '0') } catch {}
-    display()
-    ;(dock ? pin : drawer).focus({preventScroll:true})
-  }
-  pin.addEventListener('click', () => placement(true))
-  drawer.addEventListener('click', () => placement(false))
-  desktop.addEventListener('change', () => { if (preview.open) display() })
   function syncDevice() {
     if (chosen || device === defaultDevice()) return
     device = defaultDevice()
@@ -317,23 +262,16 @@
   }
   phone.addEventListener('change', syncDevice)
   tablet.addEventListener('change', syncDevice)
-  preview.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && root.classList.contains('os-pinned')) preview.close()
-  })
   language.addEventListener('change', render)
   preview.addEventListener('click', e => {
     const button = e.target.closest('[data-device]')
     if (button) { chosen = true; device = button; render() }
-    if (e.target.closest('.btn-close')) preview.close()
   })
   preview.addEventListener('close', () => {
     if (preview.open) return
     clearTimeout(timer)
     request?.abort()
     frame.removeAttribute('srcdoc')
-    root.classList.remove('os-pinned')
-    trigger.setAttribute('aria-expanded','false')
-    trigger.focus({preventScroll:true})
   })
   new ResizeObserver(() => { if (preview.open) resize() }).observe(frame.parentElement)
   window.addEventListener('resize', () => { if (preview.open) resize() })

@@ -104,6 +104,7 @@ class Slider extends \Opencart\System\Engine\Controller {
 		}
 		$data['slide_next'] = count($rows);
 		$data['script_revision'] = filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/javascript/slider.js');
+		$data['preview_revision'] = filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/javascript/preview-panel.js');
 		$this->document->addStyle('../extension/ocn_slider/admin/view/stylesheet/slider.css?v=' . filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/stylesheet/slider.css'));
 		$history_view = DIR_EXTENSION . 'ocn_theme_ai_simple/admin/view/';
 		if (is_file($history_view . 'javascript/settings-history.js') && is_file($history_view . 'stylesheet/settings-history.css') && is_file(DIR_EXTENSION . 'ocn_theme_ai_simple/admin/language/en-gb/component/settings_history.php')) {

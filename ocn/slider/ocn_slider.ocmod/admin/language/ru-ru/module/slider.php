@@ -54,6 +54,7 @@ $_['tab_devices'] = 'Адаптивность';
 $_['tab_version'] = 'Версия';
 $_['button_preview'] = 'Предпросмотр';
 $_['button_pin'] = 'Рядом с формой';
+$_['button_bottom'] = 'Внизу';
 $_['button_unpin'] = 'В окне';
 $_['button_save_close'] = 'Сохранить и закрыть';
 $_['button_cancel'] = 'Вернуться';

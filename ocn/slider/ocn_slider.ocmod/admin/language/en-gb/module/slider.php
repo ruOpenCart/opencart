@@ -54,6 +54,7 @@ $_['tab_devices'] = 'Responsive';
 $_['tab_version'] = 'Version';
 $_['button_preview'] = 'Preview';
 $_['button_pin'] = 'Beside form';
+$_['button_bottom'] = 'Below form';
 $_['button_unpin'] = 'In window';
 $_['button_save_close'] = 'Save and close';
 $_['button_cancel'] = 'Back';

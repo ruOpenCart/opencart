@@ -8,6 +8,8 @@
 
 ## Жёсткие ссылки
 
+Сборщик добавляет в архив общий скрипт расположения предпросмотра из `../theme/ocn_theme_ai_simple.ocmod/admin/view/javascript/preview-panel.js`. Для разработки через жёсткие ссылки подключите этот файл в `admin/view/javascript/preview-panel.js` рядом со скриптом слайдера.
+
 Контейнер монтирует только `upload`. Живая копия — жёсткие ссылки в `upload/extension/ocn_slider`. Родительский `.gitignore` эту копию игнорирует. Правьте файлы в `ocn/slider/ocn_slider.ocmod`.
 
 Новый файл сам ссылкой не становится. Из каталога `ocn/slider` в PowerShell:

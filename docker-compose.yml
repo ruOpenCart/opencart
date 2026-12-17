@@ -1,3 +1,17 @@
+# Optional Vite frontends for AI Simple. See docker/theme/README.md.
+x-theme-vite: &theme-vite
+  build:
+    context: ./ocn/theme
+    dockerfile: ../../docker/theme/Dockerfile
+  working_dir: /app
+  init: true
+  command: ["node", "node_modules/vite/bin/vite.js", "--mode", "vanilla", "--host", "0.0.0.0"]
+  volumes:
+    - ./ocn/theme/src:/app/src:ro
+    - ./ocn/theme/vite.config.js:/app/vite.config.js:ro
+    - ./ocn/theme/dev-assets.js:/app/dev-assets.js:ro
+    - ./ocn/theme/ocn_theme_ai_simple.ocmod:/app/ocn_theme_ai_simple.ocmod:ro
+
 services:
   opencart:
     build: tools
@@ -89,6 +103,56 @@ services:
     ports:
       - "${ADMINER_PORT:-8081}:8080"
 
+  theme-re:
+    <<: *theme-vite
+    profiles: [theme-re, theme]
+    depends_on: [opencart]
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      OCN_DEV_PORT: "5173"
+      OCN_STORE_ORIGIN: "http://localhost:${OPENCART_HTTP_PORT:-80}"
+      OCN_DOCKER_SERVICE: opencart
+
+  theme-vanilla:
+    <<: *theme-vite
+    profiles: [theme-vanilla, theme]
+    depends_on: [theme-shop]
+    ports:
+      - "127.0.0.1:5176:5176"
+    environment:
+      OCN_DEV_PORT: "5176"
+      OCN_STORE_ORIGIN: http://localhost:8097
+      OCN_DOCKER_SERVICE: theme-shop
+
+  theme-shop:
+    profiles: [theme-vanilla, theme]
+    build: tools
+    ports:
+      - "127.0.0.1:8097:80"
+    depends_on:
+      theme-db:
+        condition: service_healthy
+    networks: [default, theme-backend]
+    volumes:
+      - theme-shop:/var/www/html
+      - ./ocn/theme/build/staging:/theme:ro
+      - ./docker/php/dev.ini:/usr/local/etc/php/conf.d/zz-dev.ini:ro
+
+  theme-db:
+    profiles: [theme-vanilla, theme]
+    image: mysql:5.7
+    networks:
+      theme-backend:
+        aliases: [db]
+    volumes:
+      - theme-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
   # PHP-образ без расширений redis/memcached/pgsql, OpenCart их не использует.
   # Запуск: docker compose --profile extra up -d
   redis:
@@ -107,6 +171,16 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opencart}
       POSTGRES_DB: ${POSTGRES_DB:-opencart}
 
+networks:
+  theme-backend:
+    internal: true
+
 volumes:
+  theme-shop:
+    external: true
+    name: ocn-vanilla4104_shop
+  theme-data:
+    external: true
+    name: ocn-vanilla4104_data
   opencart-cache:
   opencart-logs:
