@@ -27,7 +27,9 @@ class Consent extends \Opencart\System\Engine\Controller {
 	public function form(string &$route, array &$data, string &$output): void {
 		[$code, $form] = $this->getForm($route, 'view');
 
-		if (!$code) {
+		// The review block of OCN Feedback (and of AI Simple) shows no form to a customer whose review is already
+		// sent, unless it is being edited, and to a guest while guest reviews are off.
+		if (!$code || ($code === 'review' && ((!empty($data['ocn_review_state']) && empty($data['ocn_edit'])) || (isset($data['review_guest']) && !$data['review_guest'])))) {
 			return;
 		}
 
@@ -268,8 +270,8 @@ class Consent extends \Opencart\System\Engine\Controller {
 	}
 
 	/**
-	 * Puts $block into the form $form_id: before the last $anchor in front of the submit button,
-	 * or right before the button. Null if the form or its submit button is not found.
+	 * Puts $block into the form $form_id: in place of the marker <!-- ocn-consent --> in front of the submit button,
+	 * before the last $anchor in front of the button, or right before the button. Null if the form or its submit button is not found.
 	 *
 	 * @param string $html
 	 * @param string $form_id
@@ -295,6 +297,15 @@ class Consent extends \Opencart\System\Engine\Controller {
 		}
 
 		$before = substr($form, 0, $submit);
+
+		// A theme can mark the place of the checkbox in its form template.
+		$marker = '<!-- ocn-consent -->';
+		$position = strrpos($before, $marker);
+
+		if ($position !== false) {
+			return substr_replace($html, $block, $start + $position, strlen($marker));
+		}
+
 		$tag = max((int)strrpos($before, '<button'), (int)strrpos($before, '<input'));
 
 		if (!$tag) {

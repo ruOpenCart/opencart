@@ -45,6 +45,13 @@ class Privacy extends \Opencart\System\Engine\Controller {
 		$data['consent'] = $this->url->link('extension/ocn_privacy/other/privacy.consent', 'user_token=' . $this->session->data['user_token']);
 		$data['export'] = $this->url->link('extension/ocn_privacy/other/privacy.export', 'user_token=' . $this->session->data['user_token']);
 
+		// A store that moved from the Privacy built into AI Simple: the events and permissions come over once.
+		if ($this->user->hasPermission('modify', 'extension/ocn_privacy/other/privacy')) {
+			$this->load->model('extension/ocn_privacy/migrate');
+
+			$this->model_extension_ocn_privacy_migrate->run($this->getPackageConfig());
+		}
+
 		$data['other_privacy_status'] = $this->config->get('other_privacy_status');
 		$data['other_privacy_opencart'] = $this->config->get('other_privacy_opencart');
 		$data['other_privacy_consent_status'] = $this->config->get('other_privacy_consent_status');
@@ -332,12 +339,10 @@ class Privacy extends \Opencart\System\Engine\Controller {
 
 		$config = $this->getPackageConfig();
 
-		$this->load->model('setting/event');
+		// One event per code with the action of this package, also over the events of the Privacy built into AI Simple.
+		$this->load->model('extension/ocn_privacy/migrate');
 
-		foreach ($config['ocn_privacy_events'] as $event) {
-			$this->model_setting_event->deleteEventByCode($event['code']);
-			$this->model_setting_event->addEvent($event);
-		}
+		$this->model_extension_ocn_privacy_migrate->run($config);
 
 		$settings = $config['ocn_privacy_settings'];
 
@@ -355,6 +360,9 @@ class Privacy extends \Opencart\System\Engine\Controller {
 		}
 
 		$this->load->model('setting/setting');
+
+		// The Privacy built into AI Simple kept its settings in the same group: they stay as they are.
+		$settings = $this->model_setting_setting->getSetting('other_privacy') + $settings;
 
 		$this->model_setting_setting->editSetting('other_privacy', $settings);
 
