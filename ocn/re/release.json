@@ -122,6 +122,59 @@
 			}
 		},
 		{
+			"code": "ocn_security",
+			"source": "ocn/security",
+			"tree": "ocn_security.ocmod",
+			"preinstall": true,
+			"enable": {
+				"type": "other",
+				"code": "security",
+				"events": [
+					{
+						"code": "ocn_security_forgotten",
+						"description": "OCN Security: password reset protection",
+						"trigger": "catalog/controller/account/forgotten.confirm/before",
+						"action": "extension/ocn_security/event/security.before",
+						"status": 1,
+						"sort_order": 0
+					},
+					{
+						"code": "ocn_security_ocn_menu",
+						"description": "OCN: Security: OCN admin menu",
+						"trigger": "admin/view/common/column_left/before",
+						"action": "extension/ocn_security/kit/menu",
+						"status": 1,
+						"sort_order": 10
+					}
+				],
+				"settings": {
+					"other_security_status": "1",
+					"other_security_window": "15",
+					"other_security_email_limit": "3",
+					"other_security_ip_limit": "20",
+					"other_security_min_time": "400"
+				}
+			}
+		},
+		{
+			"code": "ocn_wall",
+			"source": "ocn/wall",
+			"tree": "ocn_wall.ocmod",
+			"preinstall": true
+		},
+		{
+			"code": "ocn_popular",
+			"source": "ocn/popular",
+			"tree": "ocn_popular.ocmod",
+			"preinstall": true
+		},
+		{
+			"code": "ocn_slider",
+			"source": "ocn/slider",
+			"tree": "ocn_slider.ocmod",
+			"preinstall": true
+		},
+		{
 			"code": "ocn_theme_ai_simple",
 			"source": "ocn/theme",
 			"build": "ocn/theme/build.php",
