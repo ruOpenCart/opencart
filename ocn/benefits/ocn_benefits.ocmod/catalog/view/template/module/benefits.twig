@@ -1,0 +1,21 @@
+<section id="ocn-benefits-{{ module }}" class="ocn-benefits ocn-benefits--{{ product ? 'product' : 'cards' }}" aria-label="{{ (title ?: label)|escape }}"{% if product %} data-ocn-benefits-product{% endif %}>
+  {% if title %}<h2 class="ocn-benefits__title">{{ title|escape }}</h2>{% endif %}
+  {% set vars %}{% if not product %}{% for size, count in columns %}{% if count %}--ocn-benefit-{{ size }}:{{ min(count, items|length) }};{% endif %}{% endfor %}{% endif %}{% endset %}
+  <ul class="ocn-benefits__list list-unstyled"{% if vars|trim %} style="{{ vars|trim }}"{% endif %}>
+    {% for item in items %}
+      <li class="ocn-benefits__item">
+        {% if item.link %}<a href="{{ item.link|escape }}" class="ocn-benefits__link">{% else %}<div class="ocn-benefits__link">{% endif %}
+          {% if item.thumb %}
+            <img src="{{ item.thumb|escape }}" class="ocn-benefits__media" width="44" height="44" alt="" loading="lazy"/>
+          {% else %}
+            <i class="ocn-benefits__media fa-solid fa-{{ item.icon }}" aria-hidden="true"></i>
+          {% endif %}
+          <span class="ocn-benefits__body">
+            <strong class="ocn-benefits__name">{{ item.title|escape }}</strong>
+            {% if item.text %}<span class="ocn-benefits__text">{{ item.text|escape }}</span>{% endif %}
+          </span>
+          {% if item.link %}<i class="ocn-benefits__arrow fa-solid fa-chevron-right" aria-hidden="true"></i></a>{% else %}</div>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</section>
