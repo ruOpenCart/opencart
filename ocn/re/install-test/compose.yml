@@ -1,5 +1,7 @@
-# Чистая установка архива сборки. Запускает ocn/re/install-test.php,
+# Чистая установка архива сборки или апстримного ядра. Запускает ocn/re/install-test.php,
 # вручную не нужен. Отдельный проект: рабочий стенд из docker-compose.yml не трогает.
+# Скрипт задаёт имя проекта (-p, ключ --name), порт (RE_TEST_PORT) и каталог стенда (RE_TEST_DIR),
+# поэтому одновременно работает несколько стендов; значения ниже — для запуска без скрипта.
 name: ocn-re-install-test
 
 services:
@@ -20,7 +22,7 @@ services:
     ports:
       - "127.0.0.1:${RE_TEST_PORT:-8095}:80"
     volumes:
-      - ../build/install-test/upload:/var/www/html
+      - ${RE_TEST_DIR:-../build/install-test}/upload:/var/www/html
     depends_on:
       db:
         condition: service_healthy

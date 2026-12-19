@@ -62,6 +62,24 @@ php ocn/re/install-test.php --language=en-gb
 
 С `--web` магазин не ставится: стенд остаётся для установки через браузер на http://localhost:8095/install/. Для формы: хост базы `db`, пользователь `root`, пароль `opencart`, база `opencart`.
 
+### Стенд оригинального OpenCart и проверка пакетов
+
+Пакеты OCN должны ставиться и на оригинальный OpenCart со штатной темой. Для этого тот же скрипт умеет поднять чистое ядро и поставить на него пакеты через «Расширения → Установщик»:
+
+```text
+php ocn/re/install-test.php --vanilla --keep --port=8096 --name=ocn-vanilla
+php ocn/re/install-test.php --vanilla --keep --port=8096 --name=ocn-vanilla --package=ocn/slider/dist/ocn_slider.ocmod.zip
+php ocn/re/install-test.php --vanilla --keep --port=8098 --name=ocn-theme --package=<модуль>.ocmod.zip --theme-zip=ocn/theme/dist/ocn_theme_ai_simple.ocmod.zip --theme-code=ai_simple
+```
+
+- `--vanilla` — ядро из апстрим-тега (`git archive <тег> upload`), без правок RE, язык en-gb, штатная тема; `--core=4.1.0.4` задаёт тег. Проверок RE (страны, ЧПУ, `ocn_seo`, `ocn_privacy`) нет.
+- `--port=N` и `--name=<имя>` — порт и имя проекта Docker Compose (контейнеры, тома, каталог `ocn/re/build/stand-<имя>`). Разные имена и порты — стенды идут одновременно. По умолчанию 8095 и `ocn-re-install-test`; чужой стенд с тем же именем скрипт пересоздаёт.
+- `--package=<файл>.ocmod.zip` (можно несколько раз) — после установки магазина скрипт входит в админку (admin / admin) и ставит пакет штатным путём: загрузка (`marketplace/installer.upload`), копирование файлов и XML (`installer.install`, `installer.xml`), затем само расширение в его типе (`extension/<тип>.install`). Код расширения — имя файла без `.ocmod.zip`; тип и код берутся из `admin/controller/<тип>/<код>.php` пакета. Пакет из каталога собирается так: содержимое `ocn/<имя>/ocn_<имя>.ocmod` в корень zip, файл называется `ocn_<имя>.ocmod.zip`.
+- `--theme-zip=<файл>` и `--theme-code=<код>` — то же для темы; тема получает статус и становится темой магазина (`config_theme`). Код темы — это имя `admin/controller/theme/<код>.php` (у AI Simple `ai_simple`), а не имя пакета.
+- `--enable` — включить общий статус `<тип>_<код>_status`, если его читает код расширения (у модулей с настройками по экземплярам его нет, они не включаются).
+
+В конце выводятся коды ответа витрины и админки, пакеты и версии из `oc_extension_install`, пустой ли `system/storage/logs/error.log` и PHP-ошибки на главной. На апстримном ядре и с пакетами непустой `error.log` считается ошибкой. Остановить стенд: команда `docker compose -p <имя> … down -v` печатается в конце вывода.
+
 Руками перед релизом:
 - установка через браузер (`--web`) на русском, с демо-данными и без;
 - вход в админку;
