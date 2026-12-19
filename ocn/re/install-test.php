@@ -11,7 +11,7 @@
  * По умолчанию берётся ocn/re/dist/opencart-<OCN_RE_VERSION>.zip. Архив распаковывается
  * в ocn/re/build/<имя проекта>, поднимается отдельный проект Docker Compose (образ ocn-php из docker/php и база),
  * установка идёт через install/cli_install.php. Версии PHP, базы и ядра по умолчанию — из .env (если есть) или
- * .env.example: PHP_VERSION, MYSQL_IMAGE, OPENCART_CORE.
+ * .env.example: PHP_VERSION, DB_IMAGE, OPENCART_CORE.
  * Проверяется:
  *   - витрина и админка отвечают 200 без PHP-ошибок;
  *   - в базе нужный язык;
@@ -59,7 +59,7 @@ $env = readEnv($root);
 $options = [
 	'zip' => '', 'language' => '', 'countries' => '', 'demo' => true, 'seo_url' => true, 'port' => '', 'keep' => false, 'web' => false,
 	'vanilla' => false, 'core' => $env['OPENCART_CORE'] ?? '4.1.0.4', 'name' => '', 'package' => [], 'theme_zip' => '', 'theme_code' => '', 'enable' => false,
-	'php' => $env['PHP_VERSION'] ?? '', 'db' => $env['MYSQL_IMAGE'] ?? '', 'debian' => $env['DEBIAN_RELEASE'] ?? 'trixie',
+	'php' => $env['PHP_VERSION'] ?? '', 'db' => $env['DB_IMAGE'] ?? '', 'debian' => $env['DEBIAN_RELEASE'] ?? 'trixie',
 ];
 
 foreach (array_slice($argv, 1) as $arg) {
@@ -496,7 +496,8 @@ function readEnv(string $root): array {
 
 	foreach (['.env.example', '.env'] as $file) {
 		foreach (is_file($root . '/' . $file) ? file($root . '/' . $file, FILE_IGNORE_NEW_LINES) : [] as $line) {
-			if (preg_match('/^([A-Z][A-Z0-9_]*)=(.*)$/', trim($line), $match)) {
+			// Комментарий в конце строки отделяется пробелом: PHP_VERSION=8.6.1  # проверено.
+			if (preg_match('/^([A-Z][A-Z0-9_]*)=(.*?)(?:\s+#.*)?$/', trim($line), $match)) {
 				$env[$match[1]] = trim($match[2], " \t\"'");
 			}
 		}

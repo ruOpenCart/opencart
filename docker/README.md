@@ -66,6 +66,38 @@ Compose и `install-test.php` собирают образы сами. Чтобы
 
 Docker Hub ограничивает число анонимных запросов. При ответе 429 войдите командой `docker login` или подождите.
 
+## Смена версий PHP и базы
+
+В `.env.example` рядом с выбранной версией лежат закомментированные альтернативы с пометками: «проверено» — на этой версии прошла матрица стендов, «минимальная» — нижняя поддерживаемая версия, «не проверялось» — матрицу на ней не гоняли. Переключение делается в своём `.env`: закомментируйте действующую строку и раскройте нужную. Версии сразу всех магазинов определяют строки `PHP_VERSION` и `DB_IMAGE`.
+
+Смена PHP не затрагивает данные. Compose соберёт образ `ocn-php:<версия>-dev`, если его ещё нет, и пересоздаст контейнеры магазинов:
+
+```powershell
+docker compose build
+docker compose up -d
+```
+
+Смена базы данные не переносит: новый сервер не читает каталог данных другой СУБД или другой основной версии, поэтому старый том нужно удалить. Чтобы сохранить данные магазина, сначала снимите дамп. Пример для RE, у других магазинов сервисы `vanilla-db`, `theme-db`, `modules-db` и тома `opencart_vanilla-data`, `opencart_theme-data`, `opencart_modules-data`:
+
+```powershell
+docker compose exec mysql sh -c "mysqldump -uroot -popencart opencart > /tmp/opencart.sql"
+docker compose cp mysql:/tmp/opencart.sql ocn/re/build/backup/opencart.sql
+docker compose rm -s -f mysql
+docker volume rm opencart_re-db
+docker compose up -d
+```
+
+В образах MariaDB клиенты называются `mariadb-dump` и `mariadb`. Дамп загружается в новую базу так:
+
+```powershell
+docker compose cp ocn/re/build/backup/opencart.sql mysql:/tmp/opencart.sql
+docker compose exec mysql sh -c "mysql -uroot -popencart opencart < /tmp/opencart.sql"
+```
+
+Дамп MySQL 8 содержит сортировку `utf8mb4_0900_ai_ci`, которой нет в MariaDB. При переходе между MySQL и MariaDB проще поставить магазин заново: удалите том базы и `upload/install.lock` у RE или том магазина у оригинальных магазинов, и он установится при запуске.
+
+Стенду версии задаются без правки `.env`: `php ocn/re/install-test.php --php=8.4.29 --db=mariadb:11.8.10`.
+
 ## Живые копии пакетов в RE
 
 Магазин RE видит `upload/`, но не `ocn/`, поэтому файлы пакетов попадают в `upload/extension/<код>` жёсткими ссылками. Git при checkout, merge и rebase записывает изменённые файлы заново, и ссылка рвётся. После этих операций выполните перевязку:

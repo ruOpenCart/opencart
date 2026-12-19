@@ -22,7 +22,7 @@ x-php: &php
       DEBIAN_RELEASE: ${DEBIAN_RELEASE:?}
 
 x-db: &db
-  image: ${MYSQL_IMAGE:?скопируйте .env.example в .env}
+  image: ${DB_IMAGE:?скопируйте .env.example в .env}
   # fsync на каждый коммит (значения по умолчанию) на виртуальном диске Docker Desktop даёт паузы в секунды.
   command:
     - --innodb-buffer-pool-size=256M
