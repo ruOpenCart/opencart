@@ -105,3 +105,6 @@
 
 # Живая копия расширения «Почта России». Канон — ocn/pochta/ocn_pochta.ocmod; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_pochta/
+
+# Живые копии остальных пакетов OCN: жёсткие ссылки на ocn/<имя>/ocn_<имя>.ocmod (php ocn/dev/link.php).
+/upload/extension/ocn_*/
