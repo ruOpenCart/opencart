@@ -395,7 +395,7 @@ try {
 				[$status, $location] = httpRedirect($base . 'index.php?route=information/information&information_id=1');
 				fwrite(STDOUT, '301: ' . $status . ' ' . $location . PHP_EOL);
 
-				if (in_array('ocn_seo', $chosen, true) && $status !== 301 || !str_starts_with($location, $base) || str_contains($location, 'route=') || httpGet($location)[0] !== 200) {
+				if (in_array('ocn_seo', $chosen, true) && ($status !== 301 || !str_starts_with($location, $base) || str_contains($location, 'route=') || httpGet($location)[0] !== 200)) {
 					$errors[] = 'index.php?route=information/information ответил ' . $status . ' ' . $location . ', ожидалась 301 на открывающийся ЧПУ';
 				}
 			}

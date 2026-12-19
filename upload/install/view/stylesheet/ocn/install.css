@@ -248,9 +248,10 @@ body {
 }
 
 /* Готово */
+.ocn-install > .alert { margin-bottom: 1rem; }
 .ocn-finish {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
   gap: 1rem;
 }
 .ocn-finish .ocn-panel + .ocn-panel { margin-top: 0; }
@@ -263,7 +264,7 @@ body {
 .ocn-finish-card p { margin: 0; color: var(--ocn-muted); }
 .ocn-finish-card .btn { margin-top: auto; }
 .ocn-finish-action {
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
 }
 .ocn-finish-action .btn { margin: 0 0 0 auto; }
