@@ -129,6 +129,15 @@ function runChecks(string $staging, array $config, string $version, $out): array
 
 		if (isset($package['enable'])) {
 			$errors = array_merge($errors, checkEnabled($upload, $package['code'], $package['enable']['type'], $package['enable']['code']));
+
+			// Тема магазина по умолчанию.
+			if (!empty($package['enable']['default'])) {
+				foreach (glob($upload . '/install/opencart-*.sql') ?: [] as $file) {
+					if (!str_contains((string)file_get_contents($file), "(0, 'config', 'config_theme', '" . $package['enable']['code'] . "', 0)")) {
+						$errors[] = basename($file) . ': config_theme не ' . $package['enable']['code'];
+					}
+				}
+			}
 		}
 	}
 
@@ -284,8 +293,19 @@ function readReleaseConfig(string $path): array {
 	}
 
 	foreach ($data['packages'] as $package) {
-		// Пакет либо из закоммиченного дерева (tree), либо собирается своим build.php в zip.
-		$keys = isset($package['tree']) ? ['code', 'source', 'tree'] : ['code', 'source', 'build', 'zip'];
+		// Пакет из закоммиченного дерева (tree), опубликованный архив (url)
+		// или из рабочего дерева своим build.php (build).
+		if (isset($package['tree'])) {
+			$keys = ['code', 'source', 'tree'];
+		} elseif (isset($package['url'])) {
+			$keys = ['code', 'url', 'version', 'sha256'];
+
+			if (!str_starts_with((string)$package['url'], 'https://') || !preg_match('/^[0-9a-f]{64}$/i', (string)($package['sha256'] ?? ''))) {
+				fail('В release.json у пакета ' . $package['code'] . ' url не https или sha256 не 64 шестнадцатеричных знака.');
+			}
+		} else {
+			$keys = ['code', 'source', 'build', 'zip'];
+		}
 
 		foreach ($keys as $key) {
 			if (!isset($package[$key]) || !is_string($package[$key]) || $package[$key] === '') {
@@ -299,10 +319,26 @@ function readReleaseConfig(string $path): array {
 				fail('В release.json enable у пакета ' . $package['code'] . ' без preinstall.');
 			}
 
+			// config — файл пакета с событиями и настройками. Пакет без такого файла
+			// перечисляет их прямо в enable: events, startups, settings.
 			foreach (['type', 'code', 'config'] as $key) {
+				if ($key === 'config' && !isset($package['enable'][$key])) {
+					continue;
+				}
+
 				if (!isset($package['enable'][$key]) || !is_string($package['enable'][$key]) || !preg_match('/^[a-z0-9_\/.]+$/', $package['enable'][$key])) {
 					fail('В release.json у enable пакета ' . $package['code'] . ' нет поля ' . $key);
 				}
+			}
+
+			foreach (['events', 'startups', 'settings'] as $key) {
+				if (isset($package['enable'][$key]) && !is_array($package['enable'][$key])) {
+					fail('В release.json у enable пакета ' . $package['code'] . ' поле ' . $key . ' не список.');
+				}
+			}
+
+			if (!empty($package['enable']['default']) && $package['enable']['type'] !== 'theme') {
+				fail('В release.json default у enable пакета ' . $package['code'] . ' допустим только для темы.');
 			}
 		}
 	}

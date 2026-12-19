@@ -6,7 +6,9 @@
  * не попадут config.php, кеш, install.lock и живые копии пакетов. Пакет с ключом tree
  * упаковывается из закоммиченного дерева: у сабмодуля — из коммита, что записан в HEAD
  * форка (для релиза дерево должно совпадать с тегом версии из его install.json), у
- * каталога форка — из HEAD. Остальные собираются своими build.php. Архивы кладутся в
+ * каталога форка — из HEAD. Пакет с ключом url — опубликованный архив (выпуск на GitHub),
+ * он скачивается и сверяется по SHA-256 и версии из release.json.
+ * Остальные собираются своими build.php. Архивы кладутся в
  * system/storage/marketplace/, откуда их показывает «Расширения → Установщик».
  * Пакет с preinstall сразу разложен в extension/ и записан в установочные SQL, а с
  * enable ещё и включено его расширение (oc_extension, права, события, настройки).
@@ -87,6 +89,9 @@ foreach ($config['packages'] as $package) {
 			fwrite(STDERR, $problem . "\nПродолжаю: --allow-dirty." . PHP_EOL);
 			$dirty[] = $problem;
 		}
+	} elseif (isset($package['url'])) {
+		// Опубликованный архив: скачан и сверен по SHA-256.
+		$zip = downloadPackage($package, $buildDir . '/packages');
 	} else {
 		$zip = buildScriptPackage($root, $package, $options['no-package-build']);
 	}
@@ -105,9 +110,10 @@ foreach ($config['packages'] as $package) {
 			fail('В архиве ' . $zip . ' нет читаемого install.json');
 		}
 
-		$paths = preinstallPackage($staging . '/upload', $package['code'], $zip);
-		$patched = registerPackageInSql($staging . '/upload/install', $package['code'], $install, $paths, $commitTime);
-		fwrite(STDOUT, 'Пакет ' . $package['code'] . ' предустановлен: путей ' . count($paths) . ', SQL: ' . implode(', ', $patched) . PHP_EOL);
+		$modifications = [];
+		$paths = preinstallPackage($staging . '/upload', $package['code'], $zip, $modifications);
+		$patched = registerPackageInSql($staging . '/upload/install', $package['code'], $install, $paths, $commitTime, $modifications);
+		fwrite(STDOUT, 'Пакет ' . $package['code'] . ' предустановлен: путей ' . count($paths) . ', модификаторов ' . count($modifications) . ', SQL: ' . implode(', ', $patched) . PHP_EOL);
 
 		// Расширение пакета сразу включено: как после «Установить» в списке расширений.
 		if (isset($package['enable'])) {
@@ -206,6 +212,64 @@ function buildTreePackage(string $root, array $package, string $outDir, int $tim
 }
 
 /**
+ * Пакет, опубликованный архивом (выпуск на GitHub): скачивается по $package['url'] в
+ * build/packages/<код>.ocmod.zip и сверяется с $package['sha256'] и версией
+ * $package['version'] из release.json. Архив из прошлой сборки с тем же хешем
+ * не скачивается заново, поэтому повторная сборка обходится без сети.
+ *
+ * @param array<string, mixed> $package
+ */
+function downloadPackage(array $package, string $outDir): string {
+	$zip = $outDir . '/' . $package['code'] . '.ocmod.zip';
+	$sha256 = strtolower($package['sha256']);
+
+	makeDir($outDir);
+
+	if (!is_file($zip) || hash_file('sha256', $zip) !== $sha256) {
+		fwrite(STDOUT, PHP_EOL . 'Скачиваю ' . $package['url'] . PHP_EOL);
+
+		$curl = curl_init($package['url']);
+		curl_setopt_array($curl, [
+			CURLOPT_RETURNTRANSFER  => true,
+			CURLOPT_FOLLOWLOCATION  => true,
+			CURLOPT_PROTOCOLS       => CURLPROTO_HTTPS,
+			CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+			CURLOPT_CONNECTTIMEOUT  => 20,
+			CURLOPT_TIMEOUT         => 300,
+			CURLOPT_FAILONERROR     => true
+		]);
+
+		// PHP под Windows часто без файла корневых сертификатов: берём системное хранилище.
+		// Проверка сертификата остаётся включённой.
+		if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA') && !ini_get('curl.cainfo')) {
+			curl_setopt($curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+		}
+		$data = curl_exec($curl);
+
+		if (!is_string($data)) {
+			fail('Не удалось скачать ' . $package['url'] . ': ' . curl_error($curl));
+		}
+
+		if (hash('sha256', $data) !== $sha256) {
+			fail('SHA-256 архива ' . $package['url'] . ' не совпадает с release.json: ' . hash('sha256', $data));
+		}
+
+		writeFile($zip, $data);
+	}
+
+	$install = readPackageInstall($zip);
+
+	if (($install['code'] ?? '') !== $package['code'] || ($install['version'] ?? '') !== $package['version']) {
+		fail($package['url'] . ': в install.json код «' . ($install['code'] ?? '') . '», версия «' . ($install['version'] ?? '') . '», в release.json ' . $package['code'] . ' ' . $package['version']);
+	}
+
+	fwrite(STDOUT, PHP_EOL . 'Пакет ' . $package['code'] . ' ' . $package['version'] . ' из ' . $package['url'] . ', SHA-256 сверен' . PHP_EOL);
+
+	return $zip;
+}
+
+
+/**
  * Пакет, который собирает свой build.php в рабочем дереве.
  *
  * @param array<string, mixed> $package
@@ -282,8 +346,9 @@ function dirtyPackages(string $root, array $packages): array {
 	$dirty = [];
 
 	foreach ($packages as $package) {
-		// Пакет из дерева берётся из коммита, записанного в форке, рабочее дерево не важно.
-		if (isset($package['tree'])) {
+		// Пакет tree берётся из коммита, записанного в форке, url — из опубликованного архива:
+		// рабочее дерево не важно.
+		if (isset($package['tree']) || isset($package['url'])) {
 			continue;
 		}
 
@@ -407,10 +472,13 @@ function isRemoved(string $relative, array $remove): bool {
  * (admin/controller/marketplace/installer.php, метод install): файлы в extension/<код>/,
  * image/ — в image/, system/storage/ — в storage. Уже существующий файл ядра не
  * перезаписывается. Возвращает пути для oc_extension_path в том же виде, что пишет установщик.
+ * Файлы ocmod/*.ocmod.xml, как и у установщика, не копируются: их XML попадает в
+ * $modifications и потом в oc_modification выключенным (метод add установщика).
  *
+ * @param array<string,string> $modifications XML модификаторов пакета по коду
  * @return list<string>
  */
-function preinstallPackage(string $upload, string $code, string $zip): array {
+function preinstallPackage(string $upload, string $code, string $zip, array &$modifications = []): array {
 	$prefixLength = strlen('phar://' . str_replace('\\', '/', (string)realpath($zip))) + 1;
 	$entries = [];
 
@@ -432,7 +500,12 @@ function preinstallPackage(string $upload, string $code, string $zip): array {
 		}
 
 		if (str_starts_with($destination, 'ocmod/')) {
-			fail('Предустановка не поддерживает окмоды (ocmod/): ' . $code);
+			if (str_ends_with($destination, '.ocmod.xml')) {
+				// Код модификатора установщик берёт из имени файла.
+				$modifications[basename($destination, '.ocmod.xml')] = $item->getContent();
+			}
+
+			continue;
 		}
 
 		$path = $code . '/' . $destination;
@@ -474,13 +547,15 @@ function preinstallPackage(string $upload, string $code, string $zip): array {
  * Регистрирует предустановленный пакет в каждом install/opencart-*.sql:
  * строка oc_extension_install (своя версия из install.json, либо новая строка)
  * и oc_extension_path со всеми путями. Без этого установщик расширений не сможет
- * обновить или удалить пакет.
+ * обновить или удалить пакет. Модификаторы пакета — строки oc_modification со status 0,
+ * как их записывает установщик: включает их владелец в «Расширения → Модификаторы».
  *
  * @param array<string,mixed> $install
  * @param list<string> $paths
+ * @param array<string,string> $modifications XML модификаторов по коду
  * @return list<string> изменённые файлы
  */
-function registerPackageInSql(string $installDir, string $code, array $install, array $paths, int $timestamp): array {
+function registerPackageInSql(string $installDir, string $code, array $install, array $paths, int $timestamp, array $modifications = []): array {
 	$files = glob($installDir . '/opencart-*.sql') ?: [];
 	$patched = [];
 
@@ -538,6 +613,12 @@ function registerPackageInSql(string $installDir, string $code, array $install, 
 		$values = array_map(static fn(string $path): string => '(' . $id . ', ' . sqlString($path) . ')', $paths);
 		$append .= "\nINSERT INTO `oc_extension_path` (`extension_install_id`, `path`)\nVALUES " . implode(",\n       ", $values) . ";\n";
 
+		foreach ($modifications as $modificationCode => $xml) {
+			$append .= "\nINSERT INTO `oc_modification` (`extension_install_id`, `name`, `description`, `code`, `author`, `version`, `link`, `xml`, `status`, `date_added`)\nVALUES ("
+				. $id . ', ' . implode(', ', array_map('sqlString', modificationRow($xml, (string)$modificationCode)))
+				. ', 0, ' . sqlString(date('Y-m-d H:i:s', $timestamp)) . ");\n";
+		}
+
 		$sql = rtrim($sql, "\r\n") . "\n\n-----------------------------------------------------------\n\n--\n-- " . $code . "\n--\n" . $append;
 		writeFile($file, $sql);
 		$patched[] = basename($file);
@@ -551,32 +632,50 @@ function registerPackageInSql(string $installDir, string $code, array $install, 
  * как «Расширения → <тип> → Установить» (admin/controller/extension/<тип>.php, метод install):
  * строка oc_extension, права группы Administrator на extension/<пакет>/<тип>/<код>,
  * а ещё события и настройки, которые ставит метод install самого расширения. Их список
- * берётся из файла пакета $enable['config']: <пакет>_events и <пакет>_settings.
+ * берётся из файла пакета $enable['config']: <пакет>_events, <пакет>_startups и
+ * <пакет>_settings. Пакет без такого файла перечисляет их в самом enable: events,
+ * startups, settings. Тема с default ещё и становится темой магазина (config_theme),
+ * как после выбора в её настройках.
  *
- * @param array{type:string,code:string,config:string} $enable
+ * @param array<string,mixed> $enable
  * @return string что добавлено
  */
 function enablePackageInSql(string $upload, string $code, array $enable): string {
 	$type = $enable['type'];
 	$extension = $enable['code'];
-	$configFile = $upload . '/extension/' . $code . '/' . ltrim($enable['config'], '/');
+	$config = [];
 
-	if (!is_file($configFile)) {
-		fail('Нет файла ' . $enable['config'] . ' в пакете ' . $code);
+	if (isset($enable['config'])) {
+		$configFile = $upload . '/extension/' . $code . '/' . ltrim($enable['config'], '/');
+
+		if (!is_file($configFile)) {
+			fail('Нет файла ' . $enable['config'] . ' в пакете ' . $code);
+		}
+
+		$config = (static function (string $file): array {
+			$_ = [];
+
+			require $file;
+
+			return $_;
+		})($configFile);
 	}
 
-	$config = (static function (string $file): array {
-		$_ = [];
-
-		require $file;
-
-		return $_;
-	})($configFile);
-
-	$events = $config[$code . '_events'] ?? [];
-	$startups = $config[$code . '_startups'] ?? [];
-	$settings = $config[$code . '_settings'] ?? [];
+	$events = array_merge($config[$code . '_events'] ?? [], $enable['events'] ?? []);
+	$startups = array_merge($config[$code . '_startups'] ?? [], $enable['startups'] ?? []);
+	$settings = array_merge($config[$code . '_settings'] ?? [], $enable['settings'] ?? []);
 	$route = 'extension/' . $code . '/' . $type . '/' . $extension;
+
+	// Обработчики событий и запусков должны быть в пакете: иначе магазин упадёт на первом запросе.
+	foreach (array_merge($events, $startups) as $handler) {
+		$action = preg_replace('/^(catalog|admin)\//', '', (string)$handler['action']);
+		$side = str_starts_with((string)$handler['action'], 'admin/') || str_starts_with((string)($handler['trigger'] ?? ''), 'admin/') ? 'admin' : 'catalog';
+		$file = preg_replace('/[.|].*$/', '', $action);
+
+		if (!str_starts_with($file, 'extension/' . $code . '/') || !is_file($upload . '/extension/' . $code . '/' . $side . '/controller/' . substr($file, strlen('extension/' . $code . '/')) . '.php')) {
+			fail('Пакет ' . $code . ': нет контроллера для ' . $handler['action']);
+		}
+	}
 
 	// В SQL права хранятся как JSON внутри строки: \"extension\\/other\".
 	$anchor = sqlJson('extension/' . $type) . ',';
@@ -636,11 +735,20 @@ VALUES " . implode(",
 			}
 		}
 
+		// Тема магазина: штатная basic остаётся установленной, на неё можно вернуться.
+		if (!empty($enable['default'])) {
+			$sql = str_replace("(0, 'config', 'config_theme', 'basic', 0)", "(0, 'config', 'config_theme', " . sqlString($extension) . ', 0)', $sql, $count);
+
+			if ($count !== 1) {
+				fail(basename($file) . ': строка config_theme basic встречается ' . $count . ' раз, ожидалась 1.');
+			}
+		}
+
 		$sql = rtrim($sql, "\r\n") . "\n" . $append;
 		writeFile($file, $sql);
 	}
 
-	return 'событий ' . count($events) . ', запусков ' . count($startups) . ', настроек ' . count($settings);
+	return 'событий ' . count($events) . ', запусков ' . count($startups) . ', настроек ' . count($settings) . (empty($enable['default']) ? '' : ', тема магазина');
 }
 
 /**
@@ -650,8 +758,41 @@ function sqlJson(string $route): string {
 	return str_replace(['\\', '"'], ['\\\\', '\\"'], (string)json_encode($route));
 }
 
+/**
+ * Строка SQL в одну строку файла: установщик склеивает строки файла без переводов строки
+ * и считает запрос законченным на строке, которая кончается на «);».
+ */
 function sqlString(string $value): string {
-	return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $value) . "'";
+	return "'" . str_replace(['\\', "'", "\r", "\n"], ['\\\\', "\\'", '\\r', '\\n'], $value) . "'";
+}
+
+/**
+ * Поля строки oc_modification так же, как их берёт из XML установщик
+ * (admin/controller/marketplace/installer.php, метод install).
+ *
+ * @return list<string> name, description, code, author, version, link, xml
+ */
+function modificationRow(string $xml, string $code): array {
+	$dom = new DOMDocument('1.0', 'UTF-8');
+	$internal = libxml_use_internal_errors(true);
+	$loaded = $dom->loadXML($xml);
+	libxml_use_internal_errors($internal);
+
+	if (!$loaded) {
+		fail('Модификатор ' . $code . ': XML не читается.');
+	}
+
+	$value = static fn(string $tag): string => (string)($dom->getElementsByTagName($tag)->item(0)?->nodeValue ?? '');
+
+	return [
+		strip_tags($value('name')),
+		nl2br(strip_tags($value('description'))),
+		$code,
+		$value('author'),
+		$value('version'),
+		$value('link'),
+		$xml
+	];
 }
 
 /**
