@@ -18,6 +18,23 @@ $_['text_countries_cis']     = 'Russia and the CIS';
 $_['text_countries_ru']      = 'Russia only';
 $_['text_countries_all']     = 'All countries';
 
+$_['text_packages']          = '4. Choose the theme and modules.';
+$_['text_packages_theme']    = 'Theme';
+$_['text_packages_core']     = 'Store basics';
+$_['text_packages_services'] = 'Delivery and services';
+$_['text_packages_storefront'] = 'Storefront';
+$_['text_package_missing']   = 'The files are not on the server. Add the module in "Extensions > Installer" once the store is installed.';
+
+// Column
+$_['column_package']         = 'Module';
+$_['column_copy']            = 'Copy';
+$_['column_install']         = 'Install';
+
+// Button
+$_['button_packages_default'] = 'Default';
+$_['button_packages_all']    = 'Select all';
+$_['button_packages_none']   = 'Clear all';
+
 // Entry
 $_['entry_db_driver']        = 'DB Driver';
 $_['entry_db_hostname']      = 'Hostname';
@@ -39,6 +56,7 @@ $_['entry_seo_url']          = 'Use SEO URLs';
 
 // Help
 $_['help_demo']              = 'Products, categories, manufacturers, banners, options and attributes to see the store at work. Without them the store starts empty.';
+$_['help_packages']          = '"Copy" puts the module files in the store, so you can install it later in "Extensions". "Install" also connects the module; some modules are installed on the first visit to the admin panel. Modules with neither box stay as archives in "Extensions > Installer". Set up the storefront modules and place them on layouts after the installation.';
 $_['help_seo_url']           = 'Readable page addresses instead of index.php?route=… The installer creates .htaccess from .htaccess.txt, which works on Apache and LiteSpeed with mod_rewrite. On nginx leave it off, set up rewriting in the server configuration and switch SEO URLs on in the store settings.';
 
 // Error

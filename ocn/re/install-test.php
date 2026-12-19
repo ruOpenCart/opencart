@@ -6,6 +6,7 @@
  *                             [--no-seo-url] [--port=4140] [--name=ocn-stand-<порт>] [--keep] [--web]
  *                             [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]...
  *                             [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]
+ *                             [--copy=all|none|<коды>] [--install=default|all|none|<коды>]
  *                             [--php=<версия>] [--db=mysql:<версия>|mariadb:<версия>]
  *
  * По умолчанию берётся ocn/re/dist/opencart-<OCN_RE_VERSION>.zip. Архив распаковывается
@@ -37,6 +38,9 @@
  * Ключ можно повторять. Код расширения — имя файла без .ocmod.zip.
  * --theme-zip и --theme-code: то же для архива темы; тема становится темой магазина (config_theme) и включается.
  * --enable: включить общий статус <тип>_<код>_status у установленных расширений, если его читает код расширения.
+ * --copy и --install: какие пакеты архива скопировать и установить, как галочки на шаге 3 установщика. Коды через запятую,
+ * например --install=ocn_seo,ocn_slider. Проверяются файлы и строки в базе каждого пакета, а после первого входа в
+ * админку — что установились и отложенные модули. Проверки ocn_seo и ocn_privacy идут, только если они установлены.
  * --php: версия PHP образа ocn-php:<версия> (8.1 и новее, например 8.1 или 8.6.1; собирается из docker/php при первом
  * запуске). --db: образ базы, например mysql:8.4, mysql:9.7 или mariadb:11.8. Стенд каждый раз создаётся с пустыми
  * томами, поэтому версии можно менять от запуска к запуску.
@@ -51,14 +55,14 @@ $root = dirname($reDir, 2);
 $compose = $reDir . '/install-test/compose.yml';
 $usage = 'php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo] [--no-seo-url] [--port=4140] [--name=ocn-stand-<порт>] [--keep] [--web]'
 	. ' [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]... [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]'
-	. ' [--php=<версия>] [--db=mysql:<версия>|mariadb:<версия>]';
+	. ' [--copy=all|none|<коды>] [--install=default|all|none|<коды>] [--php=<версия>] [--db=mysql:<версия>|mariadb:<версия>]';
 
 // Версии по умолчанию — те же, что у окружений из compose.yml.
 $env = readEnv($root);
 
 $options = [
 	'zip' => '', 'language' => '', 'countries' => '', 'demo' => true, 'seo_url' => true, 'port' => '', 'keep' => false, 'web' => false,
-	'vanilla' => false, 'core' => $env['OPENCART_CORE'] ?? '4.1.0.4', 'name' => '', 'package' => [], 'theme_zip' => '', 'theme_code' => '', 'enable' => false,
+	'vanilla' => false, 'core' => $env['OPENCART_CORE'] ?? '4.1.0.4', 'name' => '', 'package' => [], 'theme_zip' => '', 'theme_code' => '', 'enable' => false, 'copy' => '', 'install' => '',
 	'php' => $env['PHP_VERSION'] ?? '', 'db' => $env['DB_IMAGE'] ?? '', 'debian' => $env['DEBIAN_RELEASE'] ?? 'trixie',
 ];
 
@@ -77,7 +81,7 @@ foreach (array_slice($argv, 1) as $arg) {
 		$options['seo_url'] = false;
 	} elseif (preg_match('/^--package=(.+)$/', $arg, $match)) {
 		$options['package'][] = $match[1];
-	} elseif (preg_match('/^--(language|port|countries|core|name|theme-zip|theme-code|php|db)=(.+)$/', $arg, $match)) {
+	} elseif (preg_match('/^--(language|port|countries|core|name|theme-zip|theme-code|copy|install|php|db)=(.+)$/', $arg, $match)) {
 		$options[str_replace('-', '_', $match[1])] = $match[2];
 	} elseif (!str_starts_with($arg, '-') && $options['zip'] === '') {
 		$options['zip'] = $arg;
@@ -104,6 +108,16 @@ if ($options['name'] !== '' && !preg_match('/^[a-z0-9][a-z0-9_-]*$/', $options['
 
 if ($options['vanilla'] && $options['zip'] !== '') {
 	fail('С --vanilla архив сборки не нужен: ядро берётся из тега.');
+}
+
+foreach (['copy', 'install'] as $key) {
+	if (!preg_match('/^[a-z0-9_,]*$/', $options[$key])) {
+		fail('--' . $key . ': all, none, default или коды пакетов через запятую.');
+	}
+
+	if ($options['vanilla'] && $options[$key] !== '') {
+		fail('--' . $key . ' с --vanilla не используется: в апстримном установщике нет выбора пакетов.');
+	}
 }
 
 if ($options['vanilla'] && $options['web']) {
@@ -253,7 +267,8 @@ $installed = [];
 
 try {
 	// Ядро RE принимает ещё страны, демо-данные и ЧПУ; апстримный установщик лишние ключи не читает.
-	$extra = $options['vanilla'] ? '' : ' --countries ' . $countries . ' --demo ' . ($options['demo'] ? '1' : '0') . ' --seo_url ' . ($options['seo_url'] ? '1' : '0');
+	$extra = $options['vanilla'] ? '' : ' --countries ' . $countries . ' --demo ' . ($options['demo'] ? '1' : '0') . ' --seo_url ' . ($options['seo_url'] ? '1' : '0')
+		. ($options['copy'] === '' ? '' : ' --copy ' . $options['copy']) . ($options['install'] === '' ? '' : ' --install ' . $options['install']);
 
 	$install = implode(' && ', array_merge($prepare, [
 		'php install/cli_install.php install --username admin --password admin --email email@example.com'
@@ -316,6 +331,7 @@ try {
 				$errors[] = 'тема магазина не basic';
 			}
 		} else {
+			$chosen = checkChoice($dc, $target, $base, $jar, $options, $errors);
 			$sql = "SELECT code, extension, status FROM oc_language;"
 				. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_zone_id','config_currency','config_timezone','config_seo_url');"
 				. " SELECT i.code, i.version, i.status, COUNT(p.path) AS paths FROM oc_extension_install i LEFT JOIN oc_extension_path p ON p.extension_install_id = i.extension_install_id GROUP BY i.extension_install_id;"
@@ -379,7 +395,7 @@ try {
 				[$status, $location] = httpRedirect($base . 'index.php?route=information/information&information_id=1');
 				fwrite(STDOUT, '301: ' . $status . ' ' . $location . PHP_EOL);
 
-				if ($status !== 301 || !str_starts_with($location, $base) || str_contains($location, 'route=') || httpGet($location)[0] !== 200) {
+				if (in_array('ocn_seo', $chosen, true) && $status !== 301 || !str_starts_with($location, $base) || str_contains($location, 'route=') || httpGet($location)[0] !== 200) {
 					$errors[] = 'index.php?route=information/information ответил ' . $status . ' ' . $location . ', ожидалась 301 на открывающийся ЧПУ';
 				}
 			}
@@ -395,7 +411,7 @@ try {
 			// страница согласия из русских данных установки.
 			[$status, $body] = httpGet($base . 'index.php?route=account/register&language=' . $options['language']);
 			$consent = str_contains($body, 'name="ocn_consent"');
-			$expected = $options['language'] === 'ru-ru';
+			$expected = $options['language'] === 'ru-ru' && in_array('ocn_privacy', $chosen, true);
 
 			if ($status !== 200 || $consent !== $expected) {
 				$errors[] = 'регистрация ответила ' . $status . ', галочка согласия ' . ($consent ? 'есть' : 'нет') . ', ожидалось ' . ($expected ? 'есть' : 'нет');
@@ -405,66 +421,69 @@ try {
 			$banner = str_contains($body, 'id="cookie"') && str_contains($body, 'cookie.confirm');
 			$text = str_contains($body, 'Только необходимые');
 
-			if ($banner !== $expected || $text !== $expected) {
+			// Без ocn_privacy остаётся штатный баннер ядра.
+			if (($expected && !$banner) || $text !== $expected) {
 				$errors[] = 'баннер cookie ' . ($banner ? 'есть' : 'нет') . ($text ? ' с текстом ocn_privacy' : '') . ', ожидалось ' . ($expected ? 'есть с текстом ocn_privacy' : 'нет');
 			}
 
-			// Мета-теги (ocn_seo): canonical главной и Open Graph, noindex на поиске.
-			[, $body] = httpGet($base);
+			if (in_array('ocn_seo', $chosen, true)) {
+				// Мета-теги (ocn_seo): canonical главной и Open Graph, noindex на поиске.
+				[, $body] = httpGet($base);
 
-			if (!str_contains($body, 'href="' . $base . '" rel="canonical"') || !str_contains($body, 'property="og:site_name"')) {
-				$errors[] = 'на главной нет canonical на корень магазина или Open Graph';
-			}
-
-			if (!str_contains($body, '"@type":"Organization"')) {
-				$errors[] = 'на главной нет разметки Organization';
-			}
-
-			[, $body] = httpGet($base . 'index.php?route=product/search&search=a&language=' . $options['language']);
-
-			if (!str_contains($body, '<meta name="robots" content="noindex, follow"/>')) {
-				$errors[] = 'на поиске нет noindex';
-			}
-
-			// Карта сайта и robots.txt (ocn_seo): файла robots.txt в архиве нет, оба адреса отдаёт OpenCart.
-			// Без ЧПУ сервер не передаёт /sitemap.xml в OpenCart, карта открывается через index.php.
-			$sitemap = $options['seo_url'] ? $base . 'sitemap.xml' : $base . 'index.php?route=extension/ocn_seo/other/sitemap';
-
-			[$status, $body] = httpGet($sitemap);
-
-			if ($status !== 200 || !str_contains($body, '<sitemapindex') || !preg_match('#<loc>([^<]+)</loc>#', $body, $part)) {
-				$errors[] = 'карта сайта ' . $sitemap . ' ответила ' . $status . ' без списка частей';
-			} else {
-				[$status, $body] = httpGet(html_entity_decode($part[1], ENT_QUOTES | ENT_XML1, 'UTF-8'));
-				fwrite(STDOUT, 'Карта сайта: ' . $status . ' ' . $part[1] . ', адресов ' . substr_count($body, '<url>') . PHP_EOL);
-
-				if ($status !== 200 || !substr_count($body, '<url>')) {
-					$errors[] = 'часть карты сайта ' . $part[1] . ' ответила ' . $status . ' без адресов';
-				}
-			}
-
-			if ($options['seo_url']) {
-				[$status, $body] = httpGet($base . 'robots.txt');
-
-				if ($status !== 200 || !str_contains($body, 'Sitemap: ' . $base . 'sitemap.xml')) {
-					$errors[] = 'robots.txt ответил ' . $status . ' без строки Sitemap';
+				if (!str_contains($body, 'href="' . $base . '" rel="canonical"') || !str_contains($body, 'property="og:site_name"')) {
+					$errors[] = 'на главной нет canonical на корень магазина или Open Graph';
 				}
 
-				// Журнал 404 (ocn_seo): ненайденный адрес попадает в журнал, карта сайта и robots.txt — нет.
-				[$status] = httpGet($base . 'install-test-missing');
+				if (!str_contains($body, '"@type":"Organization"')) {
+					$errors[] = 'на главной нет разметки Organization';
+				}
 
-				$log = docker([...$dc, 'exec', '-T', 'db', DB_CLIENT, '-uroot', '-popencart', 'opencart', '-N', '-e', "SELECT `url` FROM `oc_ocn_seo_not_found` ORDER BY `url`"], false);
-				$log = array_values(array_filter(array_map('trim', explode("\n", preg_replace('/^mysql: \[Warning\].*$/m', '', $log)))));
+				[, $body] = httpGet($base . 'index.php?route=product/search&search=a&language=' . $options['language']);
 
-				fwrite(STDOUT, 'Журнал 404: ' . $status . ', адреса: ' . implode(', ', $log) . PHP_EOL);
+				if (!str_contains($body, '<meta name="robots" content="noindex, follow"/>')) {
+					$errors[] = 'на поиске нет noindex';
+				}
 
-				if ($status !== 404 || $log != ['/install-test-missing']) {
-					$errors[] = 'журнал 404 ведётся неверно: ' . ($log ? implode(', ', $log) : 'пуст');
+				// Карта сайта и robots.txt (ocn_seo): файла robots.txt в архиве нет, оба адреса отдаёт OpenCart.
+				// Без ЧПУ сервер не передаёт /sitemap.xml в OpenCart, карта открывается через index.php.
+				$sitemap = $options['seo_url'] ? $base . 'sitemap.xml' : $base . 'index.php?route=extension/ocn_seo/other/sitemap';
+
+				[$status, $body] = httpGet($sitemap);
+
+				if ($status !== 200 || !str_contains($body, '<sitemapindex') || !preg_match('#<loc>([^<]+)</loc>#', $body, $part)) {
+					$errors[] = 'карта сайта ' . $sitemap . ' ответила ' . $status . ' без списка частей';
+				} else {
+					[$status, $body] = httpGet(html_entity_decode($part[1], ENT_QUOTES | ENT_XML1, 'UTF-8'));
+					fwrite(STDOUT, 'Карта сайта: ' . $status . ' ' . $part[1] . ', адресов ' . substr_count($body, '<url>') . PHP_EOL);
+
+					if ($status !== 200 || !substr_count($body, '<url>')) {
+						$errors[] = 'часть карты сайта ' . $part[1] . ' ответила ' . $status . ' без адресов';
+					}
+				}
+
+				if ($options['seo_url']) {
+					[$status, $body] = httpGet($base . 'robots.txt');
+
+					if ($status !== 200 || !str_contains($body, 'Sitemap: ' . $base . 'sitemap.xml')) {
+						$errors[] = 'robots.txt ответил ' . $status . ' без строки Sitemap';
+					}
+
+					// Журнал 404 (ocn_seo): ненайденный адрес попадает в журнал, карта сайта и robots.txt — нет.
+					[$status] = httpGet($base . 'install-test-missing');
+
+					$log = docker([...$dc, 'exec', '-T', 'db', DB_CLIENT, '-uroot', '-popencart', 'opencart', '-N', '-e', "SELECT `url` FROM `oc_ocn_seo_not_found` ORDER BY `url`"], false);
+					$log = array_values(array_filter(array_map('trim', explode("\n", preg_replace('/^mysql: \[Warning\].*$/m', '', $log)))));
+
+					fwrite(STDOUT, 'Журнал 404: ' . $status . ', адреса: ' . implode(', ', $log) . PHP_EOL);
+
+					if ($status !== 404 || $log != ['/install-test-missing']) {
+						$errors[] = 'журнал 404 ведётся неверно: ' . ($log ? implode(', ', $log) : 'пуст');
+					}
 				}
 			}
 		}
 
-		$errors = array_merge($errors, report($dc, $target, $base, $options, $packages !== []));
+		$errors = array_merge($errors, report($dc, $target, $base, $options, $packages !== [] || $options['copy'] . $options['install'] !== ''));
 	}
 } finally {
 	@unlink($jar);
@@ -849,6 +868,133 @@ function installPackage(string $base, string $jar, string $token, array $dc, arr
 	}
 
 	return [['code' => $code, 'types' => $installed]];
+}
+
+/**
+ * Выбор пакетов (--copy и --install): файлы в extension/, строки установщика расширений, события, запуски, настройки
+ * и права до первого входа в админку, затем вход и отложенная установка модулей.
+ *
+ * @param list<string> $dc
+ * @param list<string> $errors
+ * @return list<string> коды установленных пакетов
+ */
+function checkChoice(array $dc, string $target, string $base, string $jar, array $options, array &$errors): array {
+	$packages = require $target . '/upload/install/ocn_packages.php';
+	$codes = array_column($packages, 'code');
+	$list = static fn(string $value, array $default): array => match ($value) {
+		'', 'default' => $default,
+		'all'         => $codes,
+		'none'        => [],
+		default       => explode(',', $value)
+	};
+	$copy = $list($options['copy'], $codes);
+	$defaults = array_column(array_filter($packages, static fn(array $package): bool => $package['default']), 'code');
+	$install = $list($options['install'], array_values(array_intersect($defaults, $copy)));
+	$copy = array_unique(array_merge($copy, $install));
+
+	$rows = static fn(string $sql): array => array_filter(explode("\n", dbQuery($dc, $sql, true)), static fn(string $row): bool => $row !== '');
+	$extensions = $rows("SELECT CONCAT(extension, '/', type, '/', code) FROM oc_extension");
+	$status = $rows("SELECT code FROM oc_extension_install WHERE status = 1");
+	$paths = $rows("SELECT DISTINCT i.code FROM oc_extension_path p JOIN oc_extension_install i ON i.extension_install_id = p.extension_install_id");
+	$handlers = $rows("SELECT action FROM oc_event UNION ALL SELECT action FROM oc_startup");
+	$settings = $rows("SELECT DISTINCT code FROM oc_setting");
+	$permission = dbQuery($dc, "SELECT permission FROM oc_user_group WHERE user_group_id = 1", true);
+	$queued = [];
+
+	foreach ($packages as $package) {
+		$code = $package['code'];
+		$route = $code . '/' . $package['type'] . '/' . $package['extension'];
+		$copied = in_array($code, $copy, true);
+		$installed = in_array($code, $install, true);
+		$now = $installed && $package['default'];
+
+		if ($installed && !$now) {
+			$queued[] = $route;
+		}
+
+		$actual = [
+			'файлы'                => is_dir($target . '/upload/extension/' . $code),
+			'статус в установщике' => in_array($code, $status, true),
+			'пути'                 => in_array($code, $paths, true)
+		];
+
+		foreach ($actual as $what => $value) {
+			if ($value !== $copied) {
+				$errors[] = $code . ': ' . $what . ' ' . ($value ? 'есть' : 'нет') . ', скопировать — ' . ($copied ? 'да' : 'нет');
+			}
+		}
+
+		$actual = [
+			'oc_extension'     => in_array($route, $extensions, true),
+			'права'            => str_contains(str_replace('\\', '', $permission), 'extension/' . $route . '"'),
+			'события, запуски' => (bool)preg_grep('#extension/' . $code . '/#', $handlers)
+		];
+
+		// У курсов ЦБ и Почты нет событий.
+		if (!$package['events'] && !$package['startups']) {
+			unset($actual['события, запуски']);
+		}
+
+		foreach ($actual as $what => $value) {
+			if ($value !== $now) {
+				$errors[] = $code . ': до входа в админку ' . $what . ' ' . ($value ? 'есть' : 'нет') . ', ожидалось ' . ($now ? 'есть' : 'нет');
+			}
+		}
+
+		if (!$installed && in_array($package['type'] . '_' . $package['extension'], $settings, true)) {
+			$errors[] = $code . ': остались настройки';
+		}
+
+		if (!is_file($target . '/upload/system/storage/marketplace/' . $code . '.ocmod.zip')) {
+			$errors[] = $code . ': нет архива для установщика';
+		}
+	}
+
+	$theme = dbQuery($dc, "SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'config_theme'", true);
+	$expected = in_array('ocn_theme_ai_simple', $install, true) ? 'ai_simple' : 'basic';
+
+	if ($theme !== $expected) {
+		$errors[] = 'тема магазина ' . $theme . ', ожидалась ' . $expected;
+	}
+
+	// Первый вход: очередь из установщика ставит модули и убирает своё событие.
+	$token = adminLogin($base, $jar, $errors);
+
+	if ($token !== '') {
+		[$code, $body] = httpSession($jar, $base . 'admin/index.php?route=common/dashboard&user_token=' . $token);
+
+		if ($code === 302 && $queued) {
+			[$code, $body] = httpSession($jar, $base . 'admin/index.php?route=common/dashboard&user_token=' . $token);
+		}
+
+		if ($code !== 200 || !str_contains($body, 'id="content"') || preg_match('/(Fatal error|Warning:|Notice:|Deprecated:)/', $body)) {
+			$errors[] = 'панель администратора ответила ' . $code . ' или с ошибкой PHP';
+		}
+
+		$extensions = $rows("SELECT CONCAT(extension, '/', type, '/', code) FROM oc_extension WHERE extension LIKE 'ocn\\_%' AND type != 'language'");
+		$wanted = [];
+
+		foreach ($packages as $package) {
+			if (in_array($package['code'], $install, true)) {
+				$wanted[] = $package['code'] . '/' . $package['type'] . '/' . $package['extension'];
+			}
+		}
+
+		sort($extensions);
+		sort($wanted);
+
+		if ($extensions !== $wanted) {
+			$errors[] = 'после входа установлено: ' . implode(', ', $extensions) . '; ожидалось: ' . implode(', ', $wanted);
+		}
+
+		if ($rows("SELECT code FROM oc_event WHERE code = 'ocn_install' UNION ALL SELECT code FROM oc_setting WHERE code = 'ocn_install'")) {
+			$errors[] = 'очередь установки модулей не убрана';
+		}
+	}
+
+	fwrite(STDOUT, 'Выбор пакетов: скопировано ' . count($copy) . ', установлено ' . count($install) . ', из них при входе в админку ' . count($queued) . PHP_EOL);
+
+	return $install;
 }
 
 /**

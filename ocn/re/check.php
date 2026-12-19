@@ -313,6 +313,33 @@ function readReleaseConfig(string $path): array {
 			}
 		}
 
+		// Выбор в установщике: группа, расширение пакета, название и пояснение на языках установщика.
+		if (isset($package['choice'])) {
+			$choice = $package['choice'];
+
+			if (empty($package['preinstall'])) {
+				fail('В release.json choice у пакета ' . $package['code'] . ' без preinstall.');
+			}
+
+			foreach (['group', 'type', 'code'] as $key) {
+				if (!is_string($choice[$key] ?? null) || !preg_match('/^[a-z0-9_]+$/', $choice[$key])) {
+					fail('В release.json у choice пакета ' . $package['code'] . ' нет поля ' . $key);
+				}
+			}
+
+			foreach (['title', 'help'] as $key) {
+				foreach (['ru-ru', 'en-gb'] as $language) {
+					if (!is_string($choice[$key][$language] ?? null) || $choice[$key][$language] === '') {
+						fail('В release.json у choice пакета ' . $package['code'] . ' нет ' . $key . ' для ' . $language);
+					}
+				}
+			}
+
+			if (isset($package['enable']) && [$package['enable']['type'] ?? '', $package['enable']['code'] ?? ''] !== [$choice['type'], $choice['code']]) {
+				fail('В release.json у пакета ' . $package['code'] . ' choice и enable про разные расширения.');
+			}
+		}
+
 		// Включённое расширение пакета: только у предустановленного.
 		if (isset($package['enable'])) {
 			if (empty($package['preinstall'])) {

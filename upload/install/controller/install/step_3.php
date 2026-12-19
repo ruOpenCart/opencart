@@ -87,6 +87,32 @@ class Step3 extends \Opencart\System\Engine\Controller {
 
 		$data['seo_url'] = ocn_install_seo_url_default($this->request->server);
 
+		// Russian Edition: OCN packages to copy and install
+		foreach (['text_packages', 'text_package_missing', 'help_packages', 'column_package', 'column_copy', 'column_install', 'button_packages_default', 'button_packages_all', 'button_packages_none'] as $key) {
+			$data[$key] = $this->language->get($key);
+		}
+
+		$language = $this->config->get('language_code') == 'ru-ru' ? 'ru-ru' : 'en-gb';
+
+		$data['package_groups'] = [];
+
+		foreach (ocn_install_packages() as $code => $package) {
+			$data['package_groups'][$package['group']]['packages'][] = [
+				'code'      => $code,
+				'title'     => $package['title'][$language],
+				'help'      => $package['help'][$language],
+				'default'   => $package['default'],
+				'available' => $package['available']
+			];
+		}
+
+		foreach (array_keys($data['package_groups']) as $group) {
+			$data['package_groups'][$group]['title'] = $this->language->get('text_packages_' . $group);
+		}
+
+		// The theme first, then the order of the groups
+		$data['package_groups'] = array_merge(array_intersect_key(array_flip(['theme', 'core', 'services', 'storefront']), $data['package_groups']), $data['package_groups']);
+
 		$data['back'] = $this->url->link('install/step_2', 'language=' . $this->config->get('language_code'));
 
 		$data['language'] = $this->config->get('language_code');

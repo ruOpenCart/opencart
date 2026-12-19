@@ -183,6 +183,35 @@
 		toggle();
 	}
 
+	// Шаг 3: установленный пакет всегда скопирован, а нескопированный нельзя установить.
+	document.querySelectorAll('[data-ocn-packages]').forEach((packages) => {
+		const rows = [...packages.querySelectorAll('[data-ocn-package]')].map((row) => ({
+			copy: row.querySelector('[data-ocn-copy]'),
+			install: row.querySelector('[data-ocn-install]')
+		}));
+
+		rows.forEach(({copy, install}) => {
+			install.addEventListener('change', () => {
+				copy.checked ||= install.checked;
+			});
+
+			copy.addEventListener('change', () => {
+				install.checked &&= copy.checked;
+			});
+		});
+
+		packages.querySelectorAll('[data-ocn-preset]').forEach((button) => {
+			button.addEventListener('click', () => {
+				const preset = button.dataset.ocnPreset;
+
+				rows.filter(({copy}) => !copy.disabled).forEach(({copy, install}) => {
+					copy.checked = preset !== 'none';
+					install.checked = preset === 'all' || (preset === 'default' && install.dataset.default === '1');
+				});
+			});
+		});
+	});
+
 	// Обновление: шаги upgrade/upgrade_N по очереди, полоса прогресса.
 	const upgrade = document.getElementById('button-upgrade');
 

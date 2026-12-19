@@ -26,6 +26,8 @@
 //                               --countries   cis (Russia and the CIS), ru (Russia only) or all; cis for ru-ru, all for other languages
 //                               --demo        1 keeps the demo catalogue, 0 installs an empty store; 1 by default
 //                               --seo_url     1 creates .htaccess and switches SEO URLs on (Apache, LiteSpeed); 0 by default
+//                               --copy        OCN packages copied to extension/: all, none or codes separated by commas; all by default
+//                               --install     OCN packages installed, they are copied too: default, all, none or codes separated by commas
 //
 // Example:
 //
@@ -202,6 +204,13 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 
 		// Pre-installation check
 		$error = '';
+
+		// Russian Edition: OCN packages to copy and install
+		require_once(DIR_APPLICATION . 'ocn_install.php');
+
+		if ($unknown = ocn_install_packages_unknown($option)) {
+			$error .= 'ERROR: No such packages in this archive: ' . implode(', ', $unknown) . "\n";
+		}
 
 		if (version_compare(PHP_VERSION, '8.1', '<')) {
 			$error .= 'ERROR: You need to use PHP8.1+ or above for OpenCart to work!' . "\n";
@@ -564,7 +573,11 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 			'--demo',
 			'1',
 			'--seo_url',
-			'0'
+			'0',
+			'--copy',
+			'all',
+			'--install',
+			'default'
 		]);
 
 		$output  = 'Usage:' . "\n";

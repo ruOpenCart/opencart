@@ -47,6 +47,19 @@
 				"type": "other",
 				"code": "privacy",
 				"config": "system/config/privacy.php"
+			},
+			"choice": {
+				"group": "core",
+				"type": "other",
+				"code": "privacy",
+				"title": {
+					"ru-ru": "Приватность",
+					"en-gb": "Privacy"
+				},
+				"help": {
+					"ru-ru": "Согласия в формах, баннер cookie и журнал согласий.",
+					"en-gb": "Consent in forms, the cookie banner and the consent log."
+				}
 			}
 		},
 		{
@@ -58,6 +71,19 @@
 				"type": "other",
 				"code": "seo",
 				"config": "system/config/seo.php"
+			},
+			"choice": {
+				"group": "core",
+				"type": "other",
+				"code": "seo",
+				"title": {
+					"ru-ru": "SEO",
+					"en-gb": "SEO"
+				},
+				"help": {
+					"ru-ru": "ЧПУ из названий, редиректы, карта сайта, robots.txt и разметка.",
+					"en-gb": "SEO URLs from names, redirects, sitemap, robots.txt and markup."
+				}
 			}
 		},
 		{
@@ -69,13 +95,39 @@
 				"type": "currency",
 				"code": "cbr",
 				"config": "system/config/cbr.php"
+			},
+			"choice": {
+				"group": "core",
+				"type": "currency",
+				"code": "cbr",
+				"title": {
+					"ru-ru": "Курсы ЦБ РФ",
+					"en-gb": "Bank of Russia rates"
+				},
+				"help": {
+					"ru-ru": "Курсы валют Банка России.",
+					"en-gb": "Currency rates of the Bank of Russia."
+				}
 			}
 		},
 		{
 			"code": "ocn_captcha_yandex",
 			"source": "ocn/captcha_yandex",
 			"tree": "ocn_captcha_yandex.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "services",
+				"type": "captcha",
+				"code": "yandex",
+				"title": {
+					"ru-ru": "Yandex SmartCaptcha",
+					"en-gb": "Yandex SmartCaptcha"
+				},
+				"help": {
+					"ru-ru": "Капча для форм магазина. Нужны ключи Yandex Cloud.",
+					"en-gb": "Captcha for store forms. Needs Yandex Cloud keys."
+				}
+			}
 		},
 		{
 			"code": "ocn_metrika",
@@ -86,6 +138,19 @@
 				"type": "analytics",
 				"code": "metrika",
 				"config": "system/config/metrika.php"
+			},
+			"choice": {
+				"group": "services",
+				"type": "analytics",
+				"code": "metrika",
+				"title": {
+					"ru-ru": "Яндекс Метрика",
+					"en-gb": "Yandex Metrica"
+				},
+				"help": {
+					"ru-ru": "Счётчик с учётом согласия на cookie и электронная коммерция.",
+					"en-gb": "Counter that respects cookie consent, with e-commerce data."
+				}
 			}
 		},
 		{
@@ -97,6 +162,19 @@
 				"type": "feed",
 				"code": "yml",
 				"config": "system/config/yml.php"
+			},
+			"choice": {
+				"group": "services",
+				"type": "feed",
+				"code": "yml",
+				"title": {
+					"ru-ru": "YML для Яндекса",
+					"en-gb": "YML for Yandex"
+				},
+				"help": {
+					"ru-ru": "Фид товаров для Маркета и Директа.",
+					"en-gb": "Product feed for Market and Direct."
+				}
 			}
 		},
 		{
@@ -108,6 +186,19 @@
 				"type": "shipping",
 				"code": "cdek",
 				"config": "system/config/cdek.php"
+			},
+			"choice": {
+				"group": "services",
+				"type": "shipping",
+				"code": "cdek",
+				"title": {
+					"ru-ru": "Доставка СДЭК",
+					"en-gb": "CDEK delivery"
+				},
+				"help": {
+					"ru-ru": "Расчёт до двери, пункта выдачи и постамата. Нужны ключи СДЭК.",
+					"en-gb": "Rates to the door, pickup points and lockers. Needs CDEK keys."
+				}
 			}
 		},
 		{
@@ -119,6 +210,19 @@
 				"type": "shipping",
 				"code": "pochta",
 				"config": "system/config/pochta.php"
+			},
+			"choice": {
+				"group": "services",
+				"type": "shipping",
+				"code": "pochta",
+				"title": {
+					"ru-ru": "Почта России",
+					"en-gb": "Russian Post"
+				},
+				"help": {
+					"ru-ru": "Расчёт посылок и EMS без ключа.",
+					"en-gb": "Parcel and EMS rates, no key needed."
+				}
 			}
 		},
 		{
@@ -154,67 +258,210 @@
 					"other_security_ip_limit": "20",
 					"other_security_min_time": "400"
 				}
+			},
+			"choice": {
+				"group": "core",
+				"type": "other",
+				"code": "security",
+				"title": {
+					"ru-ru": "Безопасность",
+					"en-gb": "Security"
+				},
+				"help": {
+					"ru-ru": "Защита формы восстановления пароля от перебора.",
+					"en-gb": "Protects the password reset form from brute force."
+				}
 			}
 		},
 		{
 			"code": "ocn_wall",
 			"source": "ocn/wall",
 			"tree": "ocn_wall.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "wall",
+				"title": {
+					"ru-ru": "Стена категорий",
+					"en-gb": "Category wall"
+				},
+				"help": {
+					"ru-ru": "Категории плиткой, списком или каруселью.",
+					"en-gb": "Categories as tiles, a list or a carousel."
+				}
+			}
 		},
 		{
 			"code": "ocn_popular",
 			"source": "ocn/popular",
 			"tree": "ocn_popular.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "popular",
+				"title": {
+					"ru-ru": "Популярные категории",
+					"en-gb": "Popular categories"
+				},
+				"help": {
+					"ru-ru": "Категории с картинкой и подкатегориями.",
+					"en-gb": "Categories with a picture and subcategories."
+				}
+			}
 		},
 		{
 			"code": "ocn_slider",
 			"source": "ocn/slider",
 			"tree": "ocn_slider.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "slider",
+				"title": {
+					"ru-ru": "Слайдер",
+					"en-gb": "Slider"
+				},
+				"help": {
+					"ru-ru": "Слайды с картинкой, текстом и кнопками.",
+					"en-gb": "Slides with a picture, text and buttons."
+				}
+			}
 		},
 		{
 			"code": "ocn_benefits",
 			"source": "ocn/benefits",
 			"tree": "ocn_benefits.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "benefits",
+				"title": {
+					"ru-ru": "Преимущества",
+					"en-gb": "Benefits"
+				},
+				"help": {
+					"ru-ru": "Карточки с условиями доставки, оплаты и гарантии.",
+					"en-gb": "Cards about delivery, payment and warranty."
+				}
+			}
 		},
 		{
 			"code": "ocn_collections",
 			"source": "ocn/collections",
 			"tree": "ocn_collections.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "collections",
+				"title": {
+					"ru-ru": "Товарные подборки",
+					"en-gb": "Product collections"
+				},
+				"help": {
+					"ru-ru": "Вкладки с новинками, акциями, хитами и просмотренными.",
+					"en-gb": "Tabs with new, special, bestselling and viewed products."
+				}
+			}
 		},
 		{
 			"code": "ocn_footer",
 			"source": "ocn/footer",
 			"tree": "ocn_footer.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "footer",
+				"title": {
+					"ru-ru": "Подвал",
+					"en-gb": "Footer"
+				},
+				"help": {
+					"ru-ru": "Колонки ссылок, контакты и копирайт.",
+					"en-gb": "Link columns, contacts and copyright."
+				}
+			}
 		},
 		{
 			"code": "ocn_menu_builder",
 			"source": "ocn/menu_builder",
 			"tree": "ocn_menu_builder.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "menu_builder",
+				"title": {
+					"ru-ru": "Конструктор меню",
+					"en-gb": "Menu builder"
+				},
+				"help": {
+					"ru-ru": "Меню из категорий, ссылок, товаров и баннеров.",
+					"en-gb": "Menus of categories, links, products and banners."
+				}
+			}
 		},
 		{
 			"code": "ocn_feedback",
 			"source": "ocn/feedback",
 			"tree": "ocn_feedback.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "feedback",
+				"title": {
+					"ru-ru": "Отзывы и вопросы",
+					"en-gb": "Reviews and questions"
+				},
+				"help": {
+					"ru-ru": "Вопросы о товаре, фото и видео в отзывах.",
+					"en-gb": "Product questions, photos and videos in reviews."
+				}
+			}
 		},
 		{
 			"code": "ocn_quick_order",
 			"source": "ocn/quick_order",
 			"tree": "ocn_quick_order.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "quick_order",
+				"title": {
+					"ru-ru": "Быстрый заказ",
+					"en-gb": "Quick order"
+				},
+				"help": {
+					"ru-ru": "Покупка в один клик по имени и телефону.",
+					"en-gb": "One-click purchase by name and phone."
+				}
+			}
 		},
 		{
 			"code": "ocn_search",
 			"source": "ocn/search",
 			"tree": "ocn_search.ocmod",
-			"preinstall": true
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "other",
+				"code": "search",
+				"title": {
+					"ru-ru": "Быстрый поиск",
+					"en-gb": "Live search"
+				},
+				"help": {
+					"ru-ru": "Подсказки под строкой поиска, артикулы и исправление раскладки.",
+					"en-gb": "Suggestions under the search box, SKUs and layout correction."
+				}
+			}
 		},
 		{
 			"code": "ocn_theme_ai_simple",
@@ -247,6 +494,19 @@
 				],
 				"settings": {
 					"theme_ai_simple_status": "1"
+				}
+			},
+			"choice": {
+				"group": "theme",
+				"type": "theme",
+				"code": "ai_simple",
+				"title": {
+					"ru-ru": "AI Simple",
+					"en-gb": "AI Simple"
+				},
+				"help": {
+					"ru-ru": "Тема витрины. Установленная тема сразу становится темой магазина, без неё останется штатная.",
+					"en-gb": "Storefront theme. Once installed it becomes the store theme, otherwise the default one stays."
 				}
 			}
 		}

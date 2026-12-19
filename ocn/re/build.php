@@ -76,6 +76,8 @@ $count = exportUpload($root, $staging . '/upload', $config['remove']);
 fwrite(STDOUT, "Ядро: {$count} файлов из HEAD:upload" . PHP_EOL);
 
 // 2. Пакеты OCN.
+$choices = [];
+
 foreach ($config['packages'] as $package) {
 	if (isset($package['tree'])) {
 		// Пакет из закоммиченного дерева сабмодуля, записанного в форке: не зависит от рабочего дерева.
@@ -120,8 +122,15 @@ foreach ($config['packages'] as $package) {
 			$rows = enablePackageInSql($staging . '/upload', $package['code'], $package['enable']);
 			fwrite(STDOUT, 'Расширение ' . $package['enable']['type'] . '/' . $package['enable']['code'] . ' включено: ' . $rows . PHP_EOL);
 		}
+
+		if (isset($package['choice'])) {
+			$choices[] = installerChoice($staging . '/upload', $package);
+		}
 	}
 }
+
+// Список пакетов для шага 3 установщика и ключей --copy, --install (install/ocn_install.php).
+writeFile($staging . '/upload/install/ocn_packages.php', "<?php\n// Russian Edition: packages offered by the installer. Written by the release build.\nreturn " . var_export($choices, true) . ";\n");
 
 // 3. Файлы в корне архива, тоже из HEAD.
 foreach ($config['files'] as $name => $source) {
@@ -638,21 +647,12 @@ function registerPackageInSql(string $installDir, string $code, array $install, 
 }
 
 /**
- * Включает расширение предустановленного пакета в каждом install/opencart-*.sql так же,
- * как «Расширения → <тип> → Установить» (admin/controller/extension/<тип>.php, метод install):
- * строка oc_extension, права группы Administrator на extension/<пакет>/<тип>/<код>,
- * а ещё события и настройки, которые ставит метод install самого расширения. Их список
- * берётся из файла пакета $enable['config']: <пакет>_events, <пакет>_startups и
- * <пакет>_settings. Пакет без такого файла перечисляет их в самом enable: events,
- * startups, settings. Тема с default ещё и становится темой магазина (config_theme),
- * как после выбора в её настройках.
+ * События, запуски и настройки включённого расширения: из файла config пакета и прямо из enable.
  *
  * @param array<string,mixed> $enable
- * @return string что добавлено
+ * @return array{0:list<array<string,mixed>>,1:list<array<string,mixed>>,2:array<string,mixed>}
  */
-function enablePackageInSql(string $upload, string $code, array $enable): string {
-	$type = $enable['type'];
-	$extension = $enable['code'];
+function enableRows(string $upload, string $code, array $enable): array {
 	$config = [];
 
 	if (isset($enable['config'])) {
@@ -674,6 +674,56 @@ function enablePackageInSql(string $upload, string $code, array $enable): string
 	$events = array_merge($config[$code . '_events'] ?? [], $enable['events'] ?? []);
 	$startups = array_merge($config[$code . '_startups'] ?? [], $enable['startups'] ?? []);
 	$settings = array_merge($config[$code . '_settings'] ?? [], $enable['settings'] ?? []);
+
+	return [$events, $startups, $settings];
+}
+
+/**
+ * Строка списка пакетов установщика: что показать и что убрать из базы, если пакет не устанавливают.
+ * Пакет с enable установлен уже в SQL (default), остальные устанавливаются при первом входе в админку.
+ *
+ * @param array<string,mixed> $package
+ * @return array<string,mixed>
+ */
+function installerChoice(string $upload, array $package): array {
+	$choice = $package['choice'];
+	[$events, $startups] = isset($package['enable']) ? enableRows($upload, $package['code'], $package['enable']) : [[], []];
+
+	if (!is_file($upload . '/extension/' . $package['code'] . '/admin/controller/' . $choice['type'] . '/' . $choice['code'] . '.php')) {
+		fail('Пакет ' . $package['code'] . ': нет контроллера ' . $choice['type'] . '/' . $choice['code'] . ' из choice.');
+	}
+
+	return [
+		'code'      => $package['code'],
+		'type'      => $choice['type'],
+		'extension' => $choice['code'],
+		'group'     => $choice['group'],
+		'title'     => $choice['title'],
+		'help'      => $choice['help'],
+		'default'   => isset($package['enable']),
+		'events'    => array_column($events, 'code'),
+		'startups'  => array_column($startups, 'code')
+	];
+}
+
+/**
+ * Включает расширение предустановленного пакета в каждом install/opencart-*.sql так же,
+ * как «Расширения → <тип> → Установить» (admin/controller/extension/<тип>.php, метод install):
+ * строка oc_extension, права группы Administrator на extension/<пакет>/<тип>/<код>,
+ * а ещё события и настройки, которые ставит метод install самого расширения. Их список
+ * берётся из файла пакета $enable['config']: <пакет>_events, <пакет>_startups и
+ * <пакет>_settings. Пакет без такого файла перечисляет их в самом enable: events,
+ * startups, settings. Тема с default ещё и становится темой магазина (config_theme),
+ * как после выбора в её настройках.
+ *
+ * @param array<string,mixed> $enable
+ * @return string что добавлено
+ */
+function enablePackageInSql(string $upload, string $code, array $enable): string {
+	$type = $enable['type'];
+	$extension = $enable['code'];
+	[$events, $startups, $settings] = enableRows($upload, $code, $enable);
+
 	$route = 'extension/' . $code . '/' . $type . '/' . $extension;
 
 	// Обработчики событий и запусков должны быть в пакете: иначе магазин упадёт на первом запросе.

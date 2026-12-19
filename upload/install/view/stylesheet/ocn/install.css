@@ -230,6 +230,23 @@ body {
 .ocn-switch-field .form-text { margin-top: 0; }
 .ocn-help { position: sticky; top: 1rem; }
 
+/* Модули и тема */
+.ocn-packages-help { color: var(--ocn-muted); }
+.ocn-packages-presets { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.ocn-packages-presets .btn { min-height: 44px; }
+.ocn-packages-table thead th { color: var(--ocn-muted); font-size: .8125rem; font-weight: 600; }
+.ocn-packages-table :is(thead th, td):not(:first-child) { width: 1%; text-align: center; white-space: nowrap; }
+.ocn-packages-table tbody th { font-weight: 600; text-align: start; }
+.ocn-packages-table th .form-text { display: block; margin-top: .125rem; font-weight: 400; }
+.ocn-packages-table .ocn-packages-group th { padding-top: 1.25rem; font-size: 1rem; font-weight: 680; }
+.ocn-packages-table td { padding: 0; }
+.ocn-packages-table td label { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.ocn-packages-table td .check { margin: 0; }
+@media (width < 576px) {
+  .ocn-packages-table :is(th, td) { padding-inline: .375rem; }
+  .ocn-packages-table thead th { font-size: .75rem; }
+}
+
 /* Готово */
 .ocn-finish {
   display: grid;

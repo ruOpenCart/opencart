@@ -157,6 +157,46 @@
         </div>
       </div>
     </fieldset>
+    {% if package_groups %}
+      <fieldset class="ocn-packages" data-ocn-packages>
+        <legend>{{ text_packages }}</legend>
+        <p class="ocn-packages-help">{{ help_packages }}</p>
+        <div class="ocn-packages-presets">
+          <button type="button" class="btn btn-sm btn-outline theme-secondary" data-ocn-preset="default">{{ button_packages_default }}</button>
+          <button type="button" class="btn btn-sm btn-outline theme-secondary" data-ocn-preset="all">{{ button_packages_all }}</button>
+          <button type="button" class="btn btn-sm btn-outline theme-secondary" data-ocn-preset="none">{{ button_packages_none }}</button>
+        </div>
+        <input type="hidden" name="packages[form]" value="1"/>
+        <div class="ocn-table-wrap">
+          <table class="table ocn-table ocn-packages-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ column_package }}</th>
+                <th scope="col">{{ column_copy }}</th>
+                <th scope="col">{{ column_install }}</th>
+              </tr>
+            </thead>
+            {% for group in package_groups %}
+              <tbody>
+                <tr class="ocn-packages-group">
+                  <th colspan="3" scope="colgroup">{{ group.title }}</th>
+                </tr>
+                {% for package in group.packages %}
+                  <tr data-ocn-package>
+                    <th scope="row" id="package-{{ package.code }}">
+                      {{ package.title }}
+                      <span class="form-text">{% if package.available %}{{ package.help }}{% else %}{{ text_package_missing }}{% endif %}</span>
+                    </th>
+                    <td><label><input type="checkbox" name="packages[{{ package.code }}][copy]" value="1" class="check" data-ocn-copy aria-label="{{ column_copy }}: {{ package.title }}"{% if package.available %} checked{% else %} disabled{% endif %}/></label></td>
+                    <td><label><input type="checkbox" name="packages[{{ package.code }}][install]" value="1" class="check" data-ocn-install data-default="{{ package.default ? 1 : 0 }}" aria-label="{{ column_install }}: {{ package.title }}"{% if not package.available %} disabled{% elseif package.default %} checked{% endif %}/></label></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            {% endfor %}
+          </table>
+        </div>
+      </fieldset>
+    {% endif %}
     <div class="ocn-actions">
       <a href="{{ back }}" class="btn btn-outline theme-secondary"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> {{ button_back }}</a>
       <button type="submit" id="button-continue" class="btn btn-solid theme-primary">{{ button_continue }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
