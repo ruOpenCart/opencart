@@ -76,7 +76,7 @@ php ocn/re/install-test.php --vanilla --keep --port=4150 --name=ocn-theme --pack
 - `--port=N` и `--name=<имя>` — порт сайта (база на N+1) и имя проекта Docker Compose (контейнеры, тома, каталог `ocn/re/build/<имя>`). По умолчанию берутся первая свободная пара из 4140–4199 и имя `ocn-stand-<порт>`, поэтому стенды идут одновременно. Стенд с тем же именем скрипт пересоздаёт.
 - `--package=<файл>.ocmod.zip` (можно несколько раз) — после установки магазина скрипт входит в админку (admin / admin) и ставит пакет штатным путём: загрузка (`marketplace/installer.upload`), копирование файлов и XML (`installer.install`, `installer.xml`), затем само расширение в его типе (`extension/<тип>.install`). Код расширения — имя файла без `.ocmod.zip`; тип и код берутся из `admin/controller/<тип>/<код>.php` пакета. Пакет из каталога собирается так: содержимое `ocn/<имя>/ocn_<имя>.ocmod` в корень zip, файл называется `ocn_<имя>.ocmod.zip`.
 - `--theme-zip=<файл>` и `--theme-code=<код>` — то же для темы; тема получает статус и становится темой магазина (`config_theme`). Код темы — это имя `admin/controller/theme/<код>.php` (у AI Simple `ai_simple`), а не имя пакета.
-- `--php=<версия>` — версия PHP образа `ocn-php`, например `8.1` или `8.6.1`. `--db=<образ>` — образ базы, например `mysql:9.7.4` или `mariadb:12.3.4`. По умолчанию используются `PHP_VERSION` и `MYSQL_IMAGE` из `.env.example`. Перед релизом пройдите матрицу из раздела «Требования и проверенная среда».
+- `--php=<версия>` — версия PHP образа `ocn-php`, например `8.1` или `8.6.1`. `--db=<образ>` — образ базы, например `mysql:9.7.4` или `mariadb:12.3.4`. По умолчанию используются `PHP_VERSION` и `DB_IMAGE` из `.env.example`. Перед релизом пройдите матрицу из раздела «Требования и проверенная среда».
 - `--enable` — включить общий статус `<тип>_<код>_status`, если его читает код расширения (у модулей с настройками по экземплярам его нет, они не включаются).
 
 В конце выводятся коды ответа витрины и админки, пакеты и версии из `oc_extension_install`, пустой ли `system/storage/logs/error.log` и PHP-ошибки на главной. На апстримном ядре и с пакетами непустой `error.log` считается ошибкой. Остановить стенд: команда `docker compose -p <имя> … down -v` печатается в конце вывода.
@@ -94,22 +94,27 @@ php ocn/re/install-test.php --vanilla --keep --port=4150 --name=ocn-theme --pack
 
 | PHP | Apache | ОС образа | База |
 | --- | --- | --- | --- |
-| 8.6.1 | 2.4.72 | Debian 13 (trixie) | MySQL 8.4.13, MySQL 9.7.4, MariaDB 12.3.4 |
+| 8.6.1 | 2.4.72 | Debian 13 (trixie) | MySQL 8.4.13, MySQL 9.7.4, MariaDB 12.3.4, MariaDB 11.8.10 |
+| 8.5.14 | 2.4.72 | Debian 13 (trixie) | MySQL 8.4.13 |
+| 8.4.29 | 2.4.72 | Debian 13 (trixie) | MySQL 8.4.13 |
+| 8.3.38 | 2.4.72 | Debian 13 (trixie) | MySQL 8.4.13 |
+| 8.2.37 | 2.4.72 | Debian 13 (trixie) | MySQL 8.4.13 |
 | 8.1.34 | 2.4.65 | Debian 13 (trixie) | MySQL 8.4.13 |
 
-Окружения из `compose.yml` по умолчанию используют PHP 8.6.1, MySQL 8.4.13 и Apache 2.4.72. Версии задаются в `.env.example`. Xdebug 3.5.3 ещё не поддерживает PHP 8.6, поэтому для отладки задайте `PHP_VERSION=8.5.14`.
+Окружения из `compose.yml` по умолчанию используют PHP 8.6.1, MySQL 8.4.13 и Apache 2.4.72. Версии задаются в `.env.example`, там же закомментированы остальные проверенные версии. Xdebug 3.5.3 ещё не поддерживает PHP 8.6, поэтому для отладки задайте `PHP_VERSION=8.5.14`.
 
-Матрица проверки, все стенды с ядром 4.1.0.4. Пакеты передаются ключами `--package` по порядку, сначала `ocn_privacy`.
+Матрица проверки, все стенды с ядром 4.1.0.4. Каждая строка выполняется дважды: для оригинала с ключами `--vanilla --enable --package=<пакеты>` и для архива RE без них. Пакеты передаются по порядку, сначала `ocn_privacy`.
 
 ```powershell
-php ocn/re/install-test.php --vanilla --enable --package=<пакеты> --php=8.1
-php ocn/re/install-test.php --vanilla --enable --package=<пакеты>
-php ocn/re/install-test.php --vanilla --enable --package=<пакеты> --db=mysql:9.7.4
-php ocn/re/install-test.php --vanilla --enable --package=<пакеты> --db=mariadb:12.3.4
-php ocn/re/install-test.php --php=8.1
 php ocn/re/install-test.php
+php ocn/re/install-test.php --php=8.5.14
+php ocn/re/install-test.php --php=8.4.29
+php ocn/re/install-test.php --php=8.3.38
+php ocn/re/install-test.php --php=8.2.37
+php ocn/re/install-test.php --php=8.1.34
 php ocn/re/install-test.php --db=mysql:9.7.4
 php ocn/re/install-test.php --db=mariadb:12.3.4
+php ocn/re/install-test.php --db=mariadb:11.8.10
 ```
 
 ## Публикация
