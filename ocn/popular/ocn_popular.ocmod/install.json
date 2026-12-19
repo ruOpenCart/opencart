@@ -1,0 +1,25 @@
+{
+  "name": "OCN: Popular Categories",
+  "description": "Популярные категории для OpenCart 4.1: блоки категорий с картинкой, отмеченными подкатегориями и ссылкой «Все товары», четыре варианта оформления. Работает со штатной темой и с AI Simple, без jQuery.",
+  "code": "ocn_popular",
+  "version": "1.0.0-beta.1",
+  "author": "OCN",
+  "link": "",
+  "compatibility": {
+    "opencart_min": "4.1.0.4",
+    "opencart_tested": ["4.1.0.4"],
+    "php_min": "8.1"
+  },
+  "ocn": {
+    "release": {
+      "repository": "ruOpenCart/ocn-popular",
+      "asset": "ocn_popular.ocmod.zip"
+    },
+    "menu": {
+      "route": "extension/ocn_popular/module/popular",
+      "module": "ocn_popular.popular",
+      "icon": "fa-solid fa-fire",
+      "sort_order": 30
+    }
+  }
+}
