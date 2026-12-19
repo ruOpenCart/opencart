@@ -205,6 +205,30 @@ class Cbr extends \Opencart\System\Engine\Controller {
 	}
 
 	/**
+	 * Uninstall: if the store still takes its rates from the Bank of Russia, the engine goes back to
+	 * the European Central Bank (when it is installed), so the currency page keeps working.
+	 *
+	 * @return void
+	 */
+	public function uninstall(): void {
+		if (!$this->user->hasPermission('modify', 'extension/currency') || $this->config->get('config_currency_engine') != 'cbr') {
+			return;
+		}
+
+		$this->load->model('setting/extension');
+
+		foreach ($this->model_setting_extension->getExtensionsByType('currency') as $extension) {
+			if ($extension['code'] == 'ecb') {
+				$this->load->model('setting/setting');
+
+				$this->model_setting_setting->editValue('config', 'config_currency_engine', 'ecb');
+
+				break;
+			}
+		}
+	}
+
+	/**
 	 * The last update or its error, as a line for the page.
 	 *
 	 * @return string
