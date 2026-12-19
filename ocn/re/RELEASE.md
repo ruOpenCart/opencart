@@ -40,7 +40,7 @@ php ocn/re/build.php
 
 ## Проверка установки
 
-Нужен запущенный Docker Desktop. Стенд отдельный, на порту 8095, окружения из `compose.yml` он не трогает. Образ `ocn-php` и остальные окружения описаны в [docker/README.md](../../docker/README.md).
+Нужен запущенный Docker Desktop. Стенд отдельный и окружения из `compose.yml` не трогает. Он занимает первую свободную пару портов: сайт 4140 и база 4141, затем 4142 и 4143 и так до 4198 и 4199. Скрипт печатает выбранный адрес. Версии PHP, базы и ядра по умолчанию берутся из `.env.example`. Образ `ocn-php` и остальные окружения описаны в [docker/README.md](../../docker/README.md).
 
 ```text
 php ocn/re/install-test.php
@@ -58,25 +58,25 @@ php ocn/re/install-test.php --language=en-gb
 
 Другие варианты установки: `--countries=ru` (или `cis`, `all`), `--no-demo` и `--no-seo-url`. Перед релизом стоит прогнать хотя бы `--no-demo --countries=ru --no-seo-url` и `--language=en-gb`.
 
-После этого стенд удаляется. Чтобы посмотреть магазин руками, добавьте `--keep`: стенд останется на http://localhost:8095/ (admin / admin).
+После этого стенд удаляется. Чтобы посмотреть магазин руками, добавьте `--keep`: стенд останется на напечатанном адресе (admin / admin).
 
-С `--web` магазин не ставится: стенд остаётся для установки через браузер на http://localhost:8095/install/. Для формы: хост базы `db`, пользователь `root`, пароль `opencart`, база `opencart`.
+С `--web` магазин не ставится: стенд остаётся для установки через браузер на `http://localhost:<порт>/install/`. Для формы: хост базы `db`, пользователь `root`, пароль `opencart`, база `opencart`.
 
 ### Стенд оригинального OpenCart и проверка пакетов
 
 Пакеты OCN должны ставиться и на оригинальный OpenCart со штатной темой. Для этого тот же скрипт умеет поднять чистое ядро и поставить на него пакеты через «Расширения → Установщик»:
 
 ```text
-php ocn/re/install-test.php --vanilla --keep --port=8096 --name=ocn-vanilla
-php ocn/re/install-test.php --vanilla --keep --port=8096 --name=ocn-vanilla --package=ocn/slider/dist/ocn_slider.ocmod.zip
-php ocn/re/install-test.php --vanilla --keep --port=8098 --name=ocn-theme --package=<модуль>.ocmod.zip --theme-zip=ocn/theme/dist/ocn_theme_ai_simple.ocmod.zip --theme-code=ai_simple
+php ocn/re/install-test.php --vanilla --keep
+php ocn/re/install-test.php --vanilla --keep --package=ocn/slider/dist/ocn_slider.ocmod.zip
+php ocn/re/install-test.php --vanilla --keep --port=4150 --name=ocn-theme --package=<модуль>.ocmod.zip --theme-zip=ocn/theme/dist/ocn_theme_ai_simple.ocmod.zip --theme-code=ai_simple
 ```
 
 - `--vanilla` — ядро из апстрим-тега (`git archive <тег> upload`), без правок RE, язык en-gb, штатная тема; `--core=4.1.0.4` задаёт тег. Проверок RE (страны, ЧПУ, `ocn_seo`, `ocn_privacy`) нет.
-- `--port=N` и `--name=<имя>` — порт и имя проекта Docker Compose (контейнеры, тома, каталог `ocn/re/build/stand-<имя>`). Разные имена и порты — стенды идут одновременно. По умолчанию 8095 и `ocn-re-install-test`; чужой стенд с тем же именем скрипт пересоздаёт.
+- `--port=N` и `--name=<имя>` — порт сайта (база на N+1) и имя проекта Docker Compose (контейнеры, тома, каталог `ocn/re/build/<имя>`). По умолчанию берутся первая свободная пара из 4140–4199 и имя `ocn-stand-<порт>`, поэтому стенды идут одновременно. Стенд с тем же именем скрипт пересоздаёт.
 - `--package=<файл>.ocmod.zip` (можно несколько раз) — после установки магазина скрипт входит в админку (admin / admin) и ставит пакет штатным путём: загрузка (`marketplace/installer.upload`), копирование файлов и XML (`installer.install`, `installer.xml`), затем само расширение в его типе (`extension/<тип>.install`). Код расширения — имя файла без `.ocmod.zip`; тип и код берутся из `admin/controller/<тип>/<код>.php` пакета. Пакет из каталога собирается так: содержимое `ocn/<имя>/ocn_<имя>.ocmod` в корень zip, файл называется `ocn_<имя>.ocmod.zip`.
 - `--theme-zip=<файл>` и `--theme-code=<код>` — то же для темы; тема получает статус и становится темой магазина (`config_theme`). Код темы — это имя `admin/controller/theme/<код>.php` (у AI Simple `ai_simple`), а не имя пакета.
-- `--php=8.1|8.2|8.3|8.4` — версия PHP образа `ocn-php` (по умолчанию 8.2), `--db=mysql:5.7|mysql:8.4|mariadb:11.4` — образ базы (по умолчанию `mysql:5.7`). Перед релизом стоит пройти крайние сочетания: PHP 8.1 с MySQL 8.4 и PHP 8.4 с MariaDB.
+- `--php=<версия>` — версия PHP образа `ocn-php`, например `8.1` или `8.6.1`. `--db=<образ>` — образ базы, например `mysql:9.7.4` или `mariadb:12.3.4`. По умолчанию используются `PHP_VERSION` и `MYSQL_IMAGE` из `.env.example`. Перед релизом пройдите матрицу из раздела «Требования и проверенная среда».
 - `--enable` — включить общий статус `<тип>_<код>_status`, если его читает код расширения (у модулей с настройками по экземплярам его нет, они не включаются).
 
 В конце выводятся коды ответа витрины и админки, пакеты и версии из `oc_extension_install`, пустой ли `system/storage/logs/error.log` и PHP-ошибки на главной. На апстримном ядре и с пакетами непустой `error.log` считается ошибкой. Остановить стенд: команда `docker compose -p <имя> … down -v` печатается в конце вывода.
@@ -85,6 +85,32 @@ php ocn/re/install-test.php --vanilla --keep --port=8098 --name=ocn-theme --pack
 - установка через браузер (`--web`) на русском, с демо-данными и без;
 - вход в админку;
 - «Расширения → Установщик»: пакеты OCN в списке и ставятся.
+
+## Требования и проверенная среда
+
+Минимальные требования совпадают с OpenCart 4.1.0.4. Нужен PHP 8.1 или новее с расширениями mysqli или pdo_mysql, gd, curl, openssl, zlib, zip и mbstring. Нужна база MySQL или MariaDB. Установщик 4.1.0.4 проверяет только версию PHP и расширения. Минимальную версию MySQL и MariaDB ядро не задаёт, поэтому ниже указаны только проверенные версии.
+
+Сборка 4.1.0.4.RE1 и оригинальный OpenCart 4.1.0.4 со всеми пакетами `ocn/<имя>` проверены 19 декабря 2026 года. Проверка проходила через `install-test.php`, затем обходились 28 страниц витрины и админки и страницы каждого установленного расширения. Ошибок PHP на страницах не было, `error.log` остался пустым, в том числе без Deprecated.
+
+| PHP | Apache | ОС образа | База |
+| --- | --- | --- | --- |
+| 8.6.1 | 2.4.72 | Debian 13 (trixie) | MySQL 8.4.13, MySQL 9.7.4, MariaDB 12.3.4 |
+| 8.1.34 | 2.4.65 | Debian 13 (trixie) | MySQL 8.4.13 |
+
+Окружения из `compose.yml` по умолчанию используют PHP 8.6.1, MySQL 8.4.13 и Apache 2.4.72. Версии задаются в `.env.example`. Xdebug 3.5.3 ещё не поддерживает PHP 8.6, поэтому для отладки задайте `PHP_VERSION=8.5.14`.
+
+Матрица проверки, все стенды с ядром 4.1.0.4. Пакеты передаются ключами `--package` по порядку, сначала `ocn_privacy`.
+
+```powershell
+php ocn/re/install-test.php --vanilla --enable --package=<пакеты> --php=8.1
+php ocn/re/install-test.php --vanilla --enable --package=<пакеты>
+php ocn/re/install-test.php --vanilla --enable --package=<пакеты> --db=mysql:9.7.4
+php ocn/re/install-test.php --vanilla --enable --package=<пакеты> --db=mariadb:12.3.4
+php ocn/re/install-test.php --php=8.1
+php ocn/re/install-test.php
+php ocn/re/install-test.php --db=mysql:9.7.4
+php ocn/re/install-test.php --db=mariadb:12.3.4
+```
 
 ## Публикация
 
