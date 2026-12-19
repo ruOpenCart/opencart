@@ -170,7 +170,7 @@ body {
   border-top: 1px solid var(--ocn-edge);
 }
 .ocn-panel legend {
-  float: none;
+  float: inline-start;
   width: 100%;
   margin-bottom: 1rem;
   font-size: clamp(1.1rem, 2.5vw, 1.3rem);
