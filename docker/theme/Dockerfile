@@ -1,5 +1,5 @@
 # Образ ocn-node: Node и зависимости Vite темы AI Simple (контекст сборки — ocn/theme).
-ARG NODE_VERSION=26
+ARG NODE_VERSION
 FROM node:${NODE_VERSION}-alpine
 WORKDIR /app
 RUN chown node:node /app
