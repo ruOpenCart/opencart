@@ -73,6 +73,12 @@
 # Живая копия популярных категорий OCN. Канон — ocn/popular/ocn_popular.ocmod; файлы связаны жёсткими ссылками.
 /upload/extension/ocn_popular/
 
+# Живая копия конструктора меню OCN. Канон — ocn/menu_builder/ocn_menu_builder.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_menu_builder/
+
+# Живая копия футера OCN. Канон — ocn/footer/ocn_footer.ocmod; файлы связаны жёсткими ссылками.
+/upload/extension/ocn_footer/
+
 # Сгенерированный кэш окмода. Refresh пишет копии сюда и не меняет исходники ядра.
 /upload/extension/ocmod/
 

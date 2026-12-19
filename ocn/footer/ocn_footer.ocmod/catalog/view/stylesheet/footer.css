@@ -1,0 +1,15 @@
+/* OCN: Footer. Columns of the standard footer; Bootstrap variables with fallbacks, no theme classes. */
+.ocn-footer__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 1.5rem;
+}
+.ocn-footer__column { min-width: 0; overflow-wrap: anywhere; }
+.ocn-footer__column h5 { margin-block-end: .75rem; }
+.ocn-footer__logo { max-height: 3rem; }
+.ocn-footer__text { white-space: pre-line; margin-block-end: .5rem; }
+.ocn-footer__copyright { margin: 0; }
+@media (min-width: 768px) {
+  .ocn-footer__columns { grid-template-columns: repeat(var(--ocn-footer-count, 4), minmax(0, 1fr)); }
+  .ocn-footer__columns:has(> :nth-child(5)) { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+}

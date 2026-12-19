@@ -1,0 +1,25 @@
+{
+  "name": "OCN: Footer",
+  "description": "Подвал магазина для OpenCart 4.1: колонки штатных ссылок, «О магазине» и контакты, тексты на каждом языке, копирайт и логотип. Работает со штатной темой и с AI Simple, без jQuery.",
+  "code": "ocn_footer",
+  "version": "1.0.0-beta.1",
+  "author": "OCN",
+  "link": "",
+  "compatibility": {
+    "opencart_min": "4.1.0.4",
+    "opencart_tested": ["4.1.0.4"],
+    "php_min": "8.1"
+  },
+  "ocn": {
+    "release": {
+      "repository": "ruOpenCart/ocn-footer",
+      "asset": "ocn_footer.ocmod.zip"
+    },
+    "menu": {
+      "route": "extension/ocn_footer/module/footer",
+      "module": "ocn_footer.footer",
+      "icon": "fa-solid fa-table-columns",
+      "sort_order": 60
+    }
+  }
+}
