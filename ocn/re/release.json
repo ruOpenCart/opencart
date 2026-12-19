@@ -175,6 +175,30 @@
 			"preinstall": true
 		},
 		{
+			"code": "ocn_benefits",
+			"source": "ocn/benefits",
+			"tree": "ocn_benefits.ocmod",
+			"preinstall": true
+		},
+		{
+			"code": "ocn_collections",
+			"source": "ocn/collections",
+			"tree": "ocn_collections.ocmod",
+			"preinstall": true
+		},
+		{
+			"code": "ocn_footer",
+			"source": "ocn/footer",
+			"tree": "ocn_footer.ocmod",
+			"preinstall": true
+		},
+		{
+			"code": "ocn_menu_builder",
+			"source": "ocn/menu_builder",
+			"tree": "ocn_menu_builder.ocmod",
+			"preinstall": true
+		},
+		{
 			"code": "ocn_theme_ai_simple",
 			"source": "ocn/theme",
 			"build": "ocn/theme/build.php",
