@@ -1,6 +1,6 @@
 <?php
 // Heading
-$_['heading_title']        = 'Почта России';
+$_['heading_title']        = 'OCN: Почта России';
 
 // Text
 $_['text_extension']       = 'Расширения';

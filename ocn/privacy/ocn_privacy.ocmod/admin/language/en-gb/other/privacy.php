@@ -1,6 +1,6 @@
 <?php
 // Heading
-$_['heading_title']             = 'Privacy';
+$_['heading_title']             = 'OCN: Privacy';
 
 // Text
 $_['text_extension']            = 'Extensions';

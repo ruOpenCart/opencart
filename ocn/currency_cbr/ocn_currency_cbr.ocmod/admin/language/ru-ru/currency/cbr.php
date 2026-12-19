@@ -1,6 +1,6 @@
 <?php
 // Heading
-$_['heading_title']    = 'Банк России (курсы ЦБ РФ)';
+$_['heading_title']    = 'OCN: Банк России (курсы ЦБ РФ)';
 
 // Text
 $_['text_extension']   = 'Расширения';

@@ -1,6 +1,6 @@
 <?php
 // Heading
-$_['heading_title']        = 'Russian Post';
+$_['heading_title']        = 'OCN: Russian Post';
 
 // Text
 $_['text_extension']       = 'Extensions';

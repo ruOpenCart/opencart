@@ -1,6 +1,6 @@
 <?php
 // Heading
-$_['heading_title']    = 'Bank of Russia (CBR rates)';
+$_['heading_title']    = 'OCN: Bank of Russia (CBR rates)';
 
 // Text
 $_['text_extension']   = 'Extensions';
