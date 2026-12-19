@@ -1,0 +1,2 @@
+# Скрипты запуска контейнеров читает bash в Linux: только LF.
+/docker/**/*.sh text eol=lf
