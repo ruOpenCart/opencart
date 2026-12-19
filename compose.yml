@@ -1,30 +1,56 @@
-# Окружения разработки. Описание, команды и порты: docker/README.md. Переменные: .env.example.
+# Окружения разработки. Описание, команды и порты: docker/README.md.
+# Версии образов и порты задаются только в .env.example: скопируйте его в .env (Copy-Item .env.example .env).
+# Все магазины ставятся сами при первом запуске, данные — в именованных томах проекта.
 #
-#   без профиля       Russian Edition из upload/ (opencart, mysql, adminer)
-#   theme-re          Vite темы поверх Russian Edition
-#   vanilla           оригинальный OpenCart из тега в своих томах, тема из ocn/theme, Vite
-#   vanilla-legacy    прежний оригинальный магазин на внешних томах ocn-vanilla4104_* и его Vite
-#                     (старые имена профилей theme-vanilla и theme работают как раньше)
-#   extra             redis, memcached, postgres
+#   без профиля      4100  Russian Edition из upload/ (opencart, mysql) и Adminer на 4102
+#   theme-re         4105  Vite AI Simple поверх Russian Edition
+#   vanilla          4110  оригинальный OpenCart со штатной темой
+#   theme-vanilla    4120  оригинальный OpenCart с AI Simple из ocn/theme и Vite на 4125
+#   modules          4130  оригинальный OpenCart для модулей: пакеты из ocn/<имя>, тема по MODULES_THEME
+#   theme            theme-re и theme-vanilla вместе
+#   extra            redis, memcached, postgres
 #
-# Одноразовые стенды модулей и сборки: php ocn/re/install-test.php (ocn/re/install-test/compose.yml).
+# Одноразовые стенды модулей и сборки, порты 4140–4199: php ocn/re/install-test.php.
 
 x-php: &php
-  image: ocn-php:${PHP_VERSION:-8.2}-dev
+  image: ocn-php:${PHP_VERSION:?скопируйте .env.example в .env}-dev
   build:
     context: ./docker/php
     target: dev
     args:
-      PHP_VERSION: ${PHP_VERSION:-8.2}
+      PHP_VERSION: ${PHP_VERSION:?}
+      DEBIAN_RELEASE: ${DEBIAN_RELEASE:?}
 
-# Vite темы AI Simple. См. docker/theme/README.md.
+x-db: &db
+  image: ${MYSQL_IMAGE:?скопируйте .env.example в .env}
+  # fsync на каждый коммит (значения по умолчанию) на виртуальном диске Docker Desktop даёт паузы в секунды.
+  command:
+    - --innodb-buffer-pool-size=256M
+    - --innodb-flush-log-at-trx-commit=2
+    - --sync-binlog=0
+    - --innodb-flush-method=O_DIRECT
+    - --innodb-flush-neighbors=0
+    - --skip-name-resolve
+  healthcheck:
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -popencart --silent || mariadb-admin ping -h 127.0.0.1 -uroot -popencart --silent"]
+    interval: 3s
+    timeout: 5s
+    retries: 60
+    start_period: 30s
+
+# Магазин на оригинальном OpenCart: docker/vanilla/start.sh ставит ядро OPENCART_CORE, тему и пакеты.
+x-shop: &shop
+  <<: *php
+  command: ["bash", "/opt/ocn-docker/start.sh"]
+
+# Vite темы AI Simple. Внутренний порт Vite совпадает с портом на хосте (HMR).
 x-theme-vite: &theme-vite
-  image: ocn-node:${NODE_VERSION:-26}
+  image: ocn-node:${NODE_VERSION:?скопируйте .env.example в .env}
   build:
     context: ./ocn/theme
     dockerfile: ../../docker/theme/Dockerfile
     args:
-      NODE_VERSION: ${NODE_VERSION:-26}
+      NODE_VERSION: ${NODE_VERSION:?}
   working_dir: /app
   init: true
   command: ["node", "node_modules/vite/bin/vite.js", "--mode", "vanilla", "--host", "0.0.0.0"]
@@ -35,38 +61,25 @@ x-theme-vite: &theme-vite
     - ./ocn/theme/ocn_theme_ai_simple.ocmod:/app/ocn_theme_ai_simple.ocmod:ro
 
 services:
+  # --- Russian Edition из upload/ ---
   opencart:
     <<: *php
     ports:
-      - "${OPENCART_HTTP_PORT:-80}:80"
+      - "127.0.0.1:${RE_PORT:?}:80"
     volumes:
       - ./upload:/var/www/html
-      # Кэш Twig и file-cache пишутся через flock(). На bind-mount диска D:
-      # такая блокировка периодически подвешивает запрос на десятки секунд.
-      # Именованный том лежит в WSL, мимо virtiofs.
+      # Кэш Twig и file-cache пишутся через flock(). На bind-mount диска D: такая блокировка
+      # периодически подвешивает запрос на десятки секунд. Именованный том лежит в WSL, мимо virtiofs.
       - opencart-cache:/var/www/html/system/storage/cache
       - opencart-logs:/var/www/html/system/storage/logs
       - ./docker/php/dev.ini:/usr/local/etc/php/conf.d/zz-dev.ini:ro
       - ./docker/apache/performance.conf:/etc/apache2/conf-enabled/performance.conf:ro
-      # Пакеты из ocn/ (тема, слайдер, модули) видны контейнеру как
-      # upload/extension/<код>: файлы связаны жёсткими ссылками внутри этого
-      # тома (php ocn/dev/link.php). Отдельный bind каталога ocn/ в Docker
-      # Desktop зависает на создании контейнера, поэтому второй volume не добавлялся.
+      # Пакеты из ocn/ видны магазину как upload/extension/<код>: жёсткие ссылки (php ocn/dev/link.php).
     depends_on:
       mysql:
         condition: service_healthy
     environment:
-      OPENCART_ADMIN_USERNAME: ${OPENCART_ADMIN_USERNAME:-admin}
-      OPENCART_ADMIN_PASSWORD: ${OPENCART_ADMIN_PASSWORD:-admin}
-      OPENCART_ADMIN_EMAIL: ${OPENCART_ADMIN_EMAIL:-email@example.com}
-      OPENCART_HTTP_SERVER: ${OPENCART_HTTP_SERVER:-http://localhost/}
-      DB_DRIVER: ${DB_DRIVER:-mysqli}
-      DB_HOSTNAME: ${DB_HOSTNAME:-mysql}
-      DB_USERNAME: ${DB_USERNAME:-root}
-      DB_PASSWORD: ${DB_PASSWORD:-opencart}
-      DB_DATABASE: ${DB_DATABASE:-opencart}
-      DB_PORT: ${DB_PORT:-3306}
-      DB_PREFIX: ${DB_PREFIX:-oc_}
+      HTTP_SERVER: http://localhost:${RE_PORT:?}/
       XDEBUG_MODE: ${XDEBUG_MODE:-off}
     command:
       - bash
@@ -74,200 +87,188 @@ services:
       - |
         mkdir -p /var/www/html/system/storage/cache/template /var/www/html/system/storage/logs
         chown -R www-data:www-data /var/www/html/system/storage/cache /var/www/html/system/storage/logs
-        # $$ — переменные окружения контейнера (с умолчаниями выше), а не подстановка Compose из .env.
         if [ ! -f /var/www/html/install.lock ]; then
-          wait-for-it "$${DB_HOSTNAME}:$${DB_PORT}" -t 120 &&
+          wait-for-it mysql:3306 -t 180 &&
           cp config-dist.php config.php &&
           cp admin/config-dist.php admin/config.php &&
-          php /var/www/html/install/cli_install.php install \
-            --username "$${OPENCART_ADMIN_USERNAME}" \
-            --password "$${OPENCART_ADMIN_PASSWORD}" \
-            --email "$${OPENCART_ADMIN_EMAIL}" \
-            --http_server "$${OPENCART_HTTP_SERVER}" \
-            --db_driver "$${DB_DRIVER}" \
-            --db_hostname "$${DB_HOSTNAME}" \
-            --db_username "$${DB_USERNAME}" \
-            --db_password "$${DB_PASSWORD}" \
-            --db_database "$${DB_DATABASE}" \
-            --db_port "$${DB_PORT}" \
-            --db_prefix "$${DB_PREFIX}" &&
+          php install/cli_install.php install \
+            --username admin --password admin --email email@example.com \
+            --http_server "$${HTTP_SERVER}" \
+            --db_driver mysqli --db_hostname mysql --db_username root --db_password opencart \
+            --db_database opencart --db_port 3306 --db_prefix oc_ &&
           touch /var/www/html/install.lock
         fi
         exec apache2-foreground
 
   mysql:
-    # Данные — в анонимном томе образа (VOLUME /var/lib/mysql). Compose сохраняет его при
-    # пересоздании контейнера; «down -v» и «rm -v» его удаляют. Смена версии MySQL на тех же
-    # данных не поддерживается: дамп и восстановление, см. docker/README.md.
-    image: ${RE_DB_IMAGE:-mysql:5.7}
+    <<: *db
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      - "127.0.0.1:${RE_DB_PORT:?}:3306"
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-opencart}
-      MYSQL_DATABASE: ${DB_DATABASE:-opencart}
-    # fsync на каждый коммит (значения по умолчанию) на виртуальном диске
-    # Docker Desktop даёт редкие паузы в несколько секунд.
-    command:
-      - --innodb-buffer-pool-size=256M
-      - --innodb-flush-log-at-trx-commit=2
-      - --sync-binlog=0
-      - --innodb-flush-method=O_DIRECT
-      - --innodb-flush-neighbors=0
-      - --skip-name-resolve
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASSWORD:-opencart}"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-      start_period: 40s
+      MYSQL_ROOT_PASSWORD: opencart
+      MYSQL_DATABASE: opencart
+    volumes:
+      - re-db:/var/lib/mysql
 
+  # Один Adminer на все окружения: сервер host.docker.internal:<порт базы>, root / opencart.
   adminer:
-    image: adminer:latest
+    image: ${ADMINER_IMAGE:?}
     environment:
-      ADMINER_DEFAULT_SERVER: mysql
-    depends_on:
-      - mysql
+      ADMINER_DEFAULT_SERVER: host.docker.internal:${RE_DB_PORT:?}
+    extra_hosts:
+      - host.docker.internal:host-gateway
     ports:
-      - "${ADMINER_PORT:-8081}:8080"
+      - "127.0.0.1:${ADMINER_PORT:?}:8080"
 
   theme-re:
     <<: *theme-vite
     profiles: [theme-re, theme]
     depends_on: [opencart]
     ports:
-      - "127.0.0.1:${THEME_RE_PORT:-5173}:${THEME_RE_PORT:-5173}"
+      - "127.0.0.1:${RE_VITE_PORT:?}:${RE_VITE_PORT:?}"
     environment:
-      OCN_DEV_PORT: "${THEME_RE_PORT:-5173}"
-      OCN_STORE_ORIGIN: "http://localhost:${OPENCART_HTTP_PORT:-80}"
+      OCN_DEV_PORT: "${RE_VITE_PORT:?}"
+      OCN_STORE_ORIGIN: http://localhost:${RE_PORT:?}
       OCN_DOCKER_SERVICE: opencart
 
-  # Оригинальный OpenCart для темы. При первом запуске ядро тега VANILLA_CORE скачивается
-  # в том vanilla-shop и ставится, тема AI Simple подключается из сборки ocn/theme/build/staging
-  # (php ocn/theme/build.php: тема вместе со встроенными модулями) и включается.
-  # Дальше данные живут в томах vanilla-shop и vanilla-data.
-  vanilla-db:
-    profiles: [vanilla]
-    image: ${VANILLA_DB_IMAGE:-mysql:8.4}
-    environment:
-      MYSQL_ROOT_PASSWORD: opencart
-      MYSQL_DATABASE: opencart
-    networks: [vanilla]
-    volumes:
-      - vanilla-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -popencart --silent || mariadb-admin ping -h 127.0.0.1 -uroot -popencart --silent"]
-      interval: 3s
-      timeout: 5s
-      retries: 60
-
+  # --- Оригинальный OpenCart со штатной темой ---
   vanilla-shop:
-    <<: *php
+    <<: *shop
     profiles: [vanilla]
     ports:
-      - "127.0.0.1:${VANILLA_HTTP_PORT:-8089}:80"
+      - "127.0.0.1:${VANILLA_PORT:?}:80"
     depends_on:
       vanilla-db:
         condition: service_healthy
-    networks:
-      vanilla:
-        # vite.config.js темы проксирует только на сервисы opencart и theme-shop.
-        aliases: [theme-shop]
     volumes:
       - vanilla-shop:/var/www/html
-      - ./ocn/theme/build/staging:/var/www/html/extension/ocn_theme_ai_simple:ro
-      - ./docker/vanilla:/opt/ocn:ro
+      - opencart-core:/opt/core
+      - ./docker/vanilla:/opt/ocn-docker:ro
       - ./docker/php/dev.ini:/usr/local/etc/php/conf.d/zz-dev.ini:ro
-      - ./docker/apache/performance.conf:/etc/apache2/conf-enabled/performance.conf:ro
     environment:
-      VANILLA_CORE: ${VANILLA_CORE:-4.1.0.4}
-      VANILLA_HTTP_SERVER: http://localhost:${VANILLA_HTTP_PORT:-8089}/
+      OPENCART_CORE: ${OPENCART_CORE:?}
+      SHOP_DB_HOST: vanilla-db
+      SHOP_HTTP_SERVER: http://localhost:${VANILLA_PORT:?}/
+      SHOP_THEME: basic
       XDEBUG_MODE: ${XDEBUG_MODE:-off}
-    command: ["bash", "/opt/ocn/start.sh"]
 
-  vanilla-vite:
-    <<: *theme-vite
+  vanilla-db:
+    <<: *db
     profiles: [vanilla]
-    depends_on: [vanilla-shop]
-    networks: [vanilla]
     ports:
-      - "127.0.0.1:${VANILLA_VITE_PORT:-5177}:${VANILLA_VITE_PORT:-5177}"
+      - "127.0.0.1:${VANILLA_DB_PORT:?}:3306"
     environment:
-      OCN_DEV_PORT: "${VANILLA_VITE_PORT:-5177}"
-      OCN_STORE_ORIGIN: "http://localhost:${VANILLA_HTTP_PORT:-8089}"
-      OCN_DOCKER_SERVICE: theme-shop
+      MYSQL_ROOT_PASSWORD: opencart
+      MYSQL_DATABASE: opencart
+    volumes:
+      - vanilla-data:/var/lib/mysql
 
-  # Прежний оригинальный магазин: внешние тома ocn-vanilla4104_shop и ocn-vanilla4104_data
-  # с уже установленным OpenCart. На новом компьютере их восстанавливают из копий.
-  theme-vanilla:
-    <<: *theme-vite
-    profiles: [vanilla-legacy, theme-vanilla, theme]
-    depends_on: [theme-shop]
-    ports:
-      - "127.0.0.1:${THEME_VANILLA_PORT:-5176}:${THEME_VANILLA_PORT:-5176}"
-    environment:
-      OCN_DEV_PORT: "${THEME_VANILLA_PORT:-5176}"
-      OCN_STORE_ORIGIN: "http://localhost:${LEGACY_HTTP_PORT:-8097}"
-      OCN_DOCKER_SERVICE: theme-shop
-
+  # --- Оригинальный OpenCart с AI Simple из ocn/theme/build/staging (php ocn/theme/build.php) ---
+  # Имя theme-shop читает vite.config.js темы (OCN_DOCKER_SERVICE).
   theme-shop:
-    <<: *php
-    profiles: [vanilla-legacy, theme-vanilla, theme]
+    <<: *shop
+    profiles: [theme-vanilla, theme]
     ports:
-      - "127.0.0.1:${LEGACY_HTTP_PORT:-8097}:80"
+      - "127.0.0.1:${THEME_PORT:?}:80"
     depends_on:
       theme-db:
         condition: service_healthy
-    networks: [default, theme-backend]
     volumes:
       - theme-shop:/var/www/html
-      - ./ocn/theme/build/staging:/theme:ro
+      - opencart-core:/opt/core
+      - ./ocn:/opt/ocn:ro
+      - ./docker/vanilla:/opt/ocn-docker:ro
       - ./docker/php/dev.ini:/usr/local/etc/php/conf.d/zz-dev.ini:ro
+    environment:
+      OPENCART_CORE: ${OPENCART_CORE:?}
+      SHOP_DB_HOST: theme-db
+      SHOP_HTTP_SERVER: http://localhost:${THEME_PORT:?}/
+      SHOP_THEME: ai_simple
+      XDEBUG_MODE: ${XDEBUG_MODE:-off}
 
   theme-db:
-    profiles: [vanilla-legacy, theme-vanilla, theme]
-    image: mysql:5.7
-    networks:
-      theme-backend:
-        aliases: [db]
+    <<: *db
+    profiles: [theme-vanilla, theme]
+    ports:
+      - "127.0.0.1:${THEME_DB_PORT:?}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: opencart
+      MYSQL_DATABASE: opencart
     volumes:
       - theme-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "--silent"]
-      interval: 3s
-      timeout: 3s
-      retries: 30
 
-  # PHP-образ без расширений redis/memcached/pgsql, OpenCart их не использует.
-  # Запуск: docker compose --profile extra up -d
+  theme-vanilla:
+    <<: *theme-vite
+    profiles: [theme-vanilla, theme]
+    depends_on: [theme-shop]
+    ports:
+      - "127.0.0.1:${THEME_VITE_PORT:?}:${THEME_VITE_PORT:?}"
+    environment:
+      OCN_DEV_PORT: "${THEME_VITE_PORT:?}"
+      OCN_STORE_ORIGIN: http://localhost:${THEME_PORT:?}
+      OCN_DOCKER_SERVICE: theme-shop
+
+  # --- Оригинальный OpenCart для модулей: все ocn/<имя>/ocn_*.ocmod подключены, MODULES_PACKAGES ставятся ---
+  modules-shop:
+    <<: *shop
+    profiles: [modules]
+    ports:
+      - "127.0.0.1:${MODULES_PORT:?}:80"
+    depends_on:
+      modules-db:
+        condition: service_healthy
+    volumes:
+      - modules-shop:/var/www/html
+      - opencart-core:/opt/core
+      - ./ocn:/opt/ocn:ro
+      - ./docker/vanilla:/opt/ocn-docker:ro
+      - ./docker/php/dev.ini:/usr/local/etc/php/conf.d/zz-dev.ini:ro
+    environment:
+      OPENCART_CORE: ${OPENCART_CORE:?}
+      SHOP_DB_HOST: modules-db
+      SHOP_HTTP_SERVER: http://localhost:${MODULES_PORT:?}/
+      SHOP_THEME: ${MODULES_THEME:-basic}
+      SHOP_LINK_PACKAGES: "1"
+      SHOP_PACKAGES: ${MODULES_PACKAGES:-}
+      XDEBUG_MODE: ${XDEBUG_MODE:-off}
+
+  modules-db:
+    <<: *db
+    profiles: [modules]
+    ports:
+      - "127.0.0.1:${MODULES_DB_PORT:?}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: opencart
+      MYSQL_DATABASE: opencart
+    volumes:
+      - modules-data:/var/lib/mysql
+
+  # OpenCart их не использует. Запуск: docker compose --profile extra up -d
   redis:
-    image: redis:latest
-    profiles: ["extra"]
+    image: ${REDIS_IMAGE:?}
+    profiles: [extra]
 
   memcached:
-    image: memcached:latest
-    profiles: ["extra"]
+    image: ${MEMCACHED_IMAGE:?}
+    profiles: [extra]
 
   postgres:
-    image: postgres:latest
-    profiles: ["extra"]
+    image: ${POSTGRES_IMAGE:?}
+    profiles: [extra]
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opencart}
-      POSTGRES_DB: ${POSTGRES_DB:-opencart}
-
-networks:
-  theme-backend:
-    internal: true
-  vanilla:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: opencart
+      POSTGRES_DB: opencart
 
 volumes:
-  theme-shop:
-    external: true
-    name: ${LEGACY_SHOP_VOLUME:-ocn-vanilla4104_shop}
-  theme-data:
-    external: true
-    name: ${LEGACY_DB_VOLUME:-ocn-vanilla4104_data}
-  vanilla-shop:
-  vanilla-data:
+  re-db:
   opencart-cache:
   opencart-logs:
+  # Архивы ядра OpenCart с GitHub для всех оригинальных магазинов.
+  opencart-core:
+  vanilla-shop:
+  vanilla-data:
+  theme-shop:
+  theme-data:
+  modules-shop:
+  modules-data:
