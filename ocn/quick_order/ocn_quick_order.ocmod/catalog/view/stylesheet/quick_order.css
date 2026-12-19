@@ -1,0 +1,86 @@
+/* Variables of AI Simple are optional: every value has a Bootstrap 5 or plain fallback. */
+.ocn-quick-order-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+  width: 100%;
+  min-height: 46px;
+  margin-top: .75rem;
+  font-weight: 650;
+  white-space: normal;
+}
+
+html:has(.ocn-quick-order-dialog[open]) { overflow: hidden; }
+.ocn-quick-order-dialog {
+  --qo-pad: clamp(.875rem, 4vw, 1.5rem);
+  --qo-ink: var(--ocn-ink, var(--bs-body-color, #212529));
+  --qo-muted: var(--ocn-muted, var(--bs-secondary-color, #6c757d));
+  --qo-edge: var(--ocn-edge, var(--bs-border-color, #dee2e6));
+  --qo-panel: var(--ocn-panel, var(--bs-body-bg, #fff));
+  --qo-accent: var(--ocn-focus, var(--bs-primary, #0d6efd));
+  width: min(31rem, 100% - 1.25rem);
+  max-width: none;
+  max-height: calc(100dvh - 1.25rem);
+  margin: auto;
+  padding: 0;
+  background: var(--qo-panel);
+  color: var(--qo-ink);
+  border: 1px solid var(--qo-edge);
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 70px #0004;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.ocn-quick-order-dialog::backdrop { background: #08132799; backdrop-filter: blur(4px); }
+.ocn-quick-order-dialog [hidden] { display: none !important; }
+.ocn-quick-order-dialog :is(input, form, div) { min-width: 0; }
+.ocn-quick-order-head, .ocn-quick-order-totals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.ocn-quick-order-head {
+  padding: .7rem var(--qo-pad);
+  border-bottom: 1px solid var(--qo-edge);
+}
+.ocn-quick-order-dialog h2 { font-size: 1.25rem; margin: 0; font-weight: 700; }
+.ocn-quick-order-dialog .btn { min-height: 44px; white-space: normal; }
+.ocn-quick-order-close { min-width: 44px; }
+.ocn-quick-order-form, .ocn-quick-order-success {
+  display: grid;
+  gap: 1rem;
+  padding: var(--qo-pad);
+}
+.ocn-quick-order-product {
+  background: color-mix(in srgb, var(--qo-accent) 7%, var(--qo-panel));
+  border: 1px solid var(--qo-edge);
+  padding: .875rem;
+  border-radius: .875rem;
+}
+.ocn-quick-order-totals { flex-wrap: wrap; margin-top: .75rem; }
+.ocn-quick-order-total { flex: 1 1 7rem; text-align: end; }
+.ocn-quick-order-stepper { flex-wrap: nowrap; width: auto; }
+.ocn-quick-order-stepper input { width: 3.75rem; flex: 0 0 3.75rem; text-align: center; }
+.ocn-quick-order-total strong { font-size: 1.25rem; display: block; }
+.ocn-quick-order-dialog :is(small, [data-qo-options], .ocn-quick-order-note) { color: var(--qo-muted); font-size: .875rem; }
+.ocn-quick-order-dialog [data-qo-options] { margin: .375rem 0 0; }
+.ocn-quick-order-dialog [data-qo-options] dt { display: inline; font-weight: 400; }
+.ocn-quick-order-dialog [data-qo-options] dd { display: inline; margin: 0; }
+.ocn-quick-order-edit { color: var(--qo-accent); padding-inline: 0; font-weight: 600; }
+.ocn-quick-order-dialog .form-label { font-weight: 600; margin-bottom: .375rem; }
+.ocn-quick-order-dialog .form-control { min-height: 44px; }
+.ocn-quick-order-agree { display: flex; align-items: flex-start; gap: .6rem; cursor: pointer; }
+.ocn-quick-order-agree .form-check-input { margin-top: .15rem; flex: none; float: none; }
+.ocn-quick-order-note { display: flex; align-items: baseline; gap: .625rem; margin: 0; }
+.ocn-quick-order-success { text-align: center; }
+.ocn-quick-order-success > i { justify-self: center; color: var(--bs-success, #198754); font-size: 2.5rem; }
+@media (max-height: 740px) {
+  .ocn-quick-order-dialog { --qo-pad: .8125rem; }
+  .ocn-quick-order-head { padding-block: .375rem; }
+  .ocn-quick-order-form { gap: .625rem; }
+  .ocn-quick-order-product { padding: .625rem; }
+  .ocn-quick-order-totals { margin-top: .375rem; }
+}
