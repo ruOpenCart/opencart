@@ -17,8 +17,10 @@
 | | Версия |
 | --- | --- |
 | OpenCart | 4.1.0.4 и новее в ветке 4.1 |
-| Проверено на OpenCart | см. `compatibility.opencart_tested` в `install.json` |
+| Проверено на OpenCart | 4.1.0.4 |
 | PHP | 8.1 и новее |
+| Проверено на PHP | 8.1.34, 8.2.37, 8.3.38, 8.4.29, 8.5.14 и 8.6.1 (с MySQL 8.4.13) |
+| Проверено на базах | MySQL 8.4.13 и 9.7.4, MariaDB 11.8.10 и 12.3.4 (с PHP 8.6.1) |
 | Для вложений | PHP `fileinfo`, `gd` (JPG, PNG, WebP), запись в каталог загрузок OpenCart (`DIR_UPLOAD`) |
 | Для обновления из админки | расширения PHP `zip` и `curl`, таблицы `extension_install` и `extension_path` на InnoDB |
 
