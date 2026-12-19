@@ -123,9 +123,9 @@
 		},
 		{
 			"code": "ocn_theme_ai_simple",
-			"version": "4.1.6.0",
-			"url": "https://github.com/ruOpenCart/theme-ai-simple/releases/download/v4.1.6.0/ocn_theme_ai_simple.ocmod.zip",
-			"sha256": "1c3d38d37ec329dd563feb1463a3a4e372c7d70bc0696f2e2bf23e1be6e96961",
+			"source": "ocn/theme",
+			"build": "ocn/theme/build.php",
+			"zip": "ocn/theme/dist/ocn_theme_ai_simple.ocmod.zip",
 			"preinstall": true,
 			"enable": {
 				"type": "theme",

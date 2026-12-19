@@ -28,7 +28,7 @@ git diff upstream/4.x.x.x...4.x.x.x-ru -- upload
 Этого нет в ветке. Это делает `ocn/re/build.php` при сборке zip, список задан в [release.json](release.json):
 
 - в `system/storage/marketplace/` кладутся архивы пакетов OCN, поэтому они сразу видны в «Расширения → Установщик»;
-- тема AI Simple (`ocn_theme_ai_simple`) берётся готовым архивом из выпуска на GitHub: адрес, версия и SHA-256 записаны в `release.json`, сборщик скачивает архив и сверяет хеш;
+- тема AI Simple (`ocn_theme_ai_simple`) до первого стабильного выпуска собирается из подмодуля `ocn/theme`. Перед публичным выпуском RE закрепите в `release.json` версию, URL и SHA-256 готового ZIP по [правилам выпуска](RELEASE.md).
 - пакеты с `"preinstall": true` раскладываются в `extension/<код>/`, а в `install/opencart-*.sql` дописываются их строка `oc_extension_install` и пути `oc_extension_path`. Модификаторы пакета (`ocmod/*.ocmod.xml`), как у «Установщика», не копируются, а записываются в `oc_modification` выключенными. Магазин ставится уже с установленным пакетом;
 - у пакета с `enable` расширение ещё и включено, как после «Установить» в списке расширений: в SQL дописываются строка `oc_extension`, права группы Administrator на `extension/<пакет>/<тип>/<код>`, события, записи `oc_startup` и настройки из файла пакета, указанного в `enable.config`, или из самого `enable`. Тема с `"default": true` ещё и выбрана темой магазина (`config_theme`), штатная `basic` остаётся установленной;
 - из архива убираются примеры `oc_*_example.ocmod.zip`, французский установщик (`install/language/fr-fr`, `install/opencart-fr-fr.sql`), неиспользуемые ресурсы установщика и `robots.txt`: его отдаёт `ocn_seo` по шаблону из настроек.
