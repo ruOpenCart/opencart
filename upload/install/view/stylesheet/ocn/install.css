@@ -1,0 +1,292 @@
+/*
+ * Установщик Russian Edition в оформлении темы AI Simple (стиль «Универсальный»):
+ * Bootstrap 6, акцент #1059c9, светлый и тёмный режимы по настройке системы.
+ */
+:root {
+  --ocn-blue: #1059c9;
+  --ocn-on-accent: #fff;
+  --ocn-accent-hover: color-mix(in srgb, var(--ocn-blue) 85%, #000);
+  --ocn-focus: light-dark(#094eb6, #8ec1ff);
+  --ocn-text: light-dark(#13243f, #eff5ff);
+  --ocn-page: light-dark(#f5f8fc, #080a0c);
+  --ocn-panel: light-dark(#fff, #1e2a3c);
+  --ocn-edge: light-dark(#dde6f1, #364861);
+  --ocn-muted: light-dark(#52617a, #a9b8cf);
+  --ocn-fail: light-dark(#c82d3d, #ff8a95);
+  --ocn-pass: light-dark(#217a44, #7fd8a0);
+
+  --bs-bg-body: var(--ocn-page);
+  --bs-fg-body: var(--ocn-text);
+  --bs-primary-base: var(--ocn-blue);
+  --bs-primary-bg: var(--ocn-blue);
+  --bs-primary-contrast: var(--ocn-on-accent);
+  --bs-primary-fg: var(--ocn-focus);
+  --bs-primary-fg-emphasis: var(--ocn-focus);
+  --bs-primary-bg-subtle: color-mix(in srgb, var(--ocn-blue) 8%, var(--ocn-panel));
+  --bs-primary-bg-muted: color-mix(in srgb, var(--ocn-blue) 16%, var(--ocn-panel));
+  --bs-primary-border: var(--ocn-focus);
+  --bs-primary-focus-ring: color-mix(in srgb, var(--ocn-focus) 45%, transparent);
+  --bs-link-color: var(--ocn-focus);
+  --bs-link-hover-color: color-mix(in srgb, var(--ocn-focus) 75%, var(--ocn-text));
+}
+
+:root:not([data-bs-theme="dark"]) { color-scheme: light; }
+:root[data-bs-theme="dark"] { color-scheme: dark; }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ocn-page);
+  color: var(--ocn-text);
+}
+
+.theme-primary:is(.btn-solid, .btn-outline) {
+  --bs-btn-hover-bg: var(--ocn-accent-hover);
+  --bs-btn-hover-border-color: var(--ocn-accent-hover);
+  --bs-btn-hover-color: var(--ocn-on-accent);
+  --bs-btn-active-bg: var(--ocn-accent-hover);
+  --bs-btn-active-border-color: var(--ocn-accent-hover);
+  --bs-btn-active-color: var(--ocn-on-accent);
+}
+
+/* Шапка */
+.ocn-install-header {
+  background: var(--ocn-panel);
+  border-bottom: 1px solid var(--ocn-edge);
+}
+.ocn-install-header > .container {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 4.25rem;
+}
+.ocn-brand {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.ocn-brand-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: .75rem;
+  background: var(--ocn-blue);
+  color: var(--ocn-on-accent);
+  font-size: 1.125rem;
+}
+.ocn-brand-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.ocn-brand-name strong { font-size: 1.125rem; font-weight: 700; }
+.ocn-brand-name small {
+  color: var(--ocn-muted);
+  font-size: .8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ocn-lang {
+  display: flex;
+  gap: .25rem;
+  margin-inline-start: auto;
+  padding: .25rem;
+  border: 1px solid var(--ocn-edge);
+  border-radius: 999px;
+}
+.ocn-lang a {
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding-inline: .875rem;
+  border-radius: 999px;
+  color: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ocn-lang a:hover { background: var(--bs-primary-bg-subtle); }
+.ocn-lang-code { display: none; }
+@media (width < 768px) {
+  .ocn-lang-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ocn-lang-code { display: inline; }
+}
+.ocn-lang a[aria-current] {
+  background: var(--ocn-blue);
+  color: var(--ocn-on-accent);
+}
+
+/* Шаги */
+.ocn-steps-wrap { padding-block: 1.5rem .25rem; }
+.ocn-steps {
+  --bs-stepper-bg: var(--ocn-edge);
+  --bs-stepper-active-bg: var(--ocn-blue);
+  --bs-stepper-active-color: var(--ocn-on-accent);
+  width: 100%;
+  margin: 0;
+}
+.ocn-steps .stepper-item { color: var(--ocn-muted); font-size: .875rem; }
+.ocn-steps .stepper-item.active { color: var(--ocn-text); }
+.ocn-steps .stepper-item[aria-current] { font-weight: 650; }
+
+/* Страница */
+.ocn-install {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 68rem;
+  padding-block: 1.5rem 3rem;
+}
+.ocn-install h1 {
+  margin-bottom: .25rem;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 700;
+}
+.ocn-install-lead {
+  margin-bottom: 1.5rem;
+  color: var(--ocn-muted);
+  font-size: 1.0625rem;
+}
+.ocn-panel {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--ocn-panel);
+  border: 1px solid var(--ocn-edge);
+  border-radius: 1.125rem;
+}
+.ocn-panel + .ocn-panel { margin-top: 1rem; }
+.ocn-panel fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ocn-panel fieldset ~ fieldset,
+.ocn-panel .db-advanced > fieldset {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--ocn-edge);
+}
+.ocn-panel legend {
+  float: none;
+  width: 100%;
+  margin-bottom: 1rem;
+  font-size: clamp(1.1rem, 2.5vw, 1.3rem);
+  font-weight: 680;
+}
+.ocn-panel .alert { margin-bottom: 1rem; }
+.ocn-panel .alert > i { margin-top: .2em; }
+.ocn-panel .alert > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ocn-panel .alert ul { margin: .5rem 0 0; padding-inline-start: 1.25rem; }
+
+.ocn-license {
+  max-height: 24rem;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--ocn-edge);
+  border-radius: .75rem;
+  background: var(--ocn-page);
+  font-size: .9375rem;
+}
+
+.ocn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: 1.5rem;
+}
+.ocn-actions > :only-child { margin-inline-start: auto; }
+.ocn-actions .btn { min-height: 44px; padding-inline: 1.25rem; }
+
+/* Проверка сервера */
+.ocn-table-wrap { overflow-x: auto; }
+.ocn-table {
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--ocn-edge);
+  margin-bottom: 0;
+}
+.ocn-table :is(th, td) { padding: .625rem .75rem; vertical-align: middle; }
+.ocn-table thead td { color: var(--ocn-muted); font-size: .8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+.ocn-table td:last-child { text-align: center; }
+.ocn-table tr.table-danger td { background: color-mix(in srgb, var(--ocn-fail) 9%, transparent); }
+.ocn-table .text-success { color: var(--ocn-pass); }
+.ocn-table .text-danger { color: var(--ocn-fail); }
+
+/* Форма */
+.ocn-panel .required > .form-label::after {
+  content: " *";
+  color: var(--ocn-fail);
+}
+.ocn-switch-field {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+}
+.ocn-switch-field .switch { flex: none; margin-top: .125rem; }
+.ocn-switch-field .form-label { margin-bottom: .125rem; font-weight: 600; }
+.ocn-switch-field .form-text { margin-top: 0; }
+.ocn-help { position: sticky; top: 1rem; }
+
+/* Готово */
+.ocn-finish {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+.ocn-finish .ocn-panel + .ocn-panel { margin-top: 0; }
+.ocn-finish-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .75rem;
+}
+.ocn-finish-card p { margin: 0; color: var(--ocn-muted); }
+.ocn-finish-card .btn { margin-top: auto; }
+.ocn-finish-action {
+  flex-direction: row;
+  align-items: center;
+}
+.ocn-finish-action .btn { margin: 0 0 0 auto; }
+@media (width < 576px) {
+  .ocn-finish-action { flex-wrap: wrap; }
+  .ocn-finish-action .btn { flex: 1 1 100%; margin: 0; }
+}
+.ocn-finish-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  background: var(--bs-primary-bg-subtle);
+  color: var(--ocn-focus);
+  font-size: 1.25rem;
+}
+.ocn-finish-card h2 { margin: 0; font-size: 1.15rem; font-weight: 680; }
+
+/* Обновление */
+#progress-text:not(:empty) { margin-top: .75rem; }
+
+/* Подвал */
+.ocn-install-footer {
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--ocn-edge);
+  background: var(--ocn-panel);
+  color: var(--ocn-muted);
+  font-size: .875rem;
+  text-align: center;
+}
+.ocn-install-footer a { color: inherit; }
+.ocn-install-footer a:hover { color: var(--ocn-focus); }
+.ocn-install-footer p { margin: .5rem 0 0; }
+
+@media (width < 576px) {
+  .ocn-brand-name small { white-space: normal; }
+  .ocn-actions .btn { flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}

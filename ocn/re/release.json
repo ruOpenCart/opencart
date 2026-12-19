@@ -11,6 +11,12 @@
 		"system/storage/marketplace/oc_theme_example.ocmod.zip",
 		"install/language/fr-fr",
 		"install/opencart-fr-fr.sql",
+		"install/view/javascript/bootstrap",
+		"install/view/javascript/jquery",
+		"install/view/javascript/common.js",
+		"install/view/stylesheet/bootstrap.css",
+		"install/view/stylesheet/stylesheet.css",
+		"install/view/image",
 		"robots.txt"
 	],
 	"required": [
@@ -20,6 +26,9 @@
 		"install/opencart-ru-ru.sql",
 		"install/opencart-en-gb.sql",
 		"install/language/ru-ru/default.php",
+		"install/view/stylesheet/ocn/bootstrap.min.css",
+		"install/view/stylesheet/ocn/install.css",
+		"install/view/javascript/ocn/install.js",
 		"install/language/en-gb/default.php"
 	],
 	"packages": [

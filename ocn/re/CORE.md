@@ -19,7 +19,9 @@ git diff upstream/4.x.x.x...4.x.x.x-ru -- upload
 | `upload/install/controller/install/step_3.php`, `view/template/install/step_3.twig`, `language/{en-gb,ru-ru}/install/step_3.php` | блок «3. Выберите настройки магазина»: включённые страны, переключатели «Установить демо-данные» (включён) и «Включить ЧПУ» (включён на Apache и LiteSpeed) | то же | не нужен |
 | `upload/install/controller/install/step_4.php`, `view/template/install/step_4.twig`, `language/{en-gb,ru-ru}/install/step_4.php`; удалён `controller/install/promotion.php` | на последнем шаге нет запроса к opencart.com за промо-блоком, ссылок на магазин расширений, рассылку, Facebook и партнёров. Вместо них — форум ruOpenCart и GitHub | то же | не нужен |
 
-Французский установщик в ветке остался без новых строк шагов 3 и 4: в архив он не попадает.
+| `upload/install/view/template/` (`common/*`, `install/step_1`–`step_4`, `upgrade/upgrade`, `error/not_found`), `controller/common/header.php`, `language/{en-gb,ru-ru}/common/header.php`; новые `view/stylesheet/ocn/` и `view/javascript/ocn/install.js` | установщик в оформлении темы AI Simple: Bootstrap 6 (CSS из выпуска темы), шапка с версией сборки, шаги установки, светлый и тёмный режимы по системе, отправка шагов и обновление без jQuery, ошибки у полей с фокусом на первом | то же | не нужен |
+
+Французский установщик в ветке остался без новых строк шагов 3 и 4: в архив он не попадает. Старые ресурсы установщика (Bootstrap 5, jQuery, `common.js`, `stylesheet.css`, картинки) остались в ветке ради слияний с upstream, из архива их убирает `remove` в `release.json`.
 
 ## Что меняется только в архиве релиза
 
@@ -28,4 +30,4 @@ git diff upstream/4.x.x.x...4.x.x.x-ru -- upload
 - в `system/storage/marketplace/` кладутся архивы пакетов OCN, поэтому они сразу видны в «Расширения → Установщик»;
 - пакеты с `"preinstall": true` (сейчас русификатор, `ocn_privacy` и `ocn_seo`) раскладываются в `extension/<код>/`, а в `install/opencart-*.sql` дописываются их строка `oc_extension_install` и пути `oc_extension_path`. Магазин ставится уже с установленным пакетом;
 - у пакета с `enable` (сейчас `ocn_privacy` и `ocn_seo`) расширение ещё и включено, как после «Установить» в списке расширений: в SQL дописываются строка `oc_extension`, права группы Administrator на `extension/<пакет>/<тип>/<код>`, события и настройки из файла пакета, указанного в `enable.config`;
-- из архива убираются примеры `oc_*_example.ocmod.zip`, французский установщик (`install/language/fr-fr`, `install/opencart-fr-fr.sql`) и `robots.txt`: его отдаёт `ocn_seo` по шаблону из настроек.
+- из архива убираются примеры `oc_*_example.ocmod.zip`, французский установщик (`install/language/fr-fr`, `install/opencart-fr-fr.sql`), неиспользуемые ресурсы установщика и `robots.txt`: его отдаёт `ocn_seo` по шаблону из настроек.

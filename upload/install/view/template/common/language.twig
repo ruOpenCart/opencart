@@ -1,8 +1,5 @@
-<div class="float-end dropdown">
-  <button type="button" data-bs-toggle="dropdown" class="btn btn-light dropdown-toggle">{{ text_language }} <i class="fa-solid fa-caret-down fa-fw"></i></button>
-  <div class="dropdown-menu dropdown-menu-end">
-    {% for language in languages %}
-      <a href="{{ language.href }}" class="dropdown-item{% if language.code == code %} active{% endif %}"><img src="language/{{ language.code }}/{{ language.code }}.png"/> {{ language.text }}</a>
-    {% endfor %}
-  </div>
-</div>
+<nav class="ocn-lang" aria-label="{{ text_language }}">
+  {% for language in languages %}
+    <a href="{{ language.href }}" hreflang="{{ language.code|slice(0, 2) }}" lang="{{ language.code|slice(0, 2) }}" title="{{ language.text }}"{% if language.code == code %} aria-current="true"{% endif %}><span class="ocn-lang-name">{{ language.text }}</span><span class="ocn-lang-code" aria-hidden="true">{{ language.code|slice(0, 2)|upper }}</span></a>
+  {% endfor %}
+</nav>

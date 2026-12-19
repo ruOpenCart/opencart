@@ -1,41 +1,32 @@
 {{ header }}
-<div id="content">
-	<div class="page-header">
-		<div class="container">
-			<h1>{{ heading_title }}</h1>
-		</div>
-	</div>
-	<div class="container">
-		<div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> {{ error_warning }}</div>
-		<div class="card">
-			<div class="card-header"><i class="fa-solid fa-pencil"></i> {{ text_step_4 }}</div>
-			<div class="card-body p-4">
-				<div class="row mb-4">
-					<div class="col-6 text-center">
-						<a href="../"><img src="view/image/catalog.jpg" alt="OpenCart" title="OpenCart" class="img-thumbnail"/></a>
-						<br/>
-						<a href="../" class="btn btn-outline-secondary mt-3">{{ text_catalog }}</a>
-					</div>
-					<div class="col-6 text-center">
-						<a href="../admin/" class="mb-3"><img src="view/image/admin.jpg" alt="OpenCart" title="OpenCart" class="img-thumbnail"/></a>
-						<br/>
-						<a href="../admin/" class="btn btn-outline-secondary mt-3">{{ text_admin }}</a>
-					</div>
-				</div>
-				<div class="row mb-4">
-					<div class="col-6 text-center">
-						<h3><a href="https://forum.opencart.name" target="_blank" class="icon transition"><i class="fa-solid fa-comments"></i></a> {{ text_forum }}</h3>
-						<p>{{ text_forum_description }}</p>
-						<a href="https://forum.opencart.name" target="_blank">{{ text_forum_visit }}</a>
-					</div>
-					<div class="col-6 text-center">
-						<h3><a href="https://github.com/ruOpenCart/opencart" target="_blank" class="icon transition"><i class="fa-brands fa-github"></i></a> {{ text_github }}</h3>
-						<p>{{ text_github_description }}</p>
-						<a href="https://github.com/ruOpenCart/opencart" target="_blank">{{ text_github_visit }}</a>
-					</div>
-				</div>
-			</div>
-		</div>
-	</div>
-</div>
+<main id="content" class="container ocn-install">
+  <h1>{{ heading_title }}</h1>
+  <p class="ocn-install-lead">{{ text_step_4 }}</p>
+  <div class="alert theme-warning" role="alert">
+    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+    <div>{{ error_warning }}</div>
+  </div>
+  <div class="ocn-finish">
+    <section class="ocn-panel ocn-finish-card ocn-finish-action">
+      <span class="ocn-finish-icon"><i class="fa-solid fa-store" aria-hidden="true"></i></span>
+      <a href="../" class="btn btn-solid theme-primary">{{ text_catalog }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+    </section>
+    <section class="ocn-panel ocn-finish-card ocn-finish-action">
+      <span class="ocn-finish-icon"><i class="fa-solid fa-gauge" aria-hidden="true"></i></span>
+      <a href="../admin/" class="btn btn-outline theme-primary">{{ text_admin }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+    </section>
+    <section class="ocn-panel ocn-finish-card">
+      <span class="ocn-finish-icon"><i class="fa-solid fa-comments" aria-hidden="true"></i></span>
+      <h2>{{ text_forum }}</h2>
+      <p>{{ text_forum_description }}</p>
+      <a href="https://forum.opencart.name" target="_blank" rel="noopener" class="btn btn-subtle theme-primary">{{ text_forum_visit }} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+    </section>
+    <section class="ocn-panel ocn-finish-card">
+      <span class="ocn-finish-icon"><i class="fa-brands fa-github" aria-hidden="true"></i></span>
+      <h2>{{ text_github }}</h2>
+      <p>{{ text_github_description }}</p>
+      <a href="https://github.com/ruOpenCart/opencart" target="_blank" rel="noopener" class="btn btn-subtle theme-primary">{{ text_github_visit }} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+    </section>
+  </div>
+</main>
 {{ footer }}
