@@ -3,14 +3,15 @@
  * Чистая установка в Docker и проверка, что магазин открывается.
  *
  * php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo]
- *                             [--no-seo-url] [--port=8095] [--name=ocn-re-install-test] [--keep] [--web]
+ *                             [--no-seo-url] [--port=4140] [--name=ocn-stand-<порт>] [--keep] [--web]
  *                             [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]...
  *                             [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]
- *                             [--php=8.1|8.2|8.3|8.4] [--db=mysql:5.7|mysql:8.4|mariadb:11.4]
+ *                             [--php=<версия>] [--db=mysql:<версия>|mariadb:<версия>]
  *
  * По умолчанию берётся ocn/re/dist/opencart-<OCN_RE_VERSION>.zip. Архив распаковывается
- * в ocn/re/build/install-test, поднимается отдельный проект ocn-re-install-test
- * (по умолчанию MySQL 5.7 и PHP 8.2 в образе ocn-php из docker/php), установка идёт через install/cli_install.php.
+ * в ocn/re/build/<имя проекта>, поднимается отдельный проект Docker Compose (образ ocn-php из docker/php и база),
+ * установка идёт через install/cli_install.php. Версии PHP, базы и ядра по умолчанию — из .env (если есть) или
+ * .env.example: PHP_VERSION, MYSQL_IMAGE, OPENCART_CORE.
  * Проверяется:
  *   - витрина и админка отвечают 200 без PHP-ошибок;
  *   - в базе нужный язык;
@@ -28,16 +29,17 @@
  *
  * --vanilla: ядро из апстрим-тега (git archive <core> upload, по умолчанию 4.1.0.4), без правок RE и без архива
  * сборки, язык en-gb, штатная тема. Проверок RE (страны, ЧПУ, ocn_seo, ocn_privacy) нет.
- * --name и --port: имя проекта Docker Compose (контейнеры и тома) и порт, чтобы несколько стендов работали
- * одновременно; каталог стенда — ocn/re/build/install-test (имя по умолчанию) или ocn/re/build/stand-<имя>.
+ * --port и --name: порт сайта (база — на следующем порту) и имя проекта Docker Compose (контейнеры, тома, каталог
+ * ocn/re/build/<имя>). Без --port берётся первая свободная пара 4140/4141, 4142/4143 … 4198/4199; имя по умолчанию —
+ * ocn-stand-<порт>. Разные порты — стенды работают одновременно; стенд с тем же именем пересоздаётся.
  * --package: после установки магазина войти в админку по HTTP и поставить пакет штатным установщиком расширений
  * (marketplace/installer: загрузка, копирование файлов, XML), затем само расширение в его типе (extension/<тип>.install).
  * Ключ можно повторять. Код расширения — имя файла без .ocmod.zip.
  * --theme-zip и --theme-code: то же для архива темы; тема становится темой магазина (config_theme) и включается.
  * --enable: включить общий статус <тип>_<код>_status у установленных расширений, если его читает код расширения.
- * --php: версия PHP образа ocn-php:<версия> (собирается из docker/php при первом запуске), по умолчанию 8.2.
- * --db: образ базы, по умолчанию mysql:5.7; проверены mysql:5.7, mysql:8.4 и mariadb:11.4. Стенд каждый раз
- * создаётся с пустыми томами, поэтому версию базы можно менять от запуска к запуску.
+ * --php: версия PHP образа ocn-php:<версия> (8.1 и новее, например 8.1 или 8.6.1; собирается из docker/php при первом
+ * запуске). --db: образ базы, например mysql:8.4, mysql:9.7 или mariadb:11.8. Стенд каждый раз создаётся с пустыми
+ * томами, поэтому версии можно менять от запуска к запуску.
  */
 
 declare(strict_types=1);
@@ -47,14 +49,17 @@ require __DIR__ . DIRECTORY_SEPARATOR . 'check.php';
 $reDir = str_replace('\\', '/', realpath(__DIR__));
 $root = dirname($reDir, 2);
 $compose = $reDir . '/install-test/compose.yml';
-$usage = 'php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo] [--no-seo-url] [--port=8095] [--name=ocn-re-install-test] [--keep] [--web]'
+$usage = 'php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo] [--no-seo-url] [--port=4140] [--name=ocn-stand-<порт>] [--keep] [--web]'
 	. ' [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]... [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]'
-	. ' [--php=8.2] [--db=mysql:5.7]';
+	. ' [--php=<версия>] [--db=mysql:<версия>|mariadb:<версия>]';
+
+// Версии по умолчанию — те же, что у окружений из compose.yml.
+$env = readEnv($root);
 
 $options = [
-	'zip' => '', 'language' => '', 'countries' => '', 'demo' => true, 'seo_url' => true, 'port' => '8095', 'keep' => false, 'web' => false,
-	'vanilla' => false, 'core' => '4.1.0.4', 'name' => 'ocn-re-install-test', 'package' => [], 'theme_zip' => '', 'theme_code' => '', 'enable' => false,
-	'php' => '8.2', 'db' => 'mysql:5.7',
+	'zip' => '', 'language' => '', 'countries' => '', 'demo' => true, 'seo_url' => true, 'port' => '', 'keep' => false, 'web' => false,
+	'vanilla' => false, 'core' => $env['OPENCART_CORE'] ?? '4.1.0.4', 'name' => '', 'package' => [], 'theme_zip' => '', 'theme_code' => '', 'enable' => false,
+	'php' => $env['PHP_VERSION'] ?? '', 'db' => $env['MYSQL_IMAGE'] ?? '', 'debian' => $env['DEBIAN_RELEASE'] ?? 'trixie',
 ];
 
 foreach (array_slice($argv, 1) as $arg) {
@@ -85,7 +90,7 @@ if ($options['language'] === '') {
 	$options['language'] = $options['vanilla'] ? 'en-gb' : 'ru-ru';
 }
 
-if (!preg_match('/^[a-z]{2}-[a-z]{2}$/', $options['language']) || !ctype_digit($options['port'])) {
+if (!preg_match('/^[a-z]{2}-[a-z]{2}$/', $options['language']) || ($options['port'] !== '' && !ctype_digit($options['port']))) {
 	fail('Язык в виде ru-ru, порт — число.');
 }
 
@@ -93,7 +98,7 @@ if (!in_array($options['countries'], ['', 'cis', 'ru', 'all'], true)) {
 	fail('Страны: cis, ru или all.');
 }
 
-if (!preg_match('/^[a-z0-9][a-z0-9_-]*$/', $options['name'])) {
+if ($options['name'] !== '' && !preg_match('/^[a-z0-9][a-z0-9_-]*$/', $options['name'])) {
 	fail('Имя проекта: строчные латинские буквы, цифры, «-» и «_».');
 }
 
@@ -105,8 +110,8 @@ if ($options['vanilla'] && $options['web']) {
 	fail('--vanilla и --web вместе не используются: для установки через браузер возьмите стенд без --vanilla.');
 }
 
-if (!in_array($options['php'], ['8.1', '8.2', '8.3', '8.4'], true)) {
-	fail('PHP: 8.1, 8.2, 8.3 или 8.4.');
+if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $options['php']) || version_compare($options['php'], '8.1', '<')) {
+	fail('PHP: 8.1 или новее, например --php=8.1 или --php=8.6.1.');
 }
 
 if (!preg_match('/^(mysql|mariadb):[0-9][0-9.]*$/', $options['db'])) {
@@ -157,8 +162,23 @@ foreach ($packages as $key => $package) {
 // Так же выбирает установщик, если страны не заданы.
 $countries = $options['countries'] !== '' ? $options['countries'] : ($options['language'] === 'ru-ru' ? 'cis' : 'all');
 
-$name = $options['name'];
-$target = $reDir . '/build/' . ($name === 'ocn-re-install-test' ? 'install-test' : 'stand-' . $name);
+// Стенд с тем же именем прошлого запуска освобождает свои порты до выбора свободной пары.
+if ($options['name'] !== '' && $options['port'] === '') {
+	docker(['compose', '-p', $options['name'], '-f', $compose, 'down', '-v', '--remove-orphans'], false);
+}
+
+if ($options['port'] === '') {
+	for ($port = 4140; $port <= 4198 && !(portFree($port) && portFree($port + 1)); $port += 2);
+
+	if ($port > 4198) {
+		fail('Порты 4140–4199 заняты: остановите стенды (docker compose ls) или задайте --port.');
+	}
+
+	$options['port'] = (string)$port;
+}
+
+$name = $options['name'] !== '' ? $options['name'] : 'ocn-stand-' . $options['port'];
+$target = $reDir . '/build/' . $name;
 
 if ($options['vanilla']) {
 	exec('git -C ' . escapeshellarg($root) . ' rev-parse --verify --quiet ' . escapeshellarg($options['core'] . '^{tree}'), $ignored, $code);
@@ -179,7 +199,9 @@ if ($options['vanilla']) {
 
 putenv('RE_TEST_PORT=' . $options['port']);
 putenv('RE_TEST_DIR=' . $target);
+putenv('RE_TEST_DB_PORT=' . ((int)$options['port'] + 1));
 putenv('RE_TEST_PHP=' . $options['php']);
+putenv('RE_TEST_DEBIAN=' . $options['debian']);
 putenv('RE_TEST_DB_IMAGE=' . $options['db']);
 $base = 'http://localhost:' . $options['port'] . '/';
 $dc = ['compose', '-p', $name, '-f', $compose];
@@ -206,7 +228,7 @@ if (!is_file($target . '/upload/install/cli_install.php')) {
 	fail('Нет upload/install/cli_install.php');
 }
 
-fwrite(STDOUT, 'Запуск стенда: PHP ' . $options['php'] . ', ' . $options['db'] . PHP_EOL);
+fwrite(STDOUT, 'Запуск стенда ' . $name . ': PHP ' . $options['php'] . ', ' . $options['db'] . ', сайт ' . $base . ', база 127.0.0.1:' . ((int)$options['port'] + 1) . PHP_EOL);
 docker([...$dc, 'up', '-d', '--wait']);
 
 $prepare = [
@@ -465,6 +487,42 @@ exit(0);
 // ---------------------------------------------------------------------------
 
 /**
+ * Переменные .env.example, поверх них .env, если он есть.
+ *
+ * @return array<string,string>
+ */
+function readEnv(string $root): array {
+	$env = [];
+
+	foreach (['.env.example', '.env'] as $file) {
+		foreach (is_file($root . '/' . $file) ? file($root . '/' . $file, FILE_IGNORE_NEW_LINES) : [] as $line) {
+			if (preg_match('/^([A-Z][A-Z0-9_]*)=(.*)$/', trim($line), $match)) {
+				$env[$match[1]] = trim($match[2], " \t\"'");
+			}
+		}
+	}
+
+	return $env;
+}
+
+/**
+ * Порт свободен на 127.0.0.1 и на всех адресах.
+ */
+function portFree(int $port): bool {
+	foreach (['127.0.0.1', '0.0.0.0'] as $host) {
+		$server = @stream_socket_server('tcp://' . $host . ':' . $port);
+
+		if ($server === false) {
+			return false;
+		}
+
+		fclose($server);
+	}
+
+	return true;
+}
+
+/**
  * @param list<string> $args
  */
 function docker(array $args, bool $strict = true): string {
@@ -600,7 +658,6 @@ function httpSession(string $jar, string $url, array|string|null $post = null): 
 
 	$body = curl_exec($curl);
 	$status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-	curl_close($curl);
 
 	return [$status, (string)$body];
 }
