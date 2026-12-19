@@ -1,0 +1,103 @@
+{# OCN Feedback: the product review block of the standard theme. Bootstrap 5 classes, no jQuery. #}
+<div class="ocn-feedback" data-ocn-feedback>
+  {% if ocn_questions %}
+    <div class="ocn-feedback-switch btn-group mb-3" role="group" aria-label="{{ text_ocn_feedback|e('html_attr') }}">
+      <button type="button" class="btn btn-outline-primary active" aria-pressed="true" aria-controls="ocn-feedback-reviews" data-feedback-show="reviews">{{ text_ocn_feedback_reviews }}</button>
+      <button type="button" class="btn btn-outline-primary" aria-pressed="false" aria-controls="ocn-feedback-questions" data-feedback-show="questions">{{ text_ocn_feedback_questions }} <span data-question-count></span></button>
+    </div>
+    <div id="ocn-feedback-questions" hidden>{{ ocn_questions }}</div>
+  {% endif %}
+  <div id="ocn-feedback-reviews" class="ocn-feedback-reviews">
+    {% set extras = ocn_review_extras and ocn_review_customer %}
+    {% set editing = extras and ocn_review_state == 'published' and ocn_edit.id and not ocn_edit_pending %}
+    {% if ocn_review_customer %}
+      <div class="ocn-feedback-state alert alert-info" role="status" tabindex="-1" data-review-state data-pending="{{ text_ocn_review_pending|e('html_attr') }}" data-edit-pending="{{ text_ocn_review_edit_pending|e('html_attr') }}"{% if not ocn_review_state %} hidden{% endif %}>
+        <i class="fa-solid {{ ocn_review_state == 'published' and not ocn_edit_pending ? 'fa-circle-check' : 'fa-clock' }}" aria-hidden="true"></i>
+        <span>{{ ocn_edit_pending ? text_ocn_review_edit_pending : (ocn_review_state == 'published' ? text_ocn_review_published : text_ocn_review_pending) }}</span>
+      </div>
+    {% endif %}
+    {% if not ocn_review_state or editing %}
+      <details id="ocn-feedback-compose" class="ocn-feedback-compose mb-3" data-ocn-review-compose>
+        <summary class="btn btn-primary">
+          <i class="fa-solid fa-pen" aria-hidden="true"></i>
+          <span>{{ editing ? text_ocn_review_edit : text_write }}</span>
+          <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+        </summary>
+        <form id="form-review" method="post"{% if extras %} enctype="multipart/form-data"{% endif %} action="index.php?route=product/review.write&amp;language={{ language }}&amp;review_token={{ review_token }}&amp;product_id={{ product_id }}" data-ocn-review-form>
+          <h2 class="visually-hidden">{{ editing ? text_ocn_review_edit : text_write }}</h2>
+          {% if review_guest %}
+            {% if editing %}
+              <input type="hidden" name="ocn_edit_id" value="{{ ocn_edit.id }}"/>
+              <input type="hidden" name="author" value="{{ customer }}"/>
+              <p class="form-text mt-0">{{ text_ocn_review_edit_hint }}</p>
+            {% else %}
+              <div class="mb-3 required">
+                <label for="input-author" class="form-label">{{ entry_author }}</label>
+                <input type="text" name="author" value="{{ customer }}" id="input-author" class="form-control" minlength="3" maxlength="25" autocomplete="name"/>
+                <div id="error-author" class="invalid-feedback"></div>
+              </div>
+            {% endif %}
+            <div class="mb-3 required">
+              <label for="input-text" class="form-label">{{ entry_review }}</label>
+              <textarea name="text" rows="5" id="input-text" class="form-control" minlength="25" maxlength="1000">{% if editing %}{{ ocn_edit.text|e }}{% endif %}</textarea>
+              <div id="error-text" class="invalid-feedback"></div>
+              <div class="form-text">{{ text_ocn_review_hint }}</div>
+            </div>
+            <div class="mb-3 required">
+              <div class="form-label">{{ entry_rating }}</div>
+              <div id="input-rating" role="radiogroup" aria-label="{{ entry_rating|e('html_attr') }}">
+                <span>{{ entry_bad }}</span>
+                {% for score in 1..5 %}
+                  <span class="form-check form-check-inline">
+                    <input type="radio" name="rating" value="{{ score }}" id="input-rating-{{ score }}" class="form-check-input" aria-label="{{ score }}/5"{% if editing and ocn_edit.rating == score %} checked{% endif %}/>
+                  </span>
+                {% endfor %}
+                <span>{{ entry_good }}</span>
+              </div>
+              <div id="error-rating" class="invalid-feedback"></div>
+            </div>
+            {% if extras %}
+              {% set image_limit = ocn_media_max_image|default(5242880) %}
+              {% set video_limit = ocn_media_max_video|default(20971520) %}
+              {% set total_limit = ocn_media_max_total|default(25165824) %}
+              <div class="ocn-feedback-attachments mb-3" data-review-attachments data-image="{{ image_limit }}" data-video="{{ video_limit }}" data-total="{{ total_limit }}" data-remove="{{ text_ocn_review_remove|e('html_attr') }}" data-error="{{ error_ocn_review_media|e('html_attr') }}" data-count="{{ text_ocn_review_limit|e('html_attr') }}" data-size="{{ text_ocn_review_size|e('html_attr') }}" data-format="{{ text_ocn_review_format|e('html_attr') }}">
+                <div class="ocn-feedback-add">
+                  <label class="btn btn-outline-primary">
+                    <i class="fa-solid fa-photo-film" aria-hidden="true"></i> {{ text_ocn_review_attach }}
+                    <input type="file" id="input-media" name="ocn_media[]" multiple accept=".jpg,.jpeg,.png,.webp,.mp4,.webm" aria-describedby="error-media review-media-hint"/>
+                  </label>
+                  <span data-review-count aria-live="polite"></span>
+                </div>
+                <div id="review-media-hint" class="form-text">{{ text_ocn_review_limits|format((image_limit / 1048576)|round(2, 'floor'), (video_limit / 1048576)|round(2, 'floor'), (total_limit / 1048576)|round(2, 'floor')) }}</div>
+                <div id="error-media" class="invalid-feedback" role="alert"></div>
+                <button type="button" class="btn btn-link px-0" data-review-skip hidden>{{ text_ocn_review_skip }}</button>
+                <ul class="ocn-feedback-files" data-review-files>
+                  {% if editing %}
+                    {% for file in ocn_edit.media %}
+                      <li data-review-item data-bytes="{{ file.size }}">
+                        <input type="checkbox" name="ocn_keep[]" value="{{ file.id }}" checked hidden/>
+                        {% if file.type == 'video' %}
+                          <video controls playsinline preload="metadata" src="{{ file.url|e }}" aria-label="{{ text_ocn_review_video|e('html_attr') }} {{ loop.index }}"></video>
+                        {% else %}
+                          <img src="{{ file.url|e }}" alt="{{ text_ocn_review_photo|e('html_attr') }} {{ loop.index }}"/>
+                        {% endif %}
+                        <button type="button" data-review-remove aria-label="{{ text_ocn_review_remove|e('html_attr') }} {{ loop.index }}"><i aria-hidden="true" class="fa-solid fa-xmark"></i></button>
+                      </li>
+                    {% endfor %}
+                  {% endif %}
+                </ul>
+              </div>
+            {% endif %}
+            {{ captcha }}
+            <div class="text-end">
+              <button type="submit" id="button-review" class="btn btn-primary"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> <span>{{ editing ? text_ocn_review_resubmit : text_ocn_review_send }}</span></button>
+            </div>
+          {% else %}
+            <div>{{ text_login }}</div>
+          {% endif %}
+        </form>
+      </details>
+    {% endif %}
+    <div id="review">{{ list }}</div>
+  </div>
+</div>

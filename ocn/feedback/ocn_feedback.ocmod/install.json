@@ -1,0 +1,24 @@
+{
+  "name": "OCN: Reviews and Questions",
+  "description": "Отзывы и вопросы для OpenCart 4.1: вопросы покупателей с ответами магазина, фото и видео в отзывах, правки опубликованных отзывов, голосование «полезен ли отзыв», отметка «Покупка подтверждена» и модерация. Работает со штатной темой и с AI Simple, без jQuery.",
+  "code": "ocn_feedback",
+  "version": "1.0.0-beta.1",
+  "author": "OCN",
+  "link": "",
+  "compatibility": {
+    "opencart_min": "4.1.0.4",
+    "opencart_tested": ["4.1.0.4"],
+    "php_min": "8.1"
+  },
+  "ocn": {
+    "release": {
+      "repository": "ruOpenCart/ocn-feedback",
+      "asset": "ocn_feedback.ocmod.zip"
+    },
+    "menu": {
+      "route": "extension/ocn_feedback/module/feedback",
+      "icon": "fa-solid fa-comments",
+      "sort_order": 75
+    }
+  }
+}
