@@ -199,6 +199,24 @@
 			"preinstall": true
 		},
 		{
+			"code": "ocn_feedback",
+			"source": "ocn/feedback",
+			"tree": "ocn_feedback.ocmod",
+			"preinstall": true
+		},
+		{
+			"code": "ocn_quick_order",
+			"source": "ocn/quick_order",
+			"tree": "ocn_quick_order.ocmod",
+			"preinstall": true
+		},
+		{
+			"code": "ocn_search",
+			"source": "ocn/search",
+			"tree": "ocn_search.ocmod",
+			"preinstall": true
+		},
+		{
 			"code": "ocn_theme_ai_simple",
 			"source": "ocn/theme",
 			"build": "ocn/theme/build.php",
