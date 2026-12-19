@@ -6,3 +6,83 @@
 	path = ocn/theme
 	url = https://github.com/ruOpenCart/theme-ai-simple.git
 	branch = main
+[submodule "ocn/slider"]
+	path = ocn/slider
+	url = https://github.com/ruOpenCart/ocn-slider.git
+	branch = main
+[submodule "ocn/kit"]
+	path = ocn/kit
+	url = https://github.com/ruOpenCart/ocn-kit.git
+	branch = main
+[submodule "ocn/benefits"]
+	path = ocn/benefits
+	url = https://github.com/ruOpenCart/ocn-benefits.git
+	branch = main
+[submodule "ocn/captcha_yandex"]
+	path = ocn/captcha_yandex
+	url = https://github.com/ruOpenCart/ocn-captcha-yandex.git
+	branch = main
+[submodule "ocn/cdek"]
+	path = ocn/cdek
+	url = https://github.com/ruOpenCart/ocn-cdek.git
+	branch = main
+[submodule "ocn/collections"]
+	path = ocn/collections
+	url = https://github.com/ruOpenCart/ocn-collections.git
+	branch = main
+[submodule "ocn/currency_cbr"]
+	path = ocn/currency_cbr
+	url = https://github.com/ruOpenCart/ocn-currency-cbr.git
+	branch = main
+[submodule "ocn/feedback"]
+	path = ocn/feedback
+	url = https://github.com/ruOpenCart/ocn-feedback.git
+	branch = main
+[submodule "ocn/footer"]
+	path = ocn/footer
+	url = https://github.com/ruOpenCart/ocn-footer.git
+	branch = main
+[submodule "ocn/menu_builder"]
+	path = ocn/menu_builder
+	url = https://github.com/ruOpenCart/ocn-menu-builder.git
+	branch = main
+[submodule "ocn/metrika"]
+	path = ocn/metrika
+	url = https://github.com/ruOpenCart/ocn-metrika.git
+	branch = main
+[submodule "ocn/pochta"]
+	path = ocn/pochta
+	url = https://github.com/ruOpenCart/ocn-pochta.git
+	branch = main
+[submodule "ocn/popular"]
+	path = ocn/popular
+	url = https://github.com/ruOpenCart/ocn-popular.git
+	branch = main
+[submodule "ocn/privacy"]
+	path = ocn/privacy
+	url = https://github.com/ruOpenCart/ocn-privacy.git
+	branch = main
+[submodule "ocn/quick_order"]
+	path = ocn/quick_order
+	url = https://github.com/ruOpenCart/ocn-quick-order.git
+	branch = main
+[submodule "ocn/search"]
+	path = ocn/search
+	url = https://github.com/ruOpenCart/ocn-search.git
+	branch = main
+[submodule "ocn/security"]
+	path = ocn/security
+	url = https://github.com/ruOpenCart/ocn-security.git
+	branch = main
+[submodule "ocn/seo"]
+	path = ocn/seo
+	url = https://github.com/ruOpenCart/ocn-seo.git
+	branch = main
+[submodule "ocn/wall"]
+	path = ocn/wall
+	url = https://github.com/ruOpenCart/ocn-wall.git
+	branch = main
+[submodule "ocn/yml"]
+	path = ocn/yml
+	url = https://github.com/ruOpenCart/ocn-yml.git
+	branch = main
