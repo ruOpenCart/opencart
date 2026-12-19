@@ -6,10 +6,11 @@
  *                             [--no-seo-url] [--port=8095] [--name=ocn-re-install-test] [--keep] [--web]
  *                             [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]...
  *                             [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]
+ *                             [--php=8.1|8.2|8.3|8.4] [--db=mysql:5.7|mysql:8.4|mariadb:11.4]
  *
  * По умолчанию берётся ocn/re/dist/opencart-<OCN_RE_VERSION>.zip. Архив распаковывается
  * в ocn/re/build/install-test, поднимается отдельный проект ocn-re-install-test
- * (MySQL 5.7 и образ из tools/), установка идёт через install/cli_install.php.
+ * (по умолчанию MySQL 5.7 и PHP 8.2 в образе ocn-php из docker/php), установка идёт через install/cli_install.php.
  * Проверяется:
  *   - витрина и админка отвечают 200 без PHP-ошибок;
  *   - в базе нужный язык;
@@ -34,6 +35,9 @@
  * Ключ можно повторять. Код расширения — имя файла без .ocmod.zip.
  * --theme-zip и --theme-code: то же для архива темы; тема становится темой магазина (config_theme) и включается.
  * --enable: включить общий статус <тип>_<код>_status у установленных расширений, если его читает код расширения.
+ * --php: версия PHP образа ocn-php:<версия> (собирается из docker/php при первом запуске), по умолчанию 8.2.
+ * --db: образ базы, по умолчанию mysql:5.7; проверены mysql:5.7, mysql:8.4 и mariadb:11.4. Стенд каждый раз
+ * создаётся с пустыми томами, поэтому версию базы можно менять от запуска к запуску.
  */
 
 declare(strict_types=1);
@@ -44,11 +48,13 @@ $reDir = str_replace('\\', '/', realpath(__DIR__));
 $root = dirname($reDir, 2);
 $compose = $reDir . '/install-test/compose.yml';
 $usage = 'php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo] [--no-seo-url] [--port=8095] [--name=ocn-re-install-test] [--keep] [--web]'
-	. ' [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]... [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]';
+	. ' [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]... [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]'
+	. ' [--php=8.2] [--db=mysql:5.7]';
 
 $options = [
 	'zip' => '', 'language' => '', 'countries' => '', 'demo' => true, 'seo_url' => true, 'port' => '8095', 'keep' => false, 'web' => false,
 	'vanilla' => false, 'core' => '4.1.0.4', 'name' => 'ocn-re-install-test', 'package' => [], 'theme_zip' => '', 'theme_code' => '', 'enable' => false,
+	'php' => '8.2', 'db' => 'mysql:5.7',
 ];
 
 foreach (array_slice($argv, 1) as $arg) {
@@ -66,7 +72,7 @@ foreach (array_slice($argv, 1) as $arg) {
 		$options['seo_url'] = false;
 	} elseif (preg_match('/^--package=(.+)$/', $arg, $match)) {
 		$options['package'][] = $match[1];
-	} elseif (preg_match('/^--(language|port|countries|core|name|theme-zip|theme-code)=(.+)$/', $arg, $match)) {
+	} elseif (preg_match('/^--(language|port|countries|core|name|theme-zip|theme-code|php|db)=(.+)$/', $arg, $match)) {
 		$options[str_replace('-', '_', $match[1])] = $match[2];
 	} elseif (!str_starts_with($arg, '-') && $options['zip'] === '') {
 		$options['zip'] = $arg;
@@ -98,6 +104,17 @@ if ($options['vanilla'] && $options['zip'] !== '') {
 if ($options['vanilla'] && $options['web']) {
 	fail('--vanilla и --web вместе не используются: для установки через браузер возьмите стенд без --vanilla.');
 }
+
+if (!in_array($options['php'], ['8.1', '8.2', '8.3', '8.4'], true)) {
+	fail('PHP: 8.1, 8.2, 8.3 или 8.4.');
+}
+
+if (!preg_match('/^(mysql|mariadb):[0-9][0-9.]*$/', $options['db'])) {
+	fail('База: mysql:<версия> или mariadb:<версия>, например mysql:8.4 или mariadb:11.4.');
+}
+
+// В образах MariaDB 11 клиент называется mariadb, команды mysql в них нет.
+define('DB_CLIENT', str_starts_with($options['db'], 'mariadb:') ? 'mariadb' : 'mysql');
 
 if (!preg_match('/^[A-Za-z0-9._-]+$/', $options['core'])) {
 	fail('Некорректный --core.');
@@ -162,6 +179,8 @@ if ($options['vanilla']) {
 
 putenv('RE_TEST_PORT=' . $options['port']);
 putenv('RE_TEST_DIR=' . $target);
+putenv('RE_TEST_PHP=' . $options['php']);
+putenv('RE_TEST_DB_IMAGE=' . $options['db']);
 $base = 'http://localhost:' . $options['port'] . '/';
 $dc = ['compose', '-p', $name, '-f', $compose];
 $stop = 'docker compose -p ' . $name . ' -f ocn/re/install-test/compose.yml down -v';
@@ -187,7 +206,7 @@ if (!is_file($target . '/upload/install/cli_install.php')) {
 	fail('Нет upload/install/cli_install.php');
 }
 
-fwrite(STDOUT, 'Запуск стенда' . PHP_EOL);
+fwrite(STDOUT, 'Запуск стенда: PHP ' . $options['php'] . ', ' . $options['db'] . PHP_EOL);
 docker([...$dc, 'up', '-d', '--wait']);
 
 $prepare = [
@@ -280,7 +299,7 @@ try {
 				. " SELECT i.code, i.version, i.status, COUNT(p.path) AS paths FROM oc_extension_install i LEFT JOIN oc_extension_path p ON p.extension_install_id = i.extension_install_id GROUP BY i.extension_install_id;"
 				. " SELECT code, symbol_right, decimal_place, value, status FROM oc_currency;"
 				. " SELECT (SELECT COUNT(*) FROM oc_country WHERE status = 1) AS countries_on, (SELECT COUNT(*) FROM oc_country) AS countries, (SELECT COUNT(*) FROM oc_zone WHERE country_id = 176) AS ru_zones, (SELECT COUNT(*) FROM oc_product) AS products, (SELECT COUNT(*) FROM oc_category) AS categories, (SELECT COUNT(*) FROM oc_module) AS modules;";
-			$db = docker([...$dc, 'exec', '-T', 'db', 'mysql', '-uroot', '-popencart', 'opencart', '-e', $sql], false);
+			$db = docker([...$dc, 'exec', '-T', 'db', DB_CLIENT, '-uroot', '-popencart', 'opencart', '-e', $sql], false);
 			fwrite(STDOUT, trim(preg_replace('/^mysql: \[Warning\].*$/m', '', $db)) . PHP_EOL);
 
 			if (!preg_match('/^' . preg_quote($options['language'], '/') . '\t/m', $db)) {
@@ -412,7 +431,7 @@ try {
 				// Журнал 404 (ocn_seo): ненайденный адрес попадает в журнал, карта сайта и robots.txt — нет.
 				[$status] = httpGet($base . 'install-test-missing');
 
-				$log = docker([...$dc, 'exec', '-T', 'db', 'mysql', '-uroot', '-popencart', 'opencart', '-N', '-e', "SELECT `url` FROM `oc_ocn_seo_not_found` ORDER BY `url`"], false);
+				$log = docker([...$dc, 'exec', '-T', 'db', DB_CLIENT, '-uroot', '-popencart', 'opencart', '-N', '-e', "SELECT `url` FROM `oc_ocn_seo_not_found` ORDER BY `url`"], false);
 				$log = array_values(array_filter(array_map('trim', explode("\n", preg_replace('/^mysql: \[Warning\].*$/m', '', $log)))));
 
 				fwrite(STDOUT, 'Журнал 404: ' . $status . ', адреса: ' . implode(', ', $log) . PHP_EOL);
@@ -524,12 +543,12 @@ function clearDir(string $dir): void {
 }
 
 /**
- * Запрос к базе стенда. Предупреждения mysql об open password убираются.
+ * Запрос к базе стенда. Предупреждения клиента о пароле в командной строке убираются.
  *
  * @param list<string> $dc
  */
 function dbQuery(array $dc, string $sql, bool $batch = false): string {
-	$args = array_merge([...$dc, 'exec', '-T', 'db', 'mysql', '-uroot', '-popencart', 'opencart'], $batch ? ['-N'] : [], ['-e', $sql]);
+	$args = array_merge([...$dc, 'exec', '-T', 'db', DB_CLIENT, '-uroot', '-popencart', 'opencart'], $batch ? ['-N'] : [], ['-e', $sql]);
 
 	return trim(preg_replace('/^mysql: \[Warning\].*$/m', '', docker($args, false)));
 }

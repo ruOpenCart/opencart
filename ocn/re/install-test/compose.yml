@@ -1,24 +1,30 @@
 # Чистая установка архива сборки или апстримного ядра. Запускает ocn/re/install-test.php,
-# вручную не нужен. Отдельный проект: рабочий стенд из docker-compose.yml не трогает.
-# Скрипт задаёт имя проекта (-p, ключ --name), порт (RE_TEST_PORT) и каталог стенда (RE_TEST_DIR),
-# поэтому одновременно работает несколько стендов; значения ниже — для запуска без скрипта.
+# вручную не нужен. Отдельный проект: окружения из compose.yml в корне не трогает.
+# Скрипт задаёт имя проекта (-p, ключ --name), порт (RE_TEST_PORT), каталог стенда (RE_TEST_DIR),
+# версию PHP (RE_TEST_PHP, --php) и образ базы (RE_TEST_DB_IMAGE, --db), поэтому одновременно работает
+# несколько стендов; значения ниже — для запуска без скрипта.
 name: ocn-re-install-test
 
 services:
   db:
-    image: mysql:5.7
+    image: ${RE_TEST_DB_IMAGE:-mysql:5.7}
     environment:
       MYSQL_ROOT_PASSWORD: opencart
       MYSQL_DATABASE: opencart
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-popencart"]
+      # В MySQL — mysqladmin, в MariaDB 11 — mariadb-admin.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -popencart --silent || mariadb-admin ping -h 127.0.0.1 -uroot -popencart --silent"]
       interval: 3s
       timeout: 5s
       retries: 60
 
   web:
-    build: ../../../tools
-    image: opencart-opencart:latest
+    image: ocn-php:${RE_TEST_PHP:-8.2}
+    build:
+      context: ../../../docker/php
+      target: base
+      args:
+        PHP_VERSION: ${RE_TEST_PHP:-8.2}
     ports:
       - "127.0.0.1:${RE_TEST_PORT:-8095}:80"
     volumes:
