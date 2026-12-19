@@ -1,6 +1,7 @@
 <?php
 /**
  * Собирает ocn_slider.ocmod.zip из каталога ocn_slider.ocmod.
+ * Нужен только этот каталог: общий код OCN уже встроен в пакет (system/library/kit/kit.json).
  * Рабочее дерево не меняется.
  *
  * php ocn/slider/build.php
@@ -29,11 +30,20 @@ if (!is_array($install) || ($install['code'] ?? '') !== 'ocn_slider' || !is_stri
 	exit(1);
 }
 
-$theme = json_decode(file_get_contents(dirname(__DIR__) . '/theme/ocn_theme_ai_simple.ocmod/install.json'), true, 512, JSON_THROW_ON_ERROR);
-if (($theme['code'] ?? '') !== 'ocn_theme_ai_simple' || empty($theme['version'])) {
-	throw new RuntimeException('Не удалось определить версию AI Simple.');
+// SemVer 2.0, включая предварительные выпуски: 1.0.0-beta.1, 1.0.0.
+if (!preg_match('/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/D', $install['version'])) {
+	fwrite(STDERR, "Версия {$install['version']} не по SemVer.\n");
+	exit(1);
 }
-$install['version'] = $theme['version'];
+
+$compatibility = $install['compatibility'] ?? null;
+
+if (!is_array($compatibility) || !preg_match('/^\d+(\.\d+)+$/D', (string)($compatibility['opencart_min'] ?? '')) || !preg_match('/^\d+\.\d+$/D', (string)($compatibility['php_min'] ?? '')) || !is_array($compatibility['opencart_tested'] ?? null)) {
+	fwrite(STDERR, "В install.json нет блока compatibility: opencart_min, opencart_tested, php_min.\n");
+	exit(1);
+}
+
+$kitFiles = verifyKit($packageRoot);
 
 $buildRoot = $scriptDir . DIRECTORY_SEPARATOR . 'build';
 $stagingDir = $buildRoot . DIRECTORY_SEPARATOR . 'staging';
@@ -48,12 +58,7 @@ if (!mkdir($stagingDir, 0777, true) && !is_dir($stagingDir)) {
 }
 
 $copied = copyPackage($packageRoot, $stagingDir);
-$panel = 'admin/view/javascript/preview-panel.js';
-if (!copy(dirname(__DIR__) . '/theme/ocn_theme_ai_simple.ocmod/' . $panel, $stagingDir . '/' . $panel)) {
-	throw new RuntimeException('Не удалось включить общую панель предпросмотра.');
-}
-$copied++;
-file_put_contents($stagingDir . '/install.json', json_encode($install, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL);
+assertSelfContained($stagingDir);
 
 if (!is_dir($distDir) && !mkdir($distDir, 0777, true) && !is_dir($distDir)) {
 	fwrite(STDERR, "Не удалось создать dist.\n");
@@ -66,7 +71,7 @@ if (is_file($zipPath)) {
 
 $entries = writeZip($stagingDir, $zipPath);
 
-foreach (['install.json', 'system/library/slider.php', 'admin/controller/module/slider.php', 'admin/view/template/module/slider.twig', 'admin/view/javascript/slider.js', 'admin/view/stylesheet/slider.css', 'catalog/controller/module/slider.php', 'catalog/view/javascript/slider.js', 'catalog/view/stylesheet/slider.css', 'catalog/view/template/module/slider.twig'] as $required) {
+foreach (array_merge(['install.json', 'system/library/slider.php', 'admin/controller/module/slider.php', 'admin/view/template/module/slider.twig', 'admin/view/javascript/slider.js', 'admin/view/stylesheet/slider.css', 'catalog/controller/module/slider.php', 'catalog/view/javascript/slider.js', 'catalog/view/stylesheet/slider.css', 'catalog/view/template/module/slider.twig', 'system/library/kit/kit.json'], $kitFiles) as $required) {
 	if (!in_array($required, $entries, true)) {
 		fwrite(STDERR, "В zip нет {$required}\n");
 		exit(1);
@@ -74,8 +79,55 @@ foreach (['install.json', 'system/library/slider.php', 'admin/controller/module/
 }
 
 fwrite(STDOUT, 'Версия: ' . $install['version'] . PHP_EOL);
+fwrite(STDOUT, 'OpenCart: от ' . $compatibility['opencart_min'] . ', проверено: ' . (implode(', ', $compatibility['opencart_tested']) ?: 'нет') . '; PHP: от ' . $compatibility['php_min'] . PHP_EOL);
 fwrite(STDOUT, 'Файлов пакета: ' . $copied . PHP_EOL);
 fwrite(STDOUT, 'Архив: ' . $zipPath . PHP_EOL);
+
+/**
+ * Встроенная копия ocn-kit не правится вручную: каждый файл из kit.json на месте и совпадает по SHA-256
+ * (переводы строк не учитываются). Обновление копии: php ocn/kit/embed.php ocn/slider/ocn_slider.ocmod.
+ *
+ * @return list<string>
+ */
+function verifyKit(string $packageRoot): array {
+	$lock = json_decode(str_replace("\r\n", "\n", (string)@file_get_contents($packageRoot . '/system/library/kit/kit.json')), true);
+
+	if (!is_array($lock) || ($lock['package'] ?? '') !== 'ocn_slider' || !is_array($lock['files'] ?? null) || !$lock['files']) {
+		fwrite(STDERR, "Нет встроенной копии ocn-kit: php ocn/kit/embed.php ocn/slider/ocn_slider.ocmod\n");
+		exit(1);
+	}
+
+	foreach ($lock['files'] as $relative => $hash) {
+		$content = @file_get_contents($packageRoot . '/' . $relative);
+
+		if ($content === false || !hash_equals((string)$hash, hash('sha256', str_replace("\r\n", "\n", $content)))) {
+			fwrite(STDERR, "Файл ocn-kit изменён или отсутствует: {$relative}. Правьте ocn-kit и встраивайте заново.\n");
+			exit(1);
+		}
+	}
+
+	fwrite(STDOUT, 'ocn-kit: ' . ($lock['version'] ?? '?') . ', файлов: ' . count($lock['files']) . PHP_EOL);
+
+	return array_keys($lock['files']);
+}
+
+/** Пакет не читает и не подключает файлы темы и других расширений. */
+function assertSelfContained(string $stagingDir): void {
+	$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($stagingDir, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($iterator as $item) {
+		if (!$item->isFile()) {
+			continue;
+		}
+
+		$content = (string)file_get_contents($item->getPathname());
+
+		if (preg_match('~ocn_theme_ai_simple|DIR_EXTENSION\s*\.\s*[\'"](?!ocn_slider/)[a-z]~', $content, $match)) {
+			fwrite(STDERR, 'Ссылка на чужой пакет: ' . $match[0] . ' в ' . substr($item->getPathname(), strlen($stagingDir) + 1) . PHP_EOL);
+			exit(1);
+		}
+	}
+}
 
 function removeTree(string $dir): void {
 	if (!file_exists($dir)) {

@@ -8,22 +8,12 @@ require_once DIR_EXTENSION . 'ocn_slider/system/library/slider.php';
  * @package Opencart\Admin\Controller\Extension\OcnSlider\Module
  */
 class Slider extends \Opencart\System\Engine\Controller {
-	private function packageVersion(): string {
-		// Standalone Slider packages carry the theme version used for the build.
-		foreach (['ocn_theme_ai_simple', 'ocn_slider'] as $code) {
-			$manifest = DIR_EXTENSION . $code . '/install.json';
-			if (!is_readable($manifest)) {
-				continue;
-			}
-			$package = json_decode((string)file_get_contents($manifest), true);
-			$version = $package['version'] ?? '';
-			if (($package['code'] ?? '') === $code && is_string($version) && preg_match('/^\d+\.\d+\.\d+\.\d+$/D', $version)) {
-				return $version;
-			}
-		}
-
-		return '';
-	}
+	private const ROUTE = 'extension/ocn_slider/module/slider';
+	private const MODULE = 'ocn_slider.slider';
+	// AI Simple 4.1.6.0 kept this slider's history under "slider:<module_id>"; the package adopts those rows.
+	private const HISTORY_KIND = 'slider';
+	private const HISTORY_SOURCE = ['type' => 'module', 'code' => self::MODULE];
+	private const SETUP = ['legacy_kinds' => [self::HISTORY_KIND]];
 
 	/**
 	 * Index
@@ -32,6 +22,13 @@ class Slider extends \Opencart\System\Engine\Controller {
 	 */
 	public function index(): void {
 		$this->load->language('extension/ocn_slider/module/slider');
+		$this->load->language('extension/ocn_slider/kit/settings_history');
+
+		if ($this->user->hasPermission('modify', self::ROUTE)) {
+			// Finishes the setup after files were replaced in place, for example over a 4.1.6.0 package.
+			$this->load->model('extension/ocn_slider/kit/setup');
+			$this->model_extension_ocn_slider_kit_setup->ensure(self::SETUP);
+		}
 
 		$this->document->setTitle($this->language->get('heading_title'));
 
@@ -80,7 +77,8 @@ class Slider extends \Opencart\System\Engine\Controller {
 		}
 
 		$data['preview'] = $this->url->link('extension/ocn_slider/module/slider.preview', 'user_token=' . $this->session->data['user_token']);
-		$data['theme_package_version'] = $this->packageVersion();
+		$this->load->model('extension/ocn_slider/kit/version');
+		$data['version_panel'] = $this->model_extension_ocn_slider_kit_version->panel(self::ROUTE);
 		$data['module_id'] = (int)($this->request->get['module_id'] ?? 0);
 		$data['code'] = $this->config->get('config_language_admin');
 		$data['name'] = html_entity_decode($module_info['name'] ?? '', ENT_QUOTES, 'UTF-8');
@@ -104,15 +102,12 @@ class Slider extends \Opencart\System\Engine\Controller {
 		}
 		$data['slide_next'] = count($rows);
 		$data['script_revision'] = filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/javascript/slider.js');
-		$data['preview_revision'] = filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/javascript/preview-panel.js');
-		$this->document->addStyle('../extension/ocn_slider/admin/view/stylesheet/slider.css?v=' . filemtime(DIR_EXTENSION . 'ocn_slider/admin/view/stylesheet/slider.css'));
-		$history_view = DIR_EXTENSION . 'ocn_theme_ai_simple/admin/view/';
-		if (is_file($history_view . 'javascript/settings-history.js') && is_file($history_view . 'stylesheet/settings-history.css') && is_file(DIR_EXTENSION . 'ocn_theme_ai_simple/admin/language/en-gb/component/settings_history.php')) {
-			$this->load->language('extension/ocn_theme_ai_simple/component/settings_history');
-			$data['settings_history_url'] = $this->url->link('extension/ocn_slider/module/slider.settingsHistory', 'user_token=' . $this->session->data['user_token']);
-			$data['settings_history_version'] = filemtime($history_view . 'javascript/settings-history.js');
-			$this->document->addStyle('../extension/ocn_theme_ai_simple/admin/view/stylesheet/settings-history.css?v=' . filemtime($history_view . 'stylesheet/settings-history.css'));
-		}
+		$kit = DIR_EXTENSION . 'ocn_slider/admin/view/';
+		$data['preview_revision'] = filemtime($kit . 'javascript/kit/preview-panel.js');
+		$data['settings_history_revision'] = filemtime($kit . 'javascript/kit/settings-history.js');
+		$data['settings_history_url'] = $this->url->link(self::ROUTE . '.settingsHistory', 'user_token=' . $this->session->data['user_token']);
+		$this->document->addStyle('../extension/ocn_slider/admin/view/stylesheet/slider.css?v=' . filemtime($kit . 'stylesheet/slider.css'));
+		$this->document->addStyle('../extension/ocn_slider/admin/view/stylesheet/kit/settings-history.css?v=' . filemtime($kit . 'stylesheet/kit/settings-history.css'));
 
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
@@ -130,7 +125,7 @@ class Slider extends \Opencart\System\Engine\Controller {
 
 	public function preview(): void {
 		$this->load->language('extension/ocn_slider/module/slider');
-		if (!$this->user->hasPermission('modify', 'extension/ocn_slider/module/slider')) {
+		if (!$this->user->hasPermission('modify', self::ROUTE)) {
 			$this->response->setOutput($this->language->get('error_permission'));
 			return;
 		}
@@ -164,9 +159,29 @@ class Slider extends \Opencart\System\Engine\Controller {
 	}
 
 	public function settingsHistory(): void {
-		if (!is_file(DIR_EXTENSION . 'ocn_theme_ai_simple/admin/model/settings_history.php')) return;
-		$this->load->model('extension/ocn_theme_ai_simple/settings_history');
-		$this->model_extension_ocn_theme_ai_simple_settings_history->handle('slider');
+		$this->load->model('extension/ocn_slider/kit/settings_history');
+		$this->model_extension_ocn_slider_kit_settings_history->handle(self::HISTORY_KIND, self::HISTORY_SOURCE);
+	}
+
+	public function release(): void {
+		$this->load->model('extension/ocn_slider/kit/version');
+		$this->model_extension_ocn_slider_kit_version->endpoint(self::ROUTE);
+	}
+
+	/** Called by Extensions > Modules after OpenCart registered the module and granted the route to the user's group. */
+	public function install(): void {
+		if ($this->user->hasPermission('modify', 'extension/module')) {
+			$this->load->model('extension/ocn_slider/kit/setup');
+			$this->model_extension_ocn_slider_kit_setup->install(self::SETUP);
+		}
+	}
+
+	/** OpenCart has already deleted the slider instances and their layout assignments. */
+	public function uninstall(): void {
+		if ($this->user->hasPermission('modify', 'extension/module')) {
+			$this->load->model('extension/ocn_slider/kit/setup');
+			$this->model_extension_ocn_slider_kit_setup->uninstall();
+		}
 	}
 
 	public function save(): void {
@@ -174,7 +189,7 @@ class Slider extends \Opencart\System\Engine\Controller {
 		$post = $this->request->post;
 		$errors = [];
 		$settings = ['name' => trim((string)($post['name'] ?? '')), 'slide' => []];
-		if (!$this->user->hasPermission('modify', 'extension/ocn_slider/module/slider')) {
+		if (!$this->user->hasPermission('modify', self::ROUTE)) {
 			$errors['warning'] = $this->language->get('error_permission');
 		}
 		if (!oc_validate_length($settings['name'], 3, 64)) $errors['name'] = $this->language->get('error_name');
@@ -224,18 +239,17 @@ class Slider extends \Opencart\System\Engine\Controller {
 		if (!$settings['slide']) $errors['warning'] ??= $this->language->get('error_image');
 		$id = (int)($post['module_id'] ?? $this->request->get['module_id'] ?? 0);
 		$this->load->model('setting/module');
-		if ($id && !in_array($id, array_column($this->model_setting_module->getModulesByCode('ocn_slider.slider'), 'module_id'))) {
+		if ($id && !in_array($id, array_column($this->model_setting_module->getModulesByCode(self::MODULE), 'module_id'))) {
 			$errors['warning'] = $this->language->get('error_permission');
 		}
 		if ($errors) {
 			$json = ['error' => $errors];
 		} else {
-			$history = is_file(DIR_EXTENSION . 'ocn_theme_ai_simple/admin/model/settings_history.php');
-			if ($history) $this->load->model('extension/ocn_theme_ai_simple/settings_history');
-			if ($history) $before = $this->model_extension_ocn_theme_ai_simple_settings_history->read('slider', $id);
+			$this->load->model('extension/ocn_slider/kit/settings_history');
+			$before = $this->model_extension_ocn_slider_kit_settings_history->read(self::HISTORY_KIND, $id, self::HISTORY_SOURCE);
 			if ($id) $this->model_setting_module->editModule($id, $settings);
-			else $id = $this->model_setting_module->addModule('ocn_slider.slider', $settings);
-			if ($history) $this->model_extension_ocn_theme_ai_simple_settings_history->record('slider', $id, $before);
+			else $id = $this->model_setting_module->addModule(self::MODULE, $settings);
+			$this->model_extension_ocn_slider_kit_settings_history->record(self::HISTORY_KIND, $id, $before, self::HISTORY_SOURCE);
 			$json = ['module_id' => $id, 'success' => $this->language->get('text_success')];
 		}
 		$this->response->addHeader('Content-Type: application/json');
