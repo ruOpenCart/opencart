@@ -194,12 +194,22 @@ function buildTreePackage(string $root, array $package, string $outDir, int $tim
 	$problem = '';
 
 	if ($submodule) {
-		$tagged = runGit($repo, ['tag', '--list', $version]) === $version ? runGit($repo, ['rev-parse', 'refs/tags/' . $version . '^{commit}']) : '';
+		// SemVer-пакеты ставят тег v<версия>, языковой пакет — <версия> без префикса.
+		$tag = '';
+		$tagged = '';
+
+		foreach (['v' . $version, $version] as $candidate) {
+			if (runGit($repo, ['tag', '--list', $candidate]) === $candidate) {
+				$tag = $candidate;
+				$tagged = runGit($repo, ['rev-parse', 'refs/tags/' . $candidate . '^{commit}']);
+				break;
+			}
+		}
 
 		if ($tagged === '') {
-			$problem = $source . ': нет тега ' . $version . ' (версия из install.json)';
+			$problem = $source . ': нет тега v' . $version . ' или ' . $version . ' (версия из install.json)';
 		} elseif (runGit($repo, ['rev-parse', $tagged . ':' . $tree]) !== runGit($repo, ['rev-parse', $commit . ':' . $tree])) {
-			$problem = $source . ': ' . $tree . ' в коммите ' . substr($commit, 0, 10) . ' отличается от тега ' . $version;
+			$problem = $source . ': ' . $tree . ' в коммите ' . substr($commit, 0, 10) . ' отличается от тега ' . $tag;
 		}
 	}
 
