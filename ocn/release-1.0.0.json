@@ -14,7 +14,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-privacy/releases/download/v1.0.0/ocn_privacy.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-privacy/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_seo",
@@ -31,7 +33,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-seo/releases/download/v1.0.0/ocn_seo.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-seo/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_currency_cbr",
@@ -48,7 +52,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-currency-cbr/releases/download/v1.0.0/ocn_currency_cbr.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-currency-cbr/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_captcha_yandex",
@@ -65,7 +71,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-captcha-yandex/releases/download/v1.0.0/ocn_captcha_yandex.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-captcha-yandex/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_metrika",
@@ -82,7 +90,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-metrika/releases/download/v1.0.0/ocn_metrika.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-metrika/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_yml",
@@ -99,7 +109,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-yml/releases/download/v1.0.0/ocn_yml.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-yml/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_cdek",
@@ -116,7 +128,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-cdek/releases/download/v1.0.0/ocn_cdek.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-cdek/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_pochta",
@@ -133,7 +147,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-pochta/releases/download/v1.0.0/ocn_pochta.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-pochta/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_security",
@@ -150,7 +166,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-security/releases/download/v1.0.0/ocn_security.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-security/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_wall",
@@ -167,7 +185,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-wall/releases/download/v1.0.0/ocn_wall.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-wall/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_popular",
@@ -184,7 +204,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-popular/releases/download/v1.0.0/ocn_popular.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-popular/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_slider",
@@ -201,7 +223,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-slider/releases/download/v1.0.0/ocn_slider.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-slider/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_benefits",
@@ -218,7 +242,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-benefits/releases/download/v1.0.0/ocn_benefits.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-benefits/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_collections",
@@ -235,7 +261,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-collections/releases/download/v1.0.0/ocn_collections.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-collections/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_footer",
@@ -252,7 +280,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-footer/releases/download/v1.0.0/ocn_footer.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-footer/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_menu_builder",
@@ -269,7 +299,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-menu-builder/releases/download/v1.0.0/ocn_menu_builder.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-menu-builder/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_feedback",
@@ -286,7 +318,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-feedback/releases/download/v1.0.0/ocn_feedback.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-feedback/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_quick_order",
@@ -303,7 +337,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-quick-order/releases/download/v1.0.0/ocn_quick_order.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-quick-order/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_search",
@@ -320,7 +356,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-search/releases/download/v1.0.0/ocn_search.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-search/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_promotions",
@@ -337,7 +375,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": false
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-promotions/releases/download/v1.0.0/ocn_promotions.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-promotions/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_filters",
@@ -354,7 +394,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": false
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-filters/releases/download/v1.0.0/ocn_filters.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-filters/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_restock",
@@ -371,7 +413,9 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": false
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/ocn-restock/releases/download/v1.0.0/ocn_restock.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/ocn-restock/releases/tag/v1.0.0"
   },
   {
     "code": "ocn_theme_ai_simple",
@@ -380,7 +424,7 @@
     "repository": "https://github.com/ruOpenCart/theme-ai-simple",
     "commit": "d3cf92925ed77e4d4e2ea3516c6b911f3d885d25",
     "asset": "ocn_theme_ai_simple.ocmod.zip",
-    "sha256": "9cfac52d59778ecfa44e0189a63f794d86d5b55ec43fbed3d39b13b999bd18ca",
+    "sha256": "723031d43ab56a989150e4d3f1a4b360794eaa921b55509073918a9b260abfe5",
     "compatibility": {
       "opencart_min": "4.1.0.4",
       "opencart_tested": [
@@ -388,6 +432,8 @@
       ],
       "php_min": "8.1"
     },
-    "github_visible": true
+    "github_visible": true,
+    "url": "https://github.com/ruOpenCart/theme-ai-simple/releases/download/v1.0.0/ocn_theme_ai_simple.ocmod.zip",
+    "release": "https://github.com/ruOpenCart/theme-ai-simple/releases/tag/v1.0.0"
   }
 ]
