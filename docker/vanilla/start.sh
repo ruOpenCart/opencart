@@ -76,7 +76,7 @@ if [ ! -f install.lock ]; then
 	touch install.lock
 fi
 
-if [ "${SHOP_THEME}" = ai_simple ] || [ -n "${SHOP_PACKAGES:-}" ]; then
+if [ "${SHOP_THEME}" = ai_simple ] || [ "${SHOP_LINK_PACKAGES:-0}" = 1 ] || [ -n "${SHOP_PACKAGES:-}" ]; then
 	apache2ctl start
 	php /opt/ocn-docker/install-extensions.php || echo "Не всё установлено: проверьте Extensions в админке"
 	apache2ctl stop

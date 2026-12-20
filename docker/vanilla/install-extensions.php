@@ -14,6 +14,31 @@ const BASE = 'http://127.0.0.1/';
 const TYPES = ['analytics', 'captcha', 'currency', 'dashboard', 'feed', 'fraud', 'language', 'marketplace', 'module', 'other', 'payment', 'report', 'shipping', 'theme', 'total'];
 
 $db = new mysqli((string)getenv('SHOP_DB_HOST'), 'root', 'opencart', 'opencart');
+$db->set_charset('utf8mb4');
+
+// startup/extension берёт пути языков, шаблонов и классов из реестра пакетов.
+// Регистрируем ссылки до входа в админку, в том числе на существующих томах.
+foreach (glob('/var/www/html/extension/ocn_*', GLOB_ONLYDIR) as $directory) {
+	$code = basename($directory);
+
+	if (!is_link($directory) || !is_file($directory . '/install.json') || !preg_match('/^ocn_[a-z0-9_]+$/', $code)) {
+		continue;
+	}
+
+	if ($db->query("SELECT 1 FROM oc_extension_install WHERE code = '{$code}'")->num_rows) {
+		continue;
+	}
+
+	$manifest = json_decode(file_get_contents($directory . '/install.json'), true, 512, JSON_THROW_ON_ERROR);
+	$description = $manifest['description'] ?? '';
+	$statement = $db->prepare('INSERT INTO oc_extension_install
+		(extension_id, extension_download_id, name, description, code, version, author, link, status, date_added)
+		VALUES (0, 0, ?, ?, ?, ?, ?, ?, 1, NOW())');
+	$statement->bind_param('ssssss', $manifest['name'], $description, $code, $manifest['version'], $manifest['author'], $manifest['link']);
+	$statement->execute();
+	$statement->close();
+}
+
 $jar = tempnam(sys_get_temp_dir(), 'ocn-jar-');
 $token = '';
 $failed = 0;
