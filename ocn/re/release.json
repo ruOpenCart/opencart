@@ -275,6 +275,26 @@
 			}
 		},
 		{
+			"code": "ocn_admin",
+			"source": "ocn/admin",
+			"tree": "ocn_admin.ocmod",
+			"preinstall": true,
+			"choice": {
+				"group": "core",
+				"type": "other",
+				"code": "admin",
+				"default": true,
+				"title": {
+					"ru-ru": "Админка",
+					"en-gb": "Admin"
+				},
+				"help": {
+					"ru-ru": "Ссылки на витрину и названия товаров и категорий в формах редактирования. Установится при первом входе в админку.",
+					"en-gb": "Storefront links and product and category names in edit forms. Installs on the first admin login."
+				}
+			}
+		},
+		{
 			"code": "ocn_wall",
 			"source": "ocn/wall",
 			"tree": "ocn_wall.ocmod",

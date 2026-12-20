@@ -330,6 +330,10 @@ function readReleaseConfig(string $path): array {
 				fail('В release.json choice у пакета ' . $package['code'] . ' без preinstall.');
 			}
 
+			if (array_key_exists('default', $choice) && !is_bool($choice['default'])) {
+				fail('В release.json choice.default пакета ' . $package['code'] . ' должно быть true или false.');
+			}
+
 			foreach (['group', 'type', 'code'] as $key) {
 				if (!is_string($choice[$key] ?? null) || !preg_match('/^[a-z0-9_]+$/', $choice[$key])) {
 					fail('В release.json у choice пакета ' . $package['code'] . ' нет поля ' . $key);

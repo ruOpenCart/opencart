@@ -937,7 +937,7 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 		$route = $code . '/' . $package['type'] . '/' . $package['extension'];
 		$copied = in_array($code, $copy, true);
 		$installed = in_array($code, $install, true);
-		$now = $installed && $package['default'];
+		$now = $installed && ($package['in_sql'] ?? $package['default']);
 
 		if ($installed && !$now) {
 			$queued[] = $route;
@@ -972,13 +972,20 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 			}
 		}
 
-		if (!$installed && in_array($package['type'] . '_' . $package['extension'], $settings, true)) {
+		if (!$now && in_array($package['type'] . '_' . $package['extension'], $settings, true)) {
 			$errors[] = $code . ': остались настройки';
 		}
 
 		if (!is_file($target . '/upload/system/storage/marketplace/' . $code . '.ocmod.zip')) {
 			$errors[] = $code . ': нет архива для установщика';
 		}
+	}
+
+	$queue = dbQuery($dc, "SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'ocn_install_queue'", true);
+	$pending = $queue === '' ? [] : json_decode($queue, true);
+
+	if (!is_array($pending) || array_map(static fn(array $item): string => $item['extension'] . '/' . $item['type'] . '/' . $item['code'], $pending) !== $queued) {
+		$errors[] = 'состав очереди перед первым входом не соответствует выбранным расширениям';
 	}
 
 	$theme = dbQuery($dc, "SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'config_theme'", true);
@@ -1016,6 +1023,21 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 
 		if ($extensions !== $wanted) {
 			$errors[] = 'после входа установлено: ' . implode(', ', $extensions) . '; ожидалось: ' . implode(', ', $wanted);
+		}
+
+		if (in_array('ocn_admin', $install, true)) {
+			$keys = $rows("SELECT `key` FROM oc_setting WHERE store_id = 0 AND code = 'other_admin' AND value = '1'");
+			$triggers = $rows("SELECT `trigger` FROM oc_event WHERE action = 'extension/ocn_admin/event/catalog' AND status = 1");
+
+			if (array_diff(['other_admin_status', 'other_admin_links', 'other_admin_titles'], $keys)) {
+				$errors[] = 'ocn_admin: после входа не включены настройки по умолчанию';
+			}
+
+			foreach (['product_list', 'category_list', 'product_form', 'category_form'] as $view) {
+				if (count(array_keys($triggers, 'admin/view/catalog/' . $view . '/after', true)) !== 1) {
+					$errors[] = 'ocn_admin: нет события или есть дубли для ' . $view;
+				}
+			}
 		}
 
 		if ($rows("SELECT code FROM oc_event WHERE code = 'ocn_install' UNION ALL SELECT code FROM oc_setting WHERE code = 'ocn_install'")) {

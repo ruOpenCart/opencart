@@ -87,7 +87,8 @@ function ocn_install_options(array $input, string $language, string $http_server
  * Packages offered by the installer. The release build writes ocn_packages.php; a store installed from the
  * repository has no such file and nothing to choose.
  *
- * default   - the install SQL already has the extension installed.
+ * default   - selected in the web form and by --install default.
+ * in_sql    - the install SQL already has the extension installed. Older manifests used default for both.
  * available - the files are in extension/: a repeated installation may find them removed.
  *
  * @return array<string, array<string, mixed>>
@@ -284,7 +285,7 @@ function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, arra
 }
 
 /**
- * The install SQL has every package copied and the default ones installed. Takes away what was not chosen.
+ * The install SQL has every package copied and some already installed. Takes away what was not chosen.
  * An extension that the SQL does not install runs its own install code, which needs a signed-in administrator:
  * such extensions are queued for admin/controller/ocn/install.php, called on the first visit to the dashboard.
  *
@@ -298,11 +299,13 @@ function ocn_install_packages_apply(\Opencart\System\Library\DB $db, string $pre
 			continue;
 		}
 
-		if ($package['default'] && !$choice[$code]['install']) {
+		$in_sql = $package['in_sql'] ?? $package['default'];
+
+		if ($in_sql && !$choice[$code]['install']) {
 			ocn_install_package_off($db, $prefix, $package);
 		}
 
-		if (!$package['default'] && $choice[$code]['install']) {
+		if (!$in_sql && $choice[$code]['install']) {
 			$queue[] = [
 				'type'      => $package['type'],
 				'extension' => $code,

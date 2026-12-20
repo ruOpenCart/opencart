@@ -688,7 +688,7 @@ function enableRows(string $upload, string $code, array $enable): array {
 
 /**
  * Строка списка пакетов установщика: что показать и что убрать из базы, если пакет не устанавливают.
- * Пакет с enable установлен уже в SQL (default), остальные устанавливаются при первом входе в админку.
+ * enable означает установку через SQL. choice.default задаёт начальную галочку независимо от способа установки.
  *
  * @param array<string,mixed> $package
  * @return array<string,mixed>
@@ -708,7 +708,8 @@ function installerChoice(string $upload, array $package): array {
 		'group'     => $choice['group'],
 		'title'     => $choice['title'],
 		'help'      => $choice['help'],
-		'default'   => isset($package['enable']),
+		'default'   => $choice['default'] ?? isset($package['enable']),
+		'in_sql'    => isset($package['enable']),
 		'events'    => array_column($events, 'code'),
 		'startups'  => array_column($startups, 'code')
 	];
