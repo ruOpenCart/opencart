@@ -159,6 +159,8 @@ class Install extends \Opencart\System\Engine\Controller {
 		$this->event->register($trigger, new Action('ocn/install.confirm'));
 
 		try {
+			// Match the native installer request for packages checking their calling route.
+			$this->request->get['route'] = 'extension/' . $item['type'] . '.install';
 			$this->request->get['extension'] = $item['extension'];
 			$this->request->get['code'] = $item['code'];
 			$this->response = new Response();

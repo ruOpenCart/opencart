@@ -345,6 +345,27 @@
 			}
 		},
 		{
+			"code": "ocn_exchange",
+			"url": "https://github.com/ruOpenCart/ocn-exchange/releases/download/v1.0.0/ocn_exchange.ocmod.zip",
+			"version": "1.0.0",
+			"sha256": "5c66e7f2fdcfb2966499371832b720d7e28b779be26f591b62e287eff4dad0fc",
+			"preinstall": true,
+			"choice": {
+				"group": "services",
+				"type": "module",
+				"code": "exchange",
+				"default": false,
+				"title": {
+					"ru-ru": "Импорт и экспорт",
+					"en-gb": "Import and export"
+				},
+				"help": {
+					"ru-ru": "Обмен данными каталога в форматах XLSX и CSV.",
+					"en-gb": "Import and export catalog data in XLSX and CSV formats."
+				}
+			}
+		},
+		{
 			"code": "ocn_admin",
 			"source": "ocn/admin",
 			"tree": "ocn_admin.ocmod",
