@@ -226,6 +226,20 @@
 		});
 	});
 
+	// Штатные расширения выбираются независимо от наборов OCN.
+	const defaults = document.querySelector('[data-default-extensions]');
+
+	if (defaults) {
+		const updateCount = () => {
+			defaults.querySelector('[data-install-count]').textContent = defaults.querySelectorAll('input:checked').length;
+			defaults.querySelector('.ocn-group-counts').hidden = false;
+		};
+
+		defaults.addEventListener('change', updateCount);
+		window.addEventListener('pageshow', updateCount);
+		updateCount();
+	}
+
 	// Обновление: шаги upgrade/upgrade_N по очереди, полоса прогресса.
 	const upgrade = document.getElementById('button-upgrade');
 

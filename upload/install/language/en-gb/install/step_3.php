@@ -29,6 +29,14 @@ $_['text_package_missing']   = 'The files are not on the server. Add the module 
 $_['column_package']         = 'Module';
 $_['column_copy']            = 'Copy';
 $_['column_install']         = 'Install';
+$_['text_default_extensions'] = 'Default OpenCart extensions';
+$_['help_default_extensions'] = 'Uncheck extensions you do not need. Their files stay in the store so you can install them later in the admin panel. If you skip a payment or shipping method, configure an alternative before accepting orders.';
+$_['text_default_dashboard_map'] = 'Dashboard map';
+$_['text_default_module_banner'] = 'Banners';
+$_['text_default_module_featured'] = 'Featured products';
+$_['text_default_payment_cod'] = 'Cash on delivery';
+$_['text_default_payment_free_checkout'] = 'Free checkout';
+$_['text_default_shipping_flat'] = 'Flat rate shipping';
 
 // Button
 $_['button_packages_default'] = 'Default';

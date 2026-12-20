@@ -203,6 +203,37 @@
         {% endfor %}
       </fieldset>
     {% endif %}
+    <details class="ocn-packages-group" data-default-extensions>
+      <summary>
+        {{ text_default_extensions }}
+        <span class="ocn-group-counts" aria-live="polite" aria-atomic="true" hidden>
+          <span>{{ column_install }}: <strong data-install-count></strong></span>
+        </span>
+      </summary>
+      <p class="ocn-packages-help">{{ help_default_extensions }}</p>
+      <table class="table ocn-table ocn-packages-table" aria-label="{{ text_default_extensions }}">
+        <thead>
+          <tr>
+            <th scope="col">{{ column_package }}</th>
+            <th scope="col">{{ column_install }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for route, title in default_extensions %}
+            <tr>
+              <th scope="row">{{ title }}</th>
+              <td>
+                <input type="hidden" name="default_extensions[{{ route }}]" value="0"/>
+                <label>
+                  <input type="checkbox" name="default_extensions[{{ route }}]" value="1" class="check" aria-label="{{ column_install }}: {{ title }}" checked/>
+                  <span class="ocn-package-action" aria-hidden="true">{{ column_install }}</span>
+                </label>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
     <div class="ocn-actions">
       <a href="{{ back }}" class="btn btn-outline theme-secondary"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> {{ button_back }}</a>
       <button type="submit" id="button-continue" class="btn btn-solid theme-primary">{{ button_continue }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>

@@ -7,6 +7,7 @@
  *                             [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]...
  *                             [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]
  *                             [--copy=all|none|<коды>] [--install=default|all|none|<коды>]
+ *                             [--exclude-default=dashboard/map,module/banner]
  *                             [--php=<версия>] [--db=mysql:<версия>|mariadb:<версия>]
  *
  * По умолчанию берётся ocn/re/dist/opencart-<OCN_RE_VERSION>.zip. Архив распаковывается
@@ -55,12 +56,13 @@ $root = dirname($reDir, 2);
 $compose = $reDir . '/install-test/compose.yml';
 $usage = 'php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo] [--no-seo-url] [--port=4140] [--name=ocn-stand-<порт>] [--keep] [--web]'
 	. ' [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]... [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]'
-	. ' [--copy=all|none|<коды>] [--install=default|all|none|<коды>] [--php=<версия>] [--db=mysql:<версия>|mariadb:<версия>]';
+	. ' [--copy=all|none|<коды>] [--install=default|all|none|<коды>] [--exclude-default=<тип/код,...>] [--php=<версия>] [--db=mysql:<версия>|mariadb:<версия>]';
 
 // Версии по умолчанию — те же, что у окружений из compose.yml.
 $env = readEnv($root);
 
 $options = [
+	'exclude_default' => '',
 	'zip' => '', 'language' => '', 'countries' => '', 'demo' => true, 'seo_url' => true, 'port' => '', 'keep' => false, 'web' => false,
 	'vanilla' => false, 'core' => $env['OPENCART_CORE'] ?? '4.1.0.4', 'name' => '', 'package' => [], 'theme_zip' => '', 'theme_code' => '', 'enable' => false, 'copy' => '', 'install' => '',
 	'php' => $env['PHP_VERSION'] ?? '', 'db' => $env['DB_IMAGE'] ?? '', 'debian' => $env['DEBIAN_RELEASE'] ?? 'trixie',
@@ -81,7 +83,7 @@ foreach (array_slice($argv, 1) as $arg) {
 		$options['seo_url'] = false;
 	} elseif (preg_match('/^--package=(.+)$/', $arg, $match)) {
 		$options['package'][] = $match[1];
-	} elseif (preg_match('/^--(language|port|countries|core|name|theme-zip|theme-code|copy|install|php|db)=(.+)$/', $arg, $match)) {
+	} elseif (preg_match('/^--(language|port|countries|core|name|theme-zip|theme-code|copy|install|exclude-default|php|db)=(.+)$/', $arg, $match)) {
 		$options[str_replace('-', '_', $match[1])] = $match[2];
 	} elseif (!str_starts_with($arg, '-') && $options['zip'] === '') {
 		$options['zip'] = $arg;
@@ -117,6 +119,14 @@ foreach (['copy', 'install'] as $key) {
 
 	if ($options['vanilla'] && $options[$key] !== '') {
 		fail('--' . $key . ' с --vanilla не используется: в апстримном установщике нет выбора пакетов.');
+	}
+}
+
+if ($options['exclude_default'] !== '') {
+	require_once $root . '/upload/install/ocn_install.php';
+
+	if ($options['vanilla'] || $options['web'] || array_diff(explode(',', $options['exclude_default']), OCN_INSTALL_DEFAULT_EXTENSIONS)) {
+		fail('--exclude-default только для CLI сборки RE. Допустимы ' . implode(', ', OCN_INSTALL_DEFAULT_EXTENSIONS));
 	}
 }
 
@@ -268,7 +278,8 @@ $installed = [];
 try {
 	// Ядро RE принимает ещё страны, демо-данные и ЧПУ; апстримный установщик лишние ключи не читает.
 	$extra = $options['vanilla'] ? '' : ' --countries ' . $countries . ' --demo ' . ($options['demo'] ? '1' : '0') . ' --seo_url ' . ($options['seo_url'] ? '1' : '0')
-		. ($options['copy'] === '' ? '' : ' --copy ' . $options['copy']) . ($options['install'] === '' ? '' : ' --install ' . $options['install']);
+		. ($options['copy'] === '' ? '' : ' --copy ' . $options['copy']) . ($options['install'] === '' ? '' : ' --install ' . $options['install'])
+		. ($options['exclude_default'] === '' ? '' : ' --exclude_default ' . $options['exclude_default']);
 
 	$install = implode(' && ', array_merge($prepare, [
 		'php install/cli_install.php install --username admin --password admin --email email@example.com'
@@ -894,6 +905,26 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 
 	$rows = static fn(string $sql): array => array_filter(explode("\n", dbQuery($dc, $sql, true)), static fn(string $row): bool => $row !== '');
 	$extensions = $rows("SELECT CONCAT(extension, '/', type, '/', code) FROM oc_extension");
+	$excluded = explode(',', $options['exclude_default']);
+	$enabled = $rows("SELECT `key` FROM oc_setting WHERE store_id = 0 AND value = '1' AND `key` LIKE '%_status'");
+	$instances = $rows("SELECT code FROM oc_module UNION SELECT code FROM oc_layout_module");
+
+	foreach (['dashboard/map', 'module/banner', 'module/featured', 'payment/cod', 'payment/free_checkout', 'shipping/flat'] as $route) {
+		$expected = !in_array($route, $excluded, true);
+		[$type, $code] = explode('/', $route);
+
+		if (in_array('opencart/' . $route, $extensions, true) !== $expected || !is_file($target . '/upload/extension/opencart/admin/controller/' . $route . '.php')) {
+			$errors[] = 'регистрация или файлы штатного расширения ' . $route;
+		}
+
+		if ($type === 'module') {
+			if ((bool)preg_grep('/^opencart\.' . $code . '(?:\.|$)/', $instances) !== ($expected && $options['demo'])) {
+				$errors[] = 'экземпляры или макеты ' . $route;
+			}
+		} elseif (in_array($type . '_' . $code . '_status', $enabled, true) !== $expected) {
+			$errors[] = 'статус ' . $route;
+		}
+	}
 	$status = $rows("SELECT code FROM oc_extension_install WHERE status = 1");
 	$paths = $rows("SELECT DISTINCT i.code FROM oc_extension_path p JOIN oc_extension_install i ON i.extension_install_id = p.extension_install_id");
 	$handlers = $rows("SELECT action FROM oc_event UNION ALL SELECT action FROM oc_startup");

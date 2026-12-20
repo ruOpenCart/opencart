@@ -22,6 +22,16 @@
  */
 const OCN_INSTALL_CIS = [11, 15, 20, 109, 115, 140, 176, 207, 216, 226];
 
+// Only these stock extensions may be omitted from a new installation.
+const OCN_INSTALL_DEFAULT_EXTENSIONS = [
+	'dashboard/map',
+	'module/banner',
+	'module/featured',
+	'payment/cod',
+	'payment/free_checkout',
+	'shipping/flat'
+];
+
 /**
  * Tables of the demo catalogue, by name prefix.
  */
@@ -43,7 +53,7 @@ const OCN_INSTALL_DEMO_TABLES = [
  * @param array<string, mixed> $input
  * @param string               $http_server store URL, used for RewriteBase in .htaccess
  *
- * @return array{countries: string, demo: bool, seo_url: bool, base: string, packages: array<string, array{copy: bool, install: bool}>}
+ * @return array{countries: string, demo: bool, seo_url: bool, base: string, packages: array<string, array{copy: bool, install: bool}>, exclude_default: string[]}
  */
 function ocn_install_options(array $input, string $language, string $http_server): array {
 	$countries = (string)($input['countries'] ?? '');
@@ -54,12 +64,22 @@ function ocn_install_options(array $input, string $language, string $http_server
 
 	$base = '/' . trim((string)parse_url($http_server, PHP_URL_PATH), '/') . '/';
 
+	// A missing field (including older installer forms) keeps the SQL default.
+	$excluded = [];
+
+	foreach (OCN_INSTALL_DEFAULT_EXTENSIONS as $route) {
+		if (($input['default_extensions'][$route] ?? '1') === '0') {
+			$excluded[] = $route;
+		}
+	}
+
 	return [
 		'countries' => $countries,
 		'demo'      => !isset($input['demo']) || (string)$input['demo'] !== '0',
 		'seo_url'   => isset($input['seo_url']) && (string)$input['seo_url'] === '1',
 		'base'      => $base == '//' ? '/' : $base,
-		'packages'  => ocn_install_packages_choice($input)
+		'packages'  => ocn_install_packages_choice($input),
+		'exclude_default' => $excluded
 	];
 }
 
@@ -198,10 +218,24 @@ function ocn_install_htaccess(string $base): bool {
 }
 
 /**
- * @param array{countries: string, demo: bool, seo_url: bool, base: string} $options
+ * @param array{countries: string, demo: bool, seo_url: bool, base: string, packages: array, exclude_default: string[]} $options
  */
 function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, array $options): void {
 	ocn_install_packages_apply($db, $prefix, $options['packages']);
+
+	// Keep the stock package, files, permissions and settings for later installation.
+	foreach (array_intersect(OCN_INSTALL_DEFAULT_EXTENSIONS, $options['exclude_default'] ?? []) as $route) {
+		[$type, $code] = explode('/', $route);
+		$setting = $type . '_' . $code;
+
+		$db->query("DELETE FROM `" . $prefix . "extension` WHERE `extension` = 'opencart' AND `type` = '" . $type . "' AND `code` = '" . $code . "'");
+		$db->query("UPDATE `" . $prefix . "setting` SET `value` = '0' WHERE `store_id` = '0' AND `code` = '" . $setting . "' AND `key` = '" . $setting . "_status'");
+
+		if ($type === 'module') {
+			$db->query("DELETE FROM `" . $prefix . "layout_module` WHERE `code` = 'opencart." . $code . "' OR `code` LIKE 'opencart." . $code . ".%'");
+			$db->query("DELETE FROM `" . $prefix . "module` WHERE `code` = 'opencart." . $code . "'");
+		}
+	}
 
 	// SEO URLs only with a working .htaccess, otherwise every link would end in 404.
 	if ($options['seo_url'] && ocn_install_htaccess($options['base'])) {

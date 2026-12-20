@@ -28,6 +28,7 @@
 //                               --seo_url     1 creates .htaccess and switches SEO URLs on (Apache, LiteSpeed); 0 by default
 //                               --copy        OCN packages copied to extension/: all, none or codes separated by commas; all by default
 //                               --install     OCN packages installed, they are copied too: default, all, none or codes separated by commas
+//                               --exclude_default  Optional stock extensions to skip, e.g. dashboard/map,module/banner
 //
 // Example:
 //
@@ -207,6 +208,16 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 
 		// Russian Edition: OCN packages to copy and install
 		require_once(DIR_APPLICATION . 'ocn_install.php');
+
+		if (isset($option['exclude_default'])) {
+			$excluded = array_map('trim', explode(',', $option['exclude_default']));
+
+			if (array_diff($excluded, OCN_INSTALL_DEFAULT_EXTENSIONS)) {
+				return 'ERROR: Invalid --exclude_default. Allowed values: ' . implode(', ', OCN_INSTALL_DEFAULT_EXTENSIONS) . "\n";
+			}
+
+			$option['default_extensions'] = array_fill_keys($excluded, '0');
+		}
 
 		if ($unknown = ocn_install_packages_unknown($option)) {
 			$error .= 'ERROR: No such packages in this archive: ' . implode(', ', $unknown) . "\n";
@@ -583,6 +594,9 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 		$output  = 'Usage:' . "\n";
 		$output .= '======' . "\n\n";
 		$output .= 'php cli_install.php install ' . $option . "\n\n";
+		require_once(DIR_APPLICATION . 'ocn_install.php');
+		$output .= 'Optional --exclude_default: comma-separated list of ' . implode(', ', OCN_INSTALL_DEFAULT_EXTENSIONS) . "\n";
+		$output .= 'Configure alternatives before accepting orders if you exclude payment or shipping methods.' . "\n";
 
 		return $output;
 	}

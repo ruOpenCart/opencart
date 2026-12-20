@@ -29,6 +29,14 @@ $_['text_package_missing']   = 'Файлов нет на сервере. Пос�
 $_['column_package']         = 'Модуль';
 $_['column_copy']            = 'Скопировать';
 $_['column_install']         = 'Установить';
+$_['text_default_extensions'] = 'Штатные расширения OpenCart';
+$_['help_default_extensions'] = 'Снимите галочки с ненужных расширений. Файлы останутся, установить расширения можно позже в админке. Если исключите оплату или доставку, настройте замену до приёма заказов.';
+$_['text_default_dashboard_map'] = 'Карта на панели управления';
+$_['text_default_module_banner'] = 'Баннеры';
+$_['text_default_module_featured'] = 'Рекомендуемые товары';
+$_['text_default_payment_cod'] = 'Оплата при получении';
+$_['text_default_payment_free_checkout'] = 'Оформление заказов с нулевой суммой';
+$_['text_default_shipping_flat'] = 'Доставка по фиксированному тарифу';
 
 // Button
 $_['button_packages_default'] = 'По умолчанию';

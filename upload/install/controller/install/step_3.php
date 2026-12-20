@@ -87,6 +87,13 @@ class Step3 extends \Opencart\System\Engine\Controller {
 
 		$data['seo_url'] = ocn_install_seo_url_default($this->request->server);
 
+		$data['text_default_extensions'] = $this->language->get('text_default_extensions');
+		$data['help_default_extensions'] = $this->language->get('help_default_extensions');
+
+		foreach (OCN_INSTALL_DEFAULT_EXTENSIONS as $route) {
+			$data['default_extensions'][$route] = $this->language->get('text_default_' . str_replace('/', '_', $route));
+		}
+
 		// Russian Edition: OCN packages to copy and install
 		foreach (['text_packages', 'text_package_missing', 'help_packages', 'column_package', 'column_copy', 'column_install', 'button_packages_default', 'button_packages_all', 'button_packages_none'] as $key) {
 			$data[$key] = $this->language->get($key);
