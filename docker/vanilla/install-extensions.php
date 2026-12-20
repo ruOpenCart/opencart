@@ -25,11 +25,23 @@ foreach (glob('/var/www/html/extension/ocn_*', GLOB_ONLYDIR) as $directory) {
 		continue;
 	}
 
-	if ($db->query("SELECT 1 FROM oc_extension_install WHERE code = '{$code}'")->num_rows) {
+	$manifest = json_decode(file_get_contents($directory . '/install.json'), true, 512, JSON_THROW_ON_ERROR);
+	$existing = $db->query("SELECT extension_install_id, version FROM oc_extension_install WHERE code = '{$code}'")->fetch_assoc();
+
+	if ($existing) {
+		// Ссылка сразу показывает новую сборку. Не меняем записи ZIP штатного установщика.
+		if ($existing['version'] !== $manifest['version']) {
+			$sync = $db->prepare('UPDATE oc_extension_install SET version = ?
+				WHERE extension_install_id = ? AND extension_id = 0 AND extension_download_id = 0
+				AND NOT EXISTS (SELECT 1 FROM oc_extension_path WHERE extension_install_id = ?)');
+			$sync->bind_param('sii', $manifest['version'], $existing['extension_install_id'], $existing['extension_install_id']);
+			$sync->execute();
+			$sync->close();
+		}
+
 		continue;
 	}
 
-	$manifest = json_decode(file_get_contents($directory . '/install.json'), true, 512, JSON_THROW_ON_ERROR);
 	$description = $manifest['description'] ?? '';
 	$statement = $db->prepare('INSERT INTO oc_extension_install
 		(extension_id, extension_download_id, name, description, code, version, author, link, status, date_added)
