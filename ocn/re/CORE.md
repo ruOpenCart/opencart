@@ -12,6 +12,8 @@ git diff upstream/4.x.x.x...4.x.x.x-ru -- upload
 
 | Файл | Что изменено | Почему не событием | PR в upstream |
 |---|---|---|---|
+| `upload/admin/controller/marketplace/extension.php`, `upload/admin/view/template/marketplace/extension.twig` | Первый разрешённый тип по умолчанию — Модули. После успешной загрузки тип записывается в адрес текущей страницы | Тип проверяется до вызова контроллера списка. Выбор должен работать и без пакетов OCN | — |
+| `upload/admin/view/template/common/header.twig`, `upload/admin/view/javascript/common.js`, `upload/admin/view/stylesheet/stylesheet.css` | Кнопка меню на компьютере и телефоне. Настройка компьютера хранится по пути админки в браузере | Штатная кнопка и обработчик общие для всех экранов. Применяем настройку до первого отображения страницы, в том числе без пакетов OCN | — |
 | `upload/system/startup.php` | константа `OCN_RE_VERSION` — версия сборки | константа нужна раньше любого события, во всех точках входа (витрина, админка, установщик) | не нужен |
 | `upload/install/opencart-ru-ru.sql` | новый файл: русская установка | установщик выбирает SQL по коду языка | — |
 | `upload/install/language/ru-ru/` | новый каталог: перевод установщика | установщик не поддерживает расширения | — |

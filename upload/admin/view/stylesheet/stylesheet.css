@@ -264,6 +264,15 @@ a {
         left: 0px;
         margin-left: 235px;
     }
+
+    html.ocn-menu-hidden #column-left {
+        display: none;
+    }
+
+    html.ocn-menu-hidden #column-left + #content,
+    html.ocn-menu-hidden #column-left + #content + #footer {
+        margin-left: 0;
+    }
 }
 
 /* Navigation */

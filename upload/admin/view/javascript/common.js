@@ -1,3 +1,51 @@
+// Restore the desktop sidebar before the first paint. Mobile uses its own drawer.
+(() => {
+    const key = 'ocn.sidebar:' + new URL('.', document.baseURI).pathname;
+    const root = document.documentElement;
+    const desktop = window.matchMedia('(min-width: 992px)');
+
+    try {
+        root.classList.toggle('ocn-menu-hidden', localStorage.getItem(key) === 'hidden');
+    } catch {
+        // Storage may be unavailable in a private browser.
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const button = document.getElementById('button-menu');
+        const sidebar = document.getElementById('column-left');
+        if (!button) return;
+        if (!sidebar) {
+            button.hidden = true;
+            return;
+        }
+
+        const sync = () => {
+            const visible = desktop.matches ? !root.classList.contains('ocn-menu-hidden') : sidebar.classList.contains('active');
+            button.setAttribute('aria-expanded', String(visible));
+            sidebar.inert = !visible;
+        };
+
+        button.addEventListener('click', () => {
+            if (desktop.matches) {
+                const hidden = root.classList.toggle('ocn-menu-hidden');
+                try {
+                    localStorage.setItem(key, hidden ? 'hidden' : 'visible');
+                } catch {
+                    // The toggle still works for the current page.
+                }
+            } else {
+                sidebar.classList.toggle('active');
+            }
+            sync();
+        });
+        desktop.addEventListener('change', () => {
+            sidebar.classList.remove('active');
+            sync();
+        });
+        sync();
+    });
+})();
+
 function getURLVar(key) {
     var value = [];
 
@@ -462,13 +510,6 @@ $(document).ready(function() {
                 $('#modal-notification').modal('show');
             }
         });
-    });
-
-    // Menu
-    $('#button-menu').on('click', function(e) {
-        e.preventDefault();
-
-        $('#column-left').toggleClass('active');
     });
 
     // Set last page opened on the menu

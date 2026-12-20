@@ -34,9 +34,11 @@
 <div id="container">
   <header id="header" class="navbar navbar-expand navbar-light bg-light">
     <div class="container-fluid">
-      <a href="{{ home }}" class="navbar-brand d-none d-lg-block"><img src="view/image/logo.png" alt="{{ heading_title }}" title="{{ heading_title }}"/></a>
       {% if logged %}
-        <button type="button" id="button-menu" class="btn btn-link d-inline-block d-lg-none"><i class="fa-solid fa-bars"></i></button>
+        <button type="button" id="button-menu" class="btn btn-link" aria-controls="column-left" aria-labelledby="navigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+      {% endif %}
+      <a href="{{ home }}" class="navbar-brand d-none d-lg-block me-auto"><img src="view/image/logo.png" alt="{{ heading_title }}" title="{{ heading_title }}"/></a>
+      {% if logged %}
         <ul class="nav navbar-nav">
           <li id="nav-notification" class="nav-item dropdown">
             <a href="#" data-bs-toggle="dropdown" class="nav-link dropdown-toggle"><i class="fa-regular fa-bell"></i>{% if notification_total %} <span class="badge bg-danger">{{ notification_total }}</span>{% endif %}</a>
