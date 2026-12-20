@@ -182,6 +182,7 @@ body {
 .ocn-panel .alert ul { margin: .5rem 0 0; padding-inline-start: 1.25rem; }
 
 .ocn-license {
+  overflow-wrap: anywhere;
   max-height: 24rem;
   overflow: auto;
   padding: 1rem 1.25rem;
@@ -190,6 +191,9 @@ body {
   background: var(--ocn-page);
   font-size: .9375rem;
 }
+.ocn-license summary { cursor: pointer; color: var(--ocn-focus); font-weight: 600; }
+.ocn-license details { margin-bottom: 1rem; }
+.ocn-license h3 { margin: 1.25rem 0 .75rem; font-size: 1.125rem; }
 
 .ocn-actions {
   display: flex;

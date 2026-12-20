@@ -191,6 +191,14 @@ function buildTreePackage(string $root, array $package, string $outDir, int $tim
 	makeDir($stage);
 	exportTree($repo, $commit, $prefix, $stage, []);
 
+	// Standalone OCN builders bundle the notices from the same repository revision.
+	if ($package['code'] !== 'ocn_language_russian') {
+		foreach (['LICENSE', 'LICENSE.ru.txt'] as $license) {
+			$file = $submodule ? $license : $source . '/' . $license;
+			writeFile($stage . '/system/library/licenses/' . $license, runGit($repo, ['show', $commit . ':' . $file], false));
+		}
+	}
+
 	$install = json_decode((string)file_get_contents($stage . '/install.json'), true);
 	$version = is_array($install) ? (string)($install['version'] ?? '') : '';
 

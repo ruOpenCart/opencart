@@ -117,6 +117,15 @@ function runChecks(string $staging, array $config, string $version, $out): array
 			continue;
 		}
 
+		if ($package['code'] !== 'ocn_language_russian') {
+			$archive = new PharData($zip);
+			foreach (['LICENSE', 'LICENSE.ru.txt'] as $license) {
+				if (!isset($archive['system/library/licenses/' . $license])) {
+					$errors[] = $package['code'] . ': отсутствует ' . $license;
+				}
+			}
+		}
+
 		if (($install['code'] ?? '') !== $package['code']) {
 			$errors[] = 'код в install.json архива ' . $package['code'] . ': «' . ($install['code'] ?? '') . '»';
 		}

@@ -2,6 +2,7 @@
 	"name": "opencart",
 	"files": {
 		"LICENSE.md": "LICENSE.md",
+		"LICENSE.ru.txt": "upload/install/language/ru-ru/install/LICENSE.ru.txt",
 		"CHANGELOG.md": "ocn/re/CHANGELOG.md"
 	},
 	"remove": [
