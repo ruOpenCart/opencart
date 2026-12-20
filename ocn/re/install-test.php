@@ -1029,11 +1029,11 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 			$keys = $rows("SELECT `key` FROM oc_setting WHERE store_id = 0 AND code = 'other_admin' AND value = '1'");
 			$triggers = $rows("SELECT `trigger` FROM oc_event WHERE action = 'extension/ocn_admin/event/catalog' AND status = 1");
 
-			if (array_diff(['other_admin_status', 'other_admin_links', 'other_admin_titles', 'other_admin_counts', 'other_admin_forms', 'other_admin_tools', 'other_admin_search'], $keys)) {
+			if (array_diff(['other_admin_status', 'other_admin_links', 'other_admin_titles', 'other_admin_counts', 'other_admin_forms', 'other_admin_tools', 'other_admin_search', 'other_admin_filemanager'], $keys)) {
 				$errors[] = 'ocn_admin: после входа не включены настройки по умолчанию';
 			}
 
-			foreach (['counts' => 'counts', 'menu_counts' => 'counts.menu', 'appearance' => 'appearance', 'toolbar' => 'toolbar', 'product_editor' => 'forms', 'category_editor' => 'forms'] as $suffix => $handler) {
+			foreach (['counts' => 'counts', 'menu_counts' => 'counts.menu', 'appearance' => 'appearance', 'toolbar' => 'toolbar', 'product_editor' => 'forms', 'category_editor' => 'forms', 'filemanager' => 'filemanager'] as $suffix => $handler) {
 				if ($rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_" . $suffix . "' AND status = 1") !== ['extension/ocn_admin/event/' . $handler]) {
 					$errors[] = 'ocn_admin: неверная регистрация события ' . $suffix;
 				}
