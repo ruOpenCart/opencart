@@ -47,7 +47,17 @@
 			"enable": {
 				"type": "other",
 				"code": "privacy",
-				"config": "system/config/privacy.php"
+				"config": "system/config/privacy.php",
+				"events": [
+					{
+						"code": "ocn_privacy_ocn_menu",
+						"description": "OCN: Приватность: OCN admin menu",
+						"trigger": "admin/view/common/column_left/before",
+						"action": "extension/ocn_privacy/kit/menu",
+						"status": 1,
+						"sort_order": 10
+					}
+				]
 			},
 			"choice": {
 				"group": "core",
@@ -71,7 +81,17 @@
 			"enable": {
 				"type": "other",
 				"code": "seo",
-				"config": "system/config/seo.php"
+				"config": "system/config/seo.php",
+				"events": [
+					{
+						"code": "ocn_seo_ocn_menu",
+						"description": "OCN: SEO: OCN admin menu",
+						"trigger": "admin/view/common/column_left/before",
+						"action": "extension/ocn_seo/kit/menu",
+						"status": 1,
+						"sort_order": 10
+					}
+				]
 			},
 			"choice": {
 				"group": "core",
@@ -95,7 +115,17 @@
 			"enable": {
 				"type": "currency",
 				"code": "cbr",
-				"config": "system/config/cbr.php"
+				"config": "system/config/cbr.php",
+				"events": [
+					{
+						"code": "ocn_currency_cbr_ocn_menu",
+						"description": "OCN: Курсы ЦБ РФ: OCN admin menu",
+						"trigger": "admin/view/common/column_left/before",
+						"action": "extension/ocn_currency_cbr/kit/menu",
+						"status": 1,
+						"sort_order": 10
+					}
+				]
 			},
 			"choice": {
 				"group": "core",
@@ -138,7 +168,17 @@
 			"enable": {
 				"type": "analytics",
 				"code": "metrika",
-				"config": "system/config/metrika.php"
+				"config": "system/config/metrika.php",
+				"events": [
+					{
+						"code": "ocn_metrika_ocn_menu",
+						"description": "OCN: Яндекс Метрика: OCN admin menu",
+						"trigger": "admin/view/common/column_left/before",
+						"action": "extension/ocn_metrika/kit/menu",
+						"status": 1,
+						"sort_order": 10
+					}
+				]
 			},
 			"choice": {
 				"group": "services",
@@ -162,7 +202,17 @@
 			"enable": {
 				"type": "feed",
 				"code": "yml",
-				"config": "system/config/yml.php"
+				"config": "system/config/yml.php",
+				"events": [
+					{
+						"code": "ocn_yml_ocn_menu",
+						"description": "OCN: YML для Яндекс Маркета и Директа: OCN admin menu",
+						"trigger": "admin/view/common/column_left/before",
+						"action": "extension/ocn_yml/kit/menu",
+						"status": 1,
+						"sort_order": 10
+					}
+				]
 			},
 			"choice": {
 				"group": "services",
@@ -186,7 +236,17 @@
 			"enable": {
 				"type": "shipping",
 				"code": "cdek",
-				"config": "system/config/cdek.php"
+				"config": "system/config/cdek.php",
+				"events": [
+					{
+						"code": "ocn_cdek_ocn_menu",
+						"description": "OCN: Доставка СДЭК: OCN admin menu",
+						"trigger": "admin/view/common/column_left/before",
+						"action": "extension/ocn_cdek/kit/menu",
+						"status": 1,
+						"sort_order": 10
+					}
+				]
 			},
 			"choice": {
 				"group": "services",
@@ -210,7 +270,17 @@
 			"enable": {
 				"type": "shipping",
 				"code": "pochta",
-				"config": "system/config/pochta.php"
+				"config": "system/config/pochta.php",
+				"events": [
+					{
+						"code": "ocn_pochta_ocn_menu",
+						"description": "OCN: Почта России: OCN admin menu",
+						"trigger": "admin/view/common/column_left/before",
+						"action": "extension/ocn_pochta/kit/menu",
+						"status": 1,
+						"sort_order": 10
+					}
+				]
 			},
 			"choice": {
 				"group": "services",
@@ -481,6 +551,63 @@
 				"help": {
 					"ru-ru": "Подсказки под строкой поиска, артикулы и исправление раскладки.",
 					"en-gb": "Suggestions under the search box, SKUs and layout correction."
+				}
+			}
+		},
+		{
+			"code": "ocn_promotions",
+			"source": "ocn/promotions",
+			"tree": "ocn_promotions.ocmod",
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "promotions",
+				"title": {
+					"ru-ru": "Акции",
+					"en-gb": "Promotions"
+				},
+				"help": {
+					"ru-ru": "Баннеры и страницы акций по специальным ценам магазина.",
+					"en-gb": "Promotion banners and pages based on store specials."
+				}
+			}
+		},
+		{
+			"code": "ocn_filters",
+			"source": "ocn/filters",
+			"tree": "ocn_filters.ocmod",
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "filters",
+				"title": {
+					"ru-ru": "Расширенные фильтры",
+					"en-gb": "Advanced filters"
+				},
+				"help": {
+					"ru-ru": "Подбор товаров по цене, наличию, производителю, опциям и характеристикам.",
+					"en-gb": "Filter by price, stock, brand, options and attributes."
+				}
+			}
+		},
+		{
+			"code": "ocn_restock",
+			"source": "ocn/restock",
+			"tree": "ocn_restock.ocmod",
+			"preinstall": true,
+			"choice": {
+				"group": "storefront",
+				"type": "module",
+				"code": "restock",
+				"title": {
+					"ru-ru": "Уведомления о наличии",
+					"en-gb": "Back in stock"
+				},
+				"help": {
+					"ru-ru": "Разовое письмо при поступлении товара или выбранного варианта.",
+					"en-gb": "Send one email when the product or variant is back in stock."
 				}
 			}
 		},
