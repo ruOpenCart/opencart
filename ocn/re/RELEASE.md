@@ -17,6 +17,8 @@
 
 ## Сборка
 
+Для новой установки CLI ключ `--exclude_default` принимает список без пробелов. Разрешены `dashboard/map`, `module/banner`, `module/featured`, `payment/cod`, `payment/free_checkout`, `shipping/flat`. В тестовой обёртке используйте `php ocn/re/install-test.php --exclude-default=dashboard/map,module/banner`. Проверьте также установку без исключений, с отключёнными демоданными и с выбором всех шести исключений. Сценарий сверяет регистрацию, статусы, экземпляры и наличие файлов. Для проверки через браузер используйте `--web` и измените выбор на шаге 3.
+
 Из корня форка:
 
 ```text
