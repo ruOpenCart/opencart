@@ -91,11 +91,15 @@ class QueueStore extends Model {
 class PackageHandler extends Controller {
 	public function install(): void {
 		$code = $this->request->get['code'];
+		$type = ['wall' => 'module', 'search' => 'other', 'yandex' => 'captcha'][$code];
+		verify($this->request->get['route'] === 'extension/' . $type . '.install', 'Wrong installer route');
 		$db = $this->db;
 		$db->calls[] = $code;
 		$db->handlers[$this->request->get['extension']] = true;
 
 		if ($db->fail === $code) {
+			$db->addPermission(1, 'access', 'extension/ocn_search/extra');
+			$db->addPermission(1, 'modify', 'extension/ocn_search/extra');
 			throw new RuntimeException('private error detail');
 		}
 	}
@@ -148,6 +152,7 @@ function dashboard(QueueStore $db, string $retry = '', string $token = 'test', s
 }
 
 $db = new QueueStore(new Registry());
+$db->permissions['access'] = ['extension/ocn_search/existing', 'extension/another/extra'];
 
 foreach ($db->queue as $item) {
 	verify(is_file(DIR_EXTENSION . $item['extension'] . '/admin/controller/' . $item['type'] . '/' . $item['code'] . '.php'), 'Pass the extracted RE upload/extension directory');
@@ -165,6 +170,8 @@ verify(dashboard($db) === 'redirect', 'Redirect after first pass');
 verify($db->calls === ['wall', 'search', 'yandex'], 'All packages attempted once');
 verify(array_keys($db->owners) === ['wall', 'yandex'] && !isset($db->handlers['ocn_search']), 'Failed registration removed');
 verify(!in_array('extension/ocn_search/other/search', $db->permissions['modify']), 'Failed permission removed');
+verify(!in_array('extension/ocn_search/extra', $db->permissions['modify']) && !in_array('extension/ocn_search/extra', $db->permissions['access']), 'Additional permissions removed');
+verify(!array_diff(['extension/ocn_search/existing', 'extension/another/extra'], $db->permissions['access']), 'Existing permissions preserved');
 verify(!str_contains(implode(' ', $db->errors), 'private error detail'), 'Sensitive data in log');
 $failure = dashboard($db, '', 'test', 'ru-ru');
 verify(str_contains($failure, 'Осталось установить: ocn_search') && str_contains($failure, 'name="ocn_retry"'), 'Visible retry');

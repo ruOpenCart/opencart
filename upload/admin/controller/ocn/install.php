@@ -188,18 +188,16 @@ class Install extends \Opencart\System\Engine\Controller {
 	private function snapshot(array $item): array {
 		$group = (int)$this->user->getGroupId();
 		$permission = $this->model_user_user_group->getUserGroup($group)['permission'];
-		$route = 'extension/' . $item['extension'] . '/' . $item['type'] . '/' . $item['code'];
-		$added = [];
+		$before = [];
+		$prefix = 'extension/' . $item['extension'] . '/';
 
 		foreach (['access', 'modify'] as $type) {
-			if (!in_array($route, $permission[$type] ?? [], true)) {
-				$added[] = $type;
-			}
+			$before[$type] = array_values(array_filter($permission[$type] ?? [], static fn(string $path): bool => str_starts_with($path, $prefix)));
 		}
 
 		$events = $this->db->query("SELECT MAX(`event_id`) AS last_id FROM `" . DB_PREFIX . "event`")->row;
 
-		return $item + ['group' => $group, 'added' => $added, 'last_event' => (int)$events['last_id']];
+		return $item + ['group' => $group, 'before' => $before, 'last_event' => (int)$events['last_id']];
 	}
 
 	// Never call uninstall(): it can delete user data and settings. Only undo newly
@@ -213,6 +211,20 @@ class Install extends \Opencart\System\Engine\Controller {
 		$this->db->query("DELETE FROM `" . DB_PREFIX . "extension` WHERE `extension` = '" . $extension . "' AND `type` = '" . $type . "' AND `code` = '" . $code . "'");
 		$this->db->query("DELETE FROM `" . DB_PREFIX . "event` WHERE `event_id` > " . (int)$item['last_event'] . " AND LOCATE('extension/" . $extension . "/', `action`) = 1");
 
+		if (isset($item['before'])) {
+			$group = (int)$item['group'];
+			$current = $this->model_user_user_group->getUserGroup($group)['permission'];
+			foreach (['access', 'modify'] as $kind) {
+				foreach (array_diff($current[$kind] ?? [], $item['before'][$kind]) as $path) {
+					if (str_starts_with($path, 'extension/' . $item['extension'] . '/')) {
+						$this->model_user_user_group->removePermission($group, $kind, $path);
+					}
+				}
+			}
+			return;
+		}
+
+		// Checkpoints from earlier RE builds tracked only the main route.
 		foreach ($item['added'] as $permission) {
 			$this->model_user_user_group->removePermission((int)$item['group'], $permission, $route);
 		}
