@@ -23,7 +23,8 @@ $stub = new class {
 	public array $server = [], $post = [], $get = [], $data = ['customer' => [], 'shipping_address' => [], 'currency' => 'RUB'], $calls = [];
 	public function language(string $route): void {}
 	public function model(string $route): void {}
-	public function get(string $key): string { return $key; }
+	public string $theme = 'basic';
+	public function get(string $key): string { return $key === 'config_theme' ? $this->theme : $key; }
 	public function hasShipping(): bool { return true; }
 	public function calculate(float $price): float { return $price; }
 	public function format(float $price): string { return (string)$price; }
@@ -34,6 +35,31 @@ foreach (['request', 'session', 'cart', 'config', 'tax', 'currency', 'language',
 	$r->set($key, $stub);
 }
 $catalog = new Catalog($r);
+$route = 'checkout/checkout';
+$parts = ['register', 'payment_address', 'shipping_address', 'shipping_method', 'payment_method'];
+$html = ['header' => '<head></head><div id="container">'];
+foreach ($parts as $part) {
+	$html[$part] = file_get_contents("$root/catalog/view/template/checkout/$part.twig");
+}
+$test = $html;
+$catalog->checkoutQueue($route, $test);
+$joined = implode('', $test);
+check(substr_count($joined, "ocnCheckoutLoad('#checkout-confirm',") === 8, 'checkout totals');
+check(substr_count($joined, 'id="re-checkout-layout"') === 1, 'stock checkout footer');
+check(substr_count($joined, "ocnCheckoutLoad('#cart',") === 1, 'cart refresh');
+check(substr_count($joined, 'function ocnCheckoutLoad(') === 1, 'queue helper');
+$once = $test;
+$catalog->checkoutQueue($route, $test);
+check($test === $once, 'duplicate queue with standalone patch');
+$stub->theme = 'ai_simple';
+$test = $html;
+$catalog->checkoutQueue($route, $test);
+check($test === $html, 'AI Simple must keep its own queue');
+$stub->theme = 'basic';
+$test = ['payment_method' => '<p>Custom</p>'];
+$catalog->checkoutQueue($route, $test);
+check($test === ['payment_method' => '<p>Custom</p>'], 'no stock checkout calls');
+
 $shipping = new ShippingMethod($r);
 $route = 'api/shipping_method';
 $args = [];
@@ -65,4 +91,4 @@ foreach ([['other_admin', []], ['config', ['config_currency' => 'USD'], 1], ['co
 	$admin->currency($route, $args, $output);
 }
 check($stub->calls === [['extension/demo/currency/cbr.currency', 'EUR']], 'incorrect currency event');
-echo "OK: shipping API, login, updater, currency\n";
+echo "OK: checkout queue, shipping API, login, updater, currency\n";
