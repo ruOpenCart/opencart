@@ -94,3 +94,7 @@
 	path = ocn/promotions
 	url = https://github.com/ruOpenCart/ocn-promotions.git
 	branch = main
+[submodule "ocn/filters"]
+	path = ocn/filters
+	url = https://github.com/ruOpenCart/ocn-filters.git
+	branch = main
