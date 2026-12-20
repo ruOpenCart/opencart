@@ -1,0 +1,393 @@
+[
+  {
+    "code": "ocn_privacy",
+    "name": "OCN: Приватность",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-privacy",
+    "commit": "506d7f199f05b4d9d31649bc74e62a9778590813",
+    "asset": "ocn_privacy.ocmod.zip",
+    "sha256": "f818c4de04cddea18dfc48216669148954d61cc0de8f6c3f55db2da0e507d7fd",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_seo",
+    "name": "OCN: SEO",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-seo",
+    "commit": "0ed901d0e0aafca85b6eb8987eb899911b65a6d2",
+    "asset": "ocn_seo.ocmod.zip",
+    "sha256": "ccc68c125a2c256f1d3ea680ddbb3272c7730feb3755e25373292a5408a2ed2d",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_currency_cbr",
+    "name": "OCN: Курсы ЦБ РФ",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-currency-cbr",
+    "commit": "4578fafb623a495bcc9aa1620c3efbca8c3822d3",
+    "asset": "ocn_currency_cbr.ocmod.zip",
+    "sha256": "282c533f9659ddc96b6e3cee807bdfdd79fafdd766345ed903c6cff2d1d4bd1d",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_captcha_yandex",
+    "name": "OCN: Yandex SmartCaptcha",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-captcha-yandex",
+    "commit": "337f49920fa164ef0019e86955bb85e27d429721",
+    "asset": "ocn_captcha_yandex.ocmod.zip",
+    "sha256": "ef647c84ea5a356755d91797fa2f04e681947f159fe7d05d52adafe9aa1089f5",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_metrika",
+    "name": "OCN: Яндекс Метрика",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-metrika",
+    "commit": "a64208fbb8fdaa70a839396f6a17b411a1a33236",
+    "asset": "ocn_metrika.ocmod.zip",
+    "sha256": "57ca0e036ee613e4f3968820e331fa5d0440ef67315d12cf2b53f1e7c8cfccdc",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_yml",
+    "name": "OCN: YML для Яндекс Маркета и Директа",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-yml",
+    "commit": "02bf035d03e86ad3c99eac8f69adc9addffc0053",
+    "asset": "ocn_yml.ocmod.zip",
+    "sha256": "96d27f1a1f136218e729e8e8574d31de1dc02823baa514df51ba0c2cb9f6a14e",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_cdek",
+    "name": "OCN: Доставка СДЭК",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-cdek",
+    "commit": "11283414139a4797cda2cb8eca1b364f915b9a48",
+    "asset": "ocn_cdek.ocmod.zip",
+    "sha256": "6fb3efd863f971848c21dbc0dbe390e336e4fe9e3d37467bf1e7a4765c86c363",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_pochta",
+    "name": "OCN: Почта России",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-pochta",
+    "commit": "7298eb038fc154f3a6cbd0ce0067d2b7e4e81a4f",
+    "asset": "ocn_pochta.ocmod.zip",
+    "sha256": "f2152c504b1a62908971022d714aab9ac0ed03820b53f6c1bf7d00ae22529cd2",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_security",
+    "name": "OCN: Security",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-security",
+    "commit": "9aafec449f7e579a9b02a59a7bd96004e704268b",
+    "asset": "ocn_security.ocmod.zip",
+    "sha256": "c392807a35a2ad2d0a6d3b74a43d7c8f5600144412417150131a5f1699949fc8",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_wall",
+    "name": "OCN: Category Wall",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-wall",
+    "commit": "b796f33b3ddc0fc13afa93c62d395657e7132b25",
+    "asset": "ocn_wall.ocmod.zip",
+    "sha256": "7c8e13e4400862ebc5c213eeb043da7337e01a117391cc8e1fbc7af84f409bd7",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_popular",
+    "name": "OCN: Popular Categories",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-popular",
+    "commit": "4cc91ba552cbc4dc382f132e68c15dc16919112d",
+    "asset": "ocn_popular.ocmod.zip",
+    "sha256": "b053541da6badf565cf45b19cf992346e2cc9833d4bdfef303a5679cb4690885",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_slider",
+    "name": "OCN: Slider",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-slider",
+    "commit": "3f1622f1bbda7312d806df50040c9604954152a6",
+    "asset": "ocn_slider.ocmod.zip",
+    "sha256": "4f653cd3655d9738f7f8dc592ab633d8774f686cfcf7fd9603cce130fc55ee3f",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_benefits",
+    "name": "OCN: Benefits",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-benefits",
+    "commit": "cb24302c53488ec36391f2b497d195041ae330b5",
+    "asset": "ocn_benefits.ocmod.zip",
+    "sha256": "8084f925d4f3bc973c9ff718b15a2c1cb37f59f710c4deeb823cf1b6c8a2dec8",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_collections",
+    "name": "OCN: Product Collections",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-collections",
+    "commit": "588a44363d8e471407a338908a318266f812e416",
+    "asset": "ocn_collections.ocmod.zip",
+    "sha256": "a4c5a77dee6135ef1f46e042b3edd038b7531889e1a04020ef51c01a7ee67977",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_footer",
+    "name": "OCN: Footer",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-footer",
+    "commit": "e0698a5ccb321a97aaeafd1b307753db659ded6d",
+    "asset": "ocn_footer.ocmod.zip",
+    "sha256": "285778bcabb310f67c4ee777327b1c2c45ed68da370589b86580253e80c083fa",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_menu_builder",
+    "name": "OCN: Menu Builder",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-menu-builder",
+    "commit": "1a012fcb2f0157d26a47f99898664199d4bc2683",
+    "asset": "ocn_menu_builder.ocmod.zip",
+    "sha256": "3ea51875e9da4f3bcfb379e9d911099b8390b61afdf9ea1153c404a70141a1f0",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_feedback",
+    "name": "OCN: Reviews and Questions",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-feedback",
+    "commit": "34ec0e2575792afc536e0b1e6f674c9efd1732c0",
+    "asset": "ocn_feedback.ocmod.zip",
+    "sha256": "f74f49ca6a64f90dba3cdd20978aded9784b3e8806189e4feb8672e84be98a80",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_quick_order",
+    "name": "OCN: Quick Order",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-quick-order",
+    "commit": "aa1f0aa8d629342e434f2f824c918916cd1f8bf1",
+    "asset": "ocn_quick_order.ocmod.zip",
+    "sha256": "3d360594d517ab06d56c7d39709c41cf60ccabed3ca116bc5a18406d9c905bba",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_search",
+    "name": "OCN: Search",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-search",
+    "commit": "aba0da2d8d4f6907c6189041cc0327c020718b0b",
+    "asset": "ocn_search.ocmod.zip",
+    "sha256": "bb757d52f1aca1ba65b595ce7fa9c35731efa57b4f1549506ccd71571443c98f",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  },
+  {
+    "code": "ocn_promotions",
+    "name": "OCN: Promotions",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-promotions",
+    "commit": "c0744d57180d1d86a15703eb668474ec3bde4c36",
+    "asset": "ocn_promotions.ocmod.zip",
+    "sha256": "a6f57a724538674b43a33e1a05abe9c72bc9d7660bf523348be524550c5771ff",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": false
+  },
+  {
+    "code": "ocn_filters",
+    "name": "OCN: Advanced Filters",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-filters",
+    "commit": "92e079b9eed28b89c5347ad546e2d5a8940e7e6f",
+    "asset": "ocn_filters.ocmod.zip",
+    "sha256": "8ae7614105383516569db65a8ae7fc5ffad7d9b9c7985985c6bc64f8c80c8d10",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": false
+  },
+  {
+    "code": "ocn_restock",
+    "name": "OCN: Back in Stock",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/ocn-restock",
+    "commit": "e191ef4fdc01331d8e3c7a89ae9a9d807d85aab5",
+    "asset": "ocn_restock.ocmod.zip",
+    "sha256": "0d19dc2f084fd9d0d3d2f82a5c55f993282ca25b7706cdc62fc84af7122c9c69",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": false
+  },
+  {
+    "code": "ocn_theme_ai_simple",
+    "name": "OCN: AI Simple",
+    "version": "1.0.0",
+    "repository": "https://github.com/ruOpenCart/theme-ai-simple",
+    "commit": "d3cf92925ed77e4d4e2ea3516c6b911f3d885d25",
+    "asset": "ocn_theme_ai_simple.ocmod.zip",
+    "sha256": "9cfac52d59778ecfa44e0189a63f794d86d5b55ec43fbed3d39b13b999bd18ca",
+    "compatibility": {
+      "opencart_min": "4.1.0.4",
+      "opencart_tested": [
+        "4.1.0.4"
+      ],
+      "php_min": "8.1"
+    },
+    "github_visible": true
+  }
+]
