@@ -1,0 +1,68 @@
+<?php
+// Run with: php ocn/re/tests/fixes.php [upload directory]
+declare(strict_types=1);
+
+use Opencart\System\Engine\Registry;
+use Opencart\Admin\Controller\Ocn\Fixes as Admin;
+use Opencart\Catalog\Controller\Ocn\Fixes as Catalog;
+use Opencart\Catalog\Controller\Api\ShippingMethod;
+
+$root = $argv[1] ?? dirname(__DIR__, 3) . '/upload';
+foreach (['system/engine/registry', 'system/engine/controller', 'system/library/language', 'catalog/controller/api/shipping_method', 'admin/controller/ocn/fixes', 'catalog/controller/ocn/fixes'] as $file) {
+	require "$root/$file.php";
+}
+define('OCN_RE_VERSION', 'test');
+function check(bool $passed, string $message): void {
+	if (!$passed) {
+		throw new RuntimeException($message);
+	}
+}
+
+$r = new Registry();
+$stub = new class {
+	public array $server = [], $post = [], $get = [], $data = ['customer' => [], 'shipping_address' => [], 'currency' => 'RUB'], $calls = [];
+	public function language(string $route): void {}
+	public function model(string $route): void {}
+	public function get(string $key): string { return $key; }
+	public function hasShipping(): bool { return true; }
+	public function calculate(float $price): float { return $price; }
+	public function format(float $price): string { return (string)$price; }
+	public function getExtensionByCode(string $type, string $code): array { return ['extension' => 'demo', 'code' => $code]; }
+	public function controller(string $route, string $currency): void { $this->calls[] = [$route, $currency]; }
+};
+foreach (['request', 'session', 'cart', 'config', 'tax', 'currency', 'language', 'load', 'model_setting_extension'] as $key) {
+	$r->set($key, $stub);
+}
+$catalog = new Catalog($r);
+$shipping = new ShippingMethod($r);
+$route = 'api/shipping_method';
+$args = [];
+foreach ([[0,0,true], ['0','0',true], ['15.50',0,true], [0,1,true], [12,2,true], ['',0,false], [null,0,false], [-1,0,false], ['abc',0,false], ['1e999',0,false], [1,'',false], [1,'1.2',false], [1,-1,false], [1,[],false]] as [$cost,$tax,$valid]) {
+	$stub->post = ['shipping_method' => ['code' => 'test.flat', 'name' => 'Test', 'cost' => $cost, 'tax_class_id' => $tax]];
+	$catalog->shipping($route, $args);
+	$result = $shipping->index();
+	check(isset($result['success']) === $valid, 'shipping validation');
+	if ($valid) {
+		$method = $stub->data['shipping_method'];
+		check($method['cost'] === (float)$cost && $method['tax_class_id'] === (int)$tax, 'wrong amounts');
+	}
+}
+
+$admin = new Admin($r);
+$route = 'common/login.login';
+$admin->agent($route, $args);
+check($stub->server['HTTP_USER_AGENT'] === '', 'missing agent');
+$stub->server['HTTP_USER_AGENT'] = 'Test';
+$admin->agent($route, $args);
+check($stub->server['HTTP_USER_AGENT'] === 'Test', 'existing agent');
+foreach (['tool/upgrade' => 'notice', 'tool/upgrade.download' => 'blocked', 'tool/upgrade.install' => 'blocked'] as $route => $method) {
+	$admin->upgrade($route, $args);
+	check($route === 'ocn/fixes.' . $method, 'updater');
+}
+$route = 'setting/setting.editSetting';
+$output = null;
+foreach ([['other_admin', []], ['config', ['config_currency' => 'USD'], 1], ['config', ['config_currency' => 'EUR', 'config_currency_engine' => 'cbr']]] as $args) {
+	$admin->currency($route, $args, $output);
+}
+check($stub->calls === [['extension/demo/currency/cbr.currency', 'EUR']], 'incorrect currency event');
+echo "OK: shipping API, login, updater, currency\n";

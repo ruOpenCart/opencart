@@ -222,6 +222,19 @@ function ocn_install_htaccess(string $base): bool {
  * @param array{countries: string, demo: bool, seo_url: bool, base: string, packages: array, exclude_default: string[]} $options
  */
 function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, array $options): void {
+	// Runtime fixes can be turned off individually in Extensions > Events.
+	$events = [
+		['re_login_agent', 'Allow missing browser identification at login', 'admin/controller/common/*/before', 'agent', 10],
+		['re_upgrade', 'Protect Russian Edition from stock OpenCart updates', 'admin/controller/tool/upgrade*/before', 'upgrade', 100],
+		['re_shipping', 'Validate delivery cost and allow zero cost and tax class', 'catalog/controller/api/shipping_method/before', 'shipping', 10],
+		['re_admin_language', 'Use default admin language for missing extension translations', 'admin/language/extension/*/after', 'fallback', -1],
+		['re_catalog_language', 'Use default store language for missing extension translations', 'catalog/language/extension/*/after', 'fallback', -1]
+	];
+	foreach ($events as [$code, $description, $trigger, $method, $order]) {
+		$db->query("INSERT INTO `" . $prefix . "event` SET `code` = '$code', `description` = '$description', `trigger` = '$trigger', `action` = 'ocn/fixes.$method', `status` = 1, `sort_order` = $order");
+	}
+	$db->query("UPDATE `" . $prefix . "event` SET `action` = 'ocn/fixes.currency' WHERE `code` = 'admin_currency_setting' AND `action` = 'event/currency'");
+
 	ocn_install_packages_apply($db, $prefix, $options['packages']);
 
 	// Keep the stock package, files, permissions and settings for later installation.

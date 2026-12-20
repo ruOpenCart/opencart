@@ -1,0 +1,62 @@
+<?php
+namespace Opencart\Admin\Controller\Ocn;
+
+/** Russian Edition hooks registered at install time. */
+class Fixes extends \Opencart\System\Engine\Controller {
+	public function agent(string &$route, array &$args): void {
+		if (in_array($route, ['common/login.login', 'common/authorize', 'common/authorize.index'], true)) {
+			$this->request->server['HTTP_USER_AGENT'] ??= '';
+		}
+	}
+
+	public function upgrade(string &$route, array &$args): void {
+		if (defined('OCN_RE_VERSION')) {
+			// The privacy event may already have redirected the route.
+			$requested = $this->request->get['route'] ?? $route;
+			$route = in_array($requested, ['tool/upgrade', 'tool/upgrade.index'], true) ? 'ocn/fixes.notice' : 'ocn/fixes.blocked';
+		}
+	}
+
+	public function notice(): void {
+		$this->load->language('ocn/upgrade');
+		$this->document->setTitle($this->language->get('heading_title'));
+		$data['version'] = OCN_RE_VERSION;
+		foreach (['header', 'column_left', 'footer'] as $part) {
+			$data[$part] = $this->load->controller('common/' . $part);
+		}
+		$this->response->setOutput($this->load->view('ocn/upgrade', $data));
+	}
+
+	public function blocked(): void {
+		$this->load->language('ocn/upgrade');
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode(['error' => $this->language->get('text_re_upgrade')]));
+	}
+
+	// The stock listener is also used for currency edits. Only replace its settings binding.
+	public function currency(string &$route, array &$args, &$output): void {
+		if (($args[0] ?? '') !== 'config' || (int)($args[2] ?? 0) !== 0 || empty($args[1]['config_currency'])) {
+			return;
+		}
+
+		$engine = $args[1]['config_currency_engine'] ?? $this->config->get('config_currency_engine');
+		$this->load->model('setting/extension');
+		$extension = $this->model_setting_extension->getExtensionByCode('currency', $engine);
+		if ($extension) {
+			$this->load->controller('extension/' . $extension['extension'] . '/currency/' . $extension['code'] . '.currency', $args[1]['config_currency']);
+		}
+	}
+
+	// The loader has already read en-gb. startup/language.after applies the selected language next.
+	public function fallback(string &$route, string &$prefix, string &$code, array &$output): void {
+		static $default;
+		if ($default === null) {
+			$this->load->model('setting/setting');
+			$default = $this->model_setting_setting->getValue('config_language_admin');
+		}
+
+		if ($default && $default !== 'en-gb' && $default !== ($code ?: $this->config->get('config_language_admin'))) {
+			$output = $this->language->load($route, $prefix, $default);
+		}
+	}
+}
