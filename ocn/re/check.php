@@ -17,7 +17,9 @@ declare(strict_types=1);
 
 if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
 	$reDir = str_replace('\\', '/', realpath(__DIR__));
-	$staging = isset($argv[1]) ? rtrim(str_replace('\\', '/', $argv[1]), '/') : $reDir . '/build/staging';
+	$release = in_array('--release', $argv, true);
+	$args = array_values(array_diff(array_slice($argv, 1), ['--release']));
+	$staging = isset($args[0]) ? rtrim(str_replace('\\', '/', $args[0]), '/') : $reDir . '/build/staging';
 
 	if (!is_dir($staging . '/upload')) {
 		fail('Нет ' . $staging . '/upload. Сначала соберите: php ocn/re/build.php');
@@ -25,7 +27,7 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
 
 	$config = readReleaseConfig($reDir . '/release.json');
 	$version = readReVersion((string)@file_get_contents($staging . '/upload/system/startup.php'));
-	$errors = runChecks($staging, $config, $version, STDOUT);
+	$errors = runChecks($staging, $config, $version, STDOUT, $release);
 
 	if ($errors) {
 		fail("Проверки не прошли:\n  " . implode("\n  ", $errors));
@@ -38,7 +40,7 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
  * @param resource $out
  * @return list<string> ошибки
  */
-function runChecks(string $staging, array $config, string $version, $out): array {
+function runChecks(string $staging, array $config, string $version, $out, bool $release = false): array {
 	$upload = $staging . '/upload';
 	$errors = [];
 
@@ -110,6 +112,11 @@ function runChecks(string $staging, array $config, string $version, $out): array
 			continue;
 		}
 
+		if (isset($package['url']) && hash_file('sha256', $zip) !== strtolower($package['sha256'])) {
+			$errors[] = $package['code'] . ': SHA-256 установочного ZIP не совпадает с release.json';
+			continue;
+		}
+
 		$install = readPackageInstall($zip);
 
 		if ($install === null) {
@@ -128,6 +135,19 @@ function runChecks(string $staging, array $config, string $version, $out): array
 
 		if (($install['code'] ?? '') !== $package['code']) {
 			$errors[] = 'код в install.json архива ' . $package['code'] . ': «' . ($install['code'] ?? '') . '»';
+		}
+
+		if (isset($package['url']) && ($install['version'] ?? '') !== $package['version']) {
+			$errors[] = $package['code'] . ': версия ZIP не совпадает с release.json';
+		}
+
+		if ($release && $package['code'] !== 'ocn_language_russian') {
+			if (!preg_match('/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?$/D', (string)($install['version'] ?? ''))) {
+				$errors[] = $package['code'] . ': для выпуска нужна стабильная версия, сейчас ' . ($install['version'] ?? '?');
+			}
+			if ($package['code'] === 'ocn_theme_ai_simple' && !isset($package['url'])) {
+				$errors[] = 'AI Simple: для выпуска нужен опубликованный ZIP';
+			}
 		}
 
 		fwrite($out, 'Пакет ' . $package['code'] . ' ' . ($install['version'] ?? '?') . PHP_EOL);

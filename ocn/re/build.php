@@ -140,7 +140,7 @@ foreach ($config['files'] as $name => $source) {
 // 4. Проверки.
 if (!$options['no-check']) {
 	fwrite(STDOUT, PHP_EOL);
-	$errors = runChecks($staging, $config, $version, STDOUT);
+	$errors = runChecks($staging, $config, $version, STDOUT, !$options['allow-dirty']);
 
 	if ($errors) {
 		fail("Проверки не прошли:\n  " . implode("\n  ", $errors));
@@ -156,7 +156,7 @@ fwrite(STDOUT, 'Файлов: ' . $entries . ', размер: ' . round(filesize
 fwrite(STDOUT, 'SHA-256: ' . hash_file('sha256', $zipPath) . PHP_EOL);
 
 if ($dirty) {
-	fwrite(STDOUT, 'Внимание: собрано с незакоммиченными правками пакетов, для релиза не годится.' . PHP_EOL);
+	fwrite(STDOUT, 'Тестовая сборка. До выпуска устраните расхождения:' . PHP_EOL . '  ' . implode(PHP_EOL . '  ', $dirty) . PHP_EOL);
 }
 
 exit(0);
@@ -774,11 +774,7 @@ function enablePackageInSql(string $upload, string $code, array $enable): string
 			(int)($startup['sort_order'] ?? 0)
 		]) . ')', $startups);
 
-		$append .= "
-INSERT INTO `oc_startup` (`description`, `code`, `action`, `status`, `sort_order`)
-VALUES " . implode(",
-       ", $values) . ";
-";
+		$append .= "\nINSERT INTO `oc_startup` (`description`, `code`, `action`, `status`, `sort_order`)\nVALUES " . implode(",\n       ", $values) . ";\n";
 	}
 
 	if ($settings) {
