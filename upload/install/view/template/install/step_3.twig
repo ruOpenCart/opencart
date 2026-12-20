@@ -167,34 +167,40 @@
           <button type="button" class="btn btn-sm btn-outline theme-secondary" data-ocn-preset="none">{{ button_packages_none }}</button>
         </div>
         <input type="hidden" name="packages[form]" value="1"/>
-        <div class="ocn-table-wrap">
-          <table class="table ocn-table ocn-packages-table">
-            <thead>
-              <tr>
-                <th scope="col">{{ column_package }}</th>
-                <th scope="col">{{ column_copy }}</th>
-                <th scope="col">{{ column_install }}</th>
-              </tr>
-            </thead>
-            {% for group in package_groups %}
-              <tbody>
-                <tr class="ocn-packages-group">
-                  <th colspan="3" scope="colgroup">{{ group.title }}</th>
-                </tr>
-                {% for package in group.packages %}
-                  <tr data-ocn-package>
-                    <th scope="row" id="package-{{ package.code }}">
-                      {{ package.title }}
-                      <span class="form-text">{% if package.available %}{{ package.help }}{% else %}{{ text_package_missing }}{% endif %}</span>
-                    </th>
-                    <td><label><input type="checkbox" name="packages[{{ package.code }}][copy]" value="1" class="check" data-ocn-copy aria-label="{{ column_copy }}: {{ package.title }}"{% if package.available %} checked{% else %} disabled{% endif %}/></label></td>
-                    <td><label><input type="checkbox" name="packages[{{ package.code }}][install]" value="1" class="check" data-ocn-install data-default="{{ package.default ? 1 : 0 }}" aria-label="{{ column_install }}: {{ package.title }}"{% if not package.available %} disabled{% elseif package.default %} checked{% endif %}/></label></td>
+        {% for group in package_groups %}
+          <details class="ocn-packages-group" data-ocn-group{% if loop.first %} open{% endif %}>
+            <summary>
+              {{ group.title }}
+              <span class="ocn-group-counts" aria-live="polite" aria-atomic="true" hidden>
+                <span>{{ column_copy }}: <strong data-copy-count></strong></span>
+                <span>{{ column_install }}: <strong data-install-count></strong></span>
+              </span>
+            </summary>
+            <div class="ocn-table-wrap">
+              <table class="table ocn-table ocn-packages-table" aria-label="{{ group.title }}">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ column_package }}</th>
+                    <th scope="col">{{ column_copy }}</th>
+                    <th scope="col">{{ column_install }}</th>
                   </tr>
-                {% endfor %}
-              </tbody>
-            {% endfor %}
-          </table>
-        </div>
+                </thead>
+                <tbody>
+                  {% for package in group.packages %}
+                    <tr data-ocn-package>
+                      <th scope="row" id="package-{{ package.code }}">
+                        {{ package.title }}
+                        <span class="form-text">{% if package.available %}{{ package.help }}{% else %}{{ text_package_missing }}{% endif %}</span>
+                      </th>
+                      <td><label><input type="checkbox" name="packages[{{ package.code }}][copy]" value="1" class="check" data-ocn-copy aria-label="{{ column_copy }}: {{ package.title }}"{% if package.available %} checked{% else %} disabled{% endif %}/><span class="ocn-package-action" aria-hidden="true">{{ column_copy }}</span></label></td>
+                      <td><label><input type="checkbox" name="packages[{{ package.code }}][install]" value="1" class="check" data-ocn-install data-default="{{ package.default ? 1 : 0 }}" aria-label="{{ column_install }}: {{ package.title }}"{% if not package.available %} disabled{% elseif package.default %} checked{% endif %}/><span class="ocn-package-action" aria-hidden="true">{{ column_install }}</span></label></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endfor %}
       </fieldset>
     {% endif %}
     <div class="ocn-actions">

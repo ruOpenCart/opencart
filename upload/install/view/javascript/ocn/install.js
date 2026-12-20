@@ -200,6 +200,19 @@
 			});
 		});
 
+		const groups = packages.querySelectorAll('[data-ocn-group]');
+		const updateCounts = () => {
+			groups.forEach((group) => {
+				group.querySelector('[data-copy-count]').textContent = group.querySelectorAll('[data-ocn-copy]:checked').length;
+				group.querySelector('[data-install-count]').textContent = group.querySelectorAll('[data-ocn-install]:checked').length;
+				group.querySelector('.ocn-group-counts').hidden = false;
+			});
+		};
+
+		packages.addEventListener('change', updateCounts);
+		window.addEventListener('pageshow', updateCounts);
+		updateCounts();
+
 		packages.querySelectorAll('[data-ocn-preset]').forEach((button) => {
 			button.addEventListener('click', () => {
 				const preset = button.dataset.ocnPreset;
@@ -208,6 +221,7 @@
 					copy.checked = preset !== 'none';
 					install.checked = preset === 'all' || (preset === 'default' && install.dataset.default === '1');
 				});
+				updateCounts();
 			});
 		});
 	});

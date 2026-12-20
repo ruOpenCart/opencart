@@ -238,13 +238,46 @@ body {
 .ocn-packages-table :is(thead th, td):not(:first-child) { width: 1%; text-align: center; white-space: nowrap; }
 .ocn-packages-table tbody th { font-weight: 600; text-align: start; }
 .ocn-packages-table th .form-text { display: block; margin-top: .125rem; font-weight: 400; }
-.ocn-packages-table .ocn-packages-group th { padding-top: 1.25rem; font-size: 1rem; font-weight: 680; }
+.ocn-packages-group { border-top: 1px solid var(--ocn-edge); }
+.ocn-packages-group summary {
+  display: list-item;
+  min-height: 44px;
+  padding: .875rem .5rem;
+  cursor: pointer;
+  font-weight: 680;
+}
+.ocn-packages-group summary::marker { color: var(--ocn-focus); }
+.ocn-packages-group summary:focus-visible { outline: 2px solid var(--ocn-focus); outline-offset: -2px; }
+.ocn-group-counts:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .125rem 1rem;
+  margin-top: .25rem;
+  color: var(--ocn-muted);
+  font-size: .875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 768px) {
+  .ocn-group-counts:not([hidden]) { float: inline-end; margin-top: 0; }
+}
+.ocn-packages-table th { overflow-wrap: anywhere; }
 .ocn-packages-table td { padding: 0; }
 .ocn-packages-table td label { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 .ocn-packages-table td .check { margin: 0; }
+.ocn-package-action { display: none; }
 @media (width < 576px) {
-  .ocn-packages-table :is(th, td) { padding-inline: .375rem; }
-  .ocn-packages-table thead th { font-size: .75rem; }
+  .ocn-packages-table, .ocn-packages-table tbody { display: block; }
+  .ocn-packages-table thead { display: none; }
+  .ocn-packages-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--ocn-edge);
+  }
+  .ocn-packages-table tbody th { grid-column: 1 / -1; padding: .75rem .25rem .25rem; border: 0; }
+  .ocn-packages-table tbody td:not(:first-child) { width: auto; border: 0; white-space: normal; }
+  .ocn-packages-table td label { display: flex; align-items: center; gap: .375rem; padding: 0 .25rem; }
+  .ocn-package-action { display: inline; font-size: .8125rem; overflow-wrap: anywhere; }
 }
 
 /* Готово */
