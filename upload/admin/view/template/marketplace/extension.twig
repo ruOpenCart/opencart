@@ -19,9 +19,9 @@
           <div class="card bg-light">
             <div class="card-body">
               <div class="input-group">
-                <select name="type" id="input-type" class="form-select">
+                <select name="type" id="input-type" class="form-select" autocomplete="off" aria-label="{{ text_type }}">
                   {% for category in categories %}
-                    <option value="{{ category.href }}"{% if type == category.code %} selected{% endif %}>{{ category.text }}</option>
+                    <option value="{{ category.href }}" data-type="{{ category.code }}"{% if type == category.code %} selected{% endif %}>{{ category.text }}</option>
                   {% endfor %}
                 </select>
                 <div class="input-group-text"><i class="fa-solid fa-filter"></i>&nbsp;{{ text_filter }}</div>
@@ -36,8 +36,12 @@
 </div>
 <script type="text/javascript"><!--
 $('#input-type').on('change', function() {
+    const select = this;
+    const selected = select.selectedOptions[0];
+    if (!selected) return;
+
     $.ajax({
-        url: $(this).val(),
+        url: selected.value,
         dataType: 'html',
         beforeSend: function() {
             $('.fa-filter').addClass('fa-circle-notch fa-spin');
@@ -51,8 +55,14 @@ $('#input-type').on('change', function() {
         },
         success: function(html) {
             $('#extension').html(html);
+            for (const option of select.options) option.defaultSelected = option === selected;
+            const url = new URL(window.location.href);
+            url.searchParams.set('type', selected.dataset.type);
+            history.replaceState(history.state, '', url);
+            $('#input-redirect').val(url.href);
         },
         error: function(xhr, ajaxOptions, thrownError) {
+            select.selectedIndex = Array.from(select.options).findIndex(option => option.defaultSelected);
             console.log(thrownError + "\r\n" + xhr.statusText + "\r\n" + xhr.responseText);
         }
     });

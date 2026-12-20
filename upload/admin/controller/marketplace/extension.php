@@ -28,12 +28,6 @@ class Extension extends \Opencart\System\Engine\Controller {
 			'href' => $this->url->link('marketplace/extension', 'user_token=' . $this->session->data['user_token'])
 		];
 
-		if (isset($this->request->get['type'])) {
-			$data['type'] = $this->request->get['type'];
-		} else {
-			$data['type'] = '';
-		}
-
 		$data['categories'] = [];
 
 		// Extension
@@ -55,13 +49,16 @@ class Extension extends \Opencart\System\Engine\Controller {
 			}
 		}
 
-		if (isset($this->request->get['type'])) {
-			$data['extension'] = $this->load->controller('extension/' . basename($this->request->get['type']) . '.getList');
-		} elseif ($data['categories']) {
-			$data['extension'] = $this->load->controller('extension/' . $data['categories'][0]['code'] . '.getList');
-		} else {
-			$data['extension'] = '';
+		// Only load a list the current administrator can access.
+		$types = array_column($data['categories'], 'code');
+		$type = $this->request->get['type'] ?? '';
+
+		if (!in_array($type, $types, true)) {
+			$type = in_array('module', $types, true) ? 'module' : ($types[0] ?? '');
 		}
+
+		$data['type'] = $type;
+		$data['extension'] = $type !== '' ? $this->load->controller('extension/' . $type . '.getList') : '';
 
 		$data['user_token'] = $this->session->data['user_token'];
 
