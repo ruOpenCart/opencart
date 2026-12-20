@@ -1037,6 +1037,10 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 				$errors[] = 'ocn_admin: проверьте исходные настройки имён изображений';
 			}
 
+			if (array_diff(['other_admin_lists', 'other_admin_health', 'other_admin_extensions', 'other_admin_telephone'], $keys)) {
+				$errors[] = 'ocn_admin: отсутствуют настройки панели, фильтров или телефона';
+			}
+
 			foreach (['counts' => 'counts', 'menu_counts' => 'counts.menu', 'appearance' => 'appearance', 'toolbar' => 'toolbar', 'product_editor' => 'forms', 'category_editor' => 'forms', 'filemanager' => 'filemanager'] as $suffix => $handler) {
 				if ($rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_" . $suffix . "' AND status = 1") !== ['extension/ocn_admin/event/' . $handler]) {
 					$errors[] = 'ocn_admin: неверная регистрация события ' . $suffix;
