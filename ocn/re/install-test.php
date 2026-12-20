@@ -1033,6 +1033,10 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 				$errors[] = 'ocn_admin: после входа не включены настройки по умолчанию';
 			}
 
+			if ($rows("SELECT value FROM oc_setting WHERE store_id = 0 AND code = 'other_admin' AND `key` IN ('other_admin_separator', 'other_admin_translit') ORDER BY `key`") !== ['-', '0']) {
+				$errors[] = 'ocn_admin: проверьте исходные настройки имён изображений';
+			}
+
 			foreach (['counts' => 'counts', 'menu_counts' => 'counts.menu', 'appearance' => 'appearance', 'toolbar' => 'toolbar', 'product_editor' => 'forms', 'category_editor' => 'forms', 'filemanager' => 'filemanager'] as $suffix => $handler) {
 				if ($rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_" . $suffix . "' AND status = 1") !== ['extension/ocn_admin/event/' . $handler]) {
 					$errors[] = 'ocn_admin: неверная регистрация события ' . $suffix;
