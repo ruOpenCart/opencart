@@ -102,3 +102,7 @@
 	path = ocn/restock
 	url = https://github.com/ruOpenCart/ocn-restock.git
 	branch = main
+[submodule "ocn/exchange"]
+	path = ocn/exchange
+	url = https://github.com/ruOpenCart/ocn-exchange.git
+	branch = main
