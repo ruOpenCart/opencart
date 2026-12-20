@@ -98,3 +98,7 @@
 	path = ocn/filters
 	url = https://github.com/ruOpenCart/ocn-filters.git
 	branch = main
+[submodule "ocn/restock"]
+	path = ocn/restock
+	url = https://github.com/ruOpenCart/ocn-restock.git
+	branch = main
