@@ -1025,6 +1025,39 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 			$errors[] = 'после входа установлено: ' . implode(', ', $extensions) . '; ожидалось: ' . implode(', ', $wanted);
 		}
 
+		if (in_array('ocn_exchange', array_column($packages, 'code'), true)) {
+			// Check before opening the editor, which can repair an incomplete setup.
+			$selected = in_array('ocn_exchange', $install, true);
+			$tables = $rows("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name REGEXP '^oc_ocn_exchange_'");
+			$expectedTables = array_map(static fn(string $name): string => 'oc_ocn_exchange_' . $name,
+				['export', 'snapshot', 'part', 'import', 'input', 'result', 'mutex', 'operation', 'journal', 'profile']);
+			if ($selected ? array_diff($expectedTables, $tables) : $tables) {
+				$errors[] = 'ocn_exchange: состав таблиц не соответствует выбору при установке';
+			}
+			$defaults = $rows("SELECT CONCAT(`key`, '=', value) FROM oc_setting WHERE store_id = 0 AND code = 'module_exchange' ORDER BY `key`");
+			if ($defaults !== ($selected ? ['module_exchange_file_days=1', 'module_exchange_report_days=30', 'module_exchange_snapshot_days=14', 'module_exchange_status=0'] : [])) {
+				$errors[] = 'ocn_exchange: неверные настройки при первом входе';
+			}
+			$rights = json_decode(hex2bin(dbQuery($dc, "SELECT HEX(permission) FROM oc_user_group WHERE user_group_id = 1", true)), true, 512, JSON_THROW_ON_ERROR);
+			foreach (['access' => ['export', 'import', 'operation', 'profile'], 'modify' => ['import', 'operation']] as $kind => $actions) {
+				foreach ($actions as $action) {
+					if (in_array('extension/ocn_exchange/' . $action, $rights[$kind] ?? [], true) !== $selected) {
+						$errors[] = "ocn_exchange: проверьте право $kind для $action";
+					}
+				}
+			}
+			$exchangeRoute = 'extension/ocn_exchange/module/exchange';
+			if (str_contains($body, 'route=' . $exchangeRoute) !== $selected) {
+				$errors[] = 'ocn_exchange: видимость в меню при первом входе не соответствует выбору';
+			}
+			if ($selected) {
+				[$status, $editor] = httpSession($jar, $base . 'admin/index.php?route=' . $exchangeRoute . '&user_token=' . $token);
+				if ($status !== 200 || !str_contains($editor, 'id="form-exchange"') || !str_contains($editor, 'id="tab-import"')) {
+					$errors[] = 'ocn_exchange: не открывается редактор';
+				}
+			}
+		}
+
 		if (in_array('ocn_admin', $install, true)) {
 			$keys = $rows("SELECT `key` FROM oc_setting WHERE store_id = 0 AND code = 'other_admin' AND value = '1'");
 			$triggers = $rows("SELECT `trigger` FROM oc_event WHERE action = 'extension/ocn_admin/event/catalog' AND status = 1");
