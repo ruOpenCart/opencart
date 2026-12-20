@@ -1033,8 +1033,10 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 				$errors[] = 'ocn_admin: после входа не включены настройки по умолчанию';
 			}
 
-			if ($rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_counts' AND status = 1") !== ['extension/ocn_admin/event/counts']) {
-				$errors[] = 'ocn_admin: неверная регистрация подсчёта товаров';
+			foreach (['counts' => 'counts', 'menu_counts' => 'counts.menu', 'appearance' => 'appearance'] as $suffix => $handler) {
+				if ($rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_" . $suffix . "' AND status = 1") !== ['extension/ocn_admin/event/' . $handler]) {
+					$errors[] = 'ocn_admin: неверная регистрация события ' . $suffix;
+				}
 			}
 
 			foreach (['product_list', 'category_list', 'product_form', 'category_form'] as $view) {
