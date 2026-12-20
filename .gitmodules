@@ -86,3 +86,7 @@
 	path = ocn/yml
 	url = https://github.com/ruOpenCart/ocn-yml.git
 	branch = main
+[submodule "ocn/admin"]
+	path = ocn/admin
+	url = https://github.com/ruOpenCart/ocn-admin.git
+	branch = main
