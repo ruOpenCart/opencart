@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<modification>
+    <name>OCN: Очередь запросов оформления заказа</name>
+    <description>Дожидается обновления корзины и итогов перед следующим запросом штатного оформления заказа.</description>
+    <code>ocn_checkout_queue</code>
+    <version>1.0.0-rc.1</version>
+    <author>OCN</author>
+    <link></link>
+    <file path="catalog/controller/checkout/checkout.php">
+        <operation>
+            <search><![CDATA[namespace Opencart\Catalog\Controller\Checkout;]]></search>
+            <add position="replace"><![CDATA[namespace Opencart\Catalog\Controller\Extension\Ocmod\Checkout;]]></add>
+        </operation>
+        <operation>
+            <search><![CDATA[$data['confirm'] = $this->load->controller('checkout/confirm');]]></search>
+            <add position="before"><![CDATA[
+        // Keep the original view routes so other themes and checkout events still run.
+        if (in_array($this->config->get('config_theme'), ['basic', 'default'], true)) {
+            $loads = [
+                "$('#checkout-confirm').load('index.php?route=checkout/confirm.confirm&" => "ocnCheckoutLoad('#checkout-confirm', 'index.php?route=checkout/confirm.confirm&",
+                "$('#cart').load('index.php?route=common/cart.info&" => "ocnCheckoutLoad('#cart', 'index.php?route=common/cart.info&"
+            ];
+
+            foreach (['register', 'payment_address', 'shipping_address', 'shipping_method', 'payment_method'] as $part) {
+                $data[$part] = strtr($data[$part], $loads);
+            }
+
+            $data['payment_method'] .= <<<'HTML'
+<script>
+// The stock Chain waits for done(). A .load() alone returns the element immediately.
+function ocnCheckoutLoad(selector, url) {
+    chain.attach(function() {
+        var done = $.Deferred();
+        var target = $(selector);
+
+        if (target.length) {
+            // The completion callback runs on both success and HTTP failure.
+            target.load(url, function() { done.resolve(); });
+        } else {
+            done.resolve();
+        }
+
+        return done.promise();
+    });
+}
+</script>
+HTML;
+        }
+]]></add>
+        </operation>
+    </file>
+</modification>

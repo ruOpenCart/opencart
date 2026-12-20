@@ -1,0 +1,13 @@
+{
+  "name": "OCN: Очередь запросов оформления заказа",
+  "code": "ocn_checkout_queue",
+  "description": "Исправление выбора доставки и оплаты для штатных шаблонов OpenCart 4.1.0.4.",
+  "version": "1.0.0-rc.1",
+  "author": "OCN",
+  "link": "",
+  "compatibility": {
+    "opencart_min": "4.1.0.4",
+    "opencart_tested": ["4.1.0.4"],
+    "php_min": "8.1"
+  }
+}
