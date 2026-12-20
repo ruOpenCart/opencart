@@ -376,8 +376,9 @@
 		},
 		{
 			"code": "ocn_admin",
-			"source": "ocn/admin",
-			"tree": "ocn_admin.ocmod",
+			"url": "https://github.com/ruOpenCart/ocn-admin/releases/download/v1.0.0/ocn_admin.ocmod.zip",
+			"version": "1.0.0",
+			"sha256": "9feee2b80b565fb769f7d76a14b4375cf3a8f5ea2741a31e4f7b079d3280a786",
 			"preinstall": true,
 			"choice": {
 				"group": "core",
