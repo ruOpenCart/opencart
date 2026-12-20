@@ -90,3 +90,7 @@
 	path = ocn/admin
 	url = https://github.com/ruOpenCart/ocn-admin.git
 	branch = main
+[submodule "ocn/promotions"]
+	path = ocn/promotions
+	url = https://github.com/ruOpenCart/ocn-promotions.git
+	branch = main
