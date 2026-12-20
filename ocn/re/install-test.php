@@ -1029,8 +1029,12 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 			$keys = $rows("SELECT `key` FROM oc_setting WHERE store_id = 0 AND code = 'other_admin' AND value = '1'");
 			$triggers = $rows("SELECT `trigger` FROM oc_event WHERE action = 'extension/ocn_admin/event/catalog' AND status = 1");
 
-			if (array_diff(['other_admin_status', 'other_admin_links', 'other_admin_titles'], $keys)) {
+			if (array_diff(['other_admin_status', 'other_admin_links', 'other_admin_titles', 'other_admin_counts'], $keys)) {
 				$errors[] = 'ocn_admin: после входа не включены настройки по умолчанию';
+			}
+
+			if ($rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_counts' AND status = 1") !== ['extension/ocn_admin/event/counts']) {
+				$errors[] = 'ocn_admin: неверная регистрация подсчёта товаров';
 			}
 
 			foreach (['product_list', 'category_list', 'product_form', 'category_form'] as $view) {
