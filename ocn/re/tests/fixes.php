@@ -11,7 +11,8 @@ $root = $argv[1] ?? dirname(__DIR__, 3) . '/upload';
 foreach (['system/engine/registry', 'system/engine/controller', 'system/library/language', 'catalog/controller/api/shipping_method', 'admin/controller/ocn/fixes', 'catalog/controller/ocn/fixes'] as $file) {
 	require "$root/$file.php";
 }
-define('OCN_RE_VERSION', 'test');
+define('VERSION', '4.1.0.4');
+define('OCN_RE_VERSION', VERSION . '.RE2');
 function check(bool $passed, string $message): void {
 	if (!$passed) {
 		throw new RuntimeException($message);
@@ -75,6 +76,13 @@ foreach ([[0,0,true], ['0','0',true], ['15.50',0,true], [0,1,true], [12,2,true],
 }
 
 $admin = new Admin($r);
+$route = 'common/footer';
+foreach (['', 'Версия ', 'Version '] as $label) {
+	$footer = ['text_version' => $label ? $label . VERSION . ' · PHP 8.1' : ''];
+	$admin->footer($route, $footer);
+	$admin->footer($route, $footer);
+	check($footer['text_version'] === ($label ? $label . OCN_RE_VERSION . ' · PHP 8.1' : ''), 'admin version or visibility');
+}
 $route = 'common/login.login';
 $admin->agent($route, $args);
 check($stub->server['HTTP_USER_AGENT'] === '', 'missing agent');

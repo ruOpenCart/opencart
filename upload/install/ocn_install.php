@@ -224,6 +224,7 @@ function ocn_install_htaccess(string $base): bool {
 function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, array $options): void {
 	// Runtime fixes can be turned off individually in Extensions > Events.
 	$events = [
+		['re_footer_version', 'Show Russian Edition version in the admin footer', 'admin/view/common/footer/before', 'footer', 1],
 		['re_login_agent', 'Allow missing browser identification at login', 'admin/controller/common/*/before', 'agent', 10],
 		['re_upgrade', 'Protect Russian Edition from stock OpenCart updates', 'admin/controller/tool/upgrade*/before', 'upgrade', 100],
 		['re_checkout_queue', 'Queue stock checkout refreshes before shipping and payment requests', 'catalog/view/checkout/checkout/before', 'checkoutQueue', 10],
@@ -236,6 +237,7 @@ function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, arra
 	}
 	$db->query("UPDATE `" . $prefix . "event` SET `action` = 'ocn/fixes.currency' WHERE `code` = 'admin_currency_setting' AND `action` = 'event/currency'");
 
+	$db->query("UPDATE `" . $prefix . "setting` SET `value` = 'catalog/ocn-re.png' WHERE `store_id` = 0 AND `key` = 'config_icon' AND `value` = 'catalog/opencart.ico'");
 	ocn_install_packages_apply($db, $prefix, $options['packages']);
 
 	// Keep the stock package, files, permissions and settings for later installation.

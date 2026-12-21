@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>{{ title }}</title>
   <base href="{{ base }}"/>
+  <link rel="icon" type="image/png" href="../image/catalog/ocn-re.png"/>
   <script>
     (() => {
       const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -22,7 +23,7 @@
 <header class="ocn-install-header">
   <div class="container">
     <a href="{{ home }}" class="ocn-brand">
-      <span class="ocn-brand-mark"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i></span>
+      <img class="ocn-brand-mark" src="../image/catalog/ocn-re.png" alt="" width="40" height="40"/>
       <span class="ocn-brand-name"><strong>OpenCart</strong>{% if edition %}<small>{{ edition }}</small>{% endif %}</span>
     </a>
     {{ language }}

@@ -3,6 +3,13 @@ namespace Opencart\Admin\Controller\Ocn;
 
 /** Russian Edition hooks registered at install time. */
 class Fixes extends \Opencart\System\Engine\Controller {
+	public function footer(string &$route, array &$data): void {
+		// The stock controller supplies an empty string outside an authenticated session.
+		if (defined('OCN_RE_VERSION') && !empty($data['text_version']) && !str_contains($data['text_version'], OCN_RE_VERSION)) {
+			$data['text_version'] = str_replace(VERSION, OCN_RE_VERSION, $data['text_version']);
+		}
+	}
+
 	public function agent(string &$route, array &$args): void {
 		if (in_array($route, ['common/login.login', 'common/authorize', 'common/authorize.index'], true)) {
 			$this->request->server['HTTP_USER_AGENT'] ??= '';
