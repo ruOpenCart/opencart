@@ -110,3 +110,7 @@
 	path = ocn/updater
 	url = https://github.com/ruOpenCart/ocn-updater.git
 	branch = main
+[submodule "ocn/backup"]
+	path = ocn/backup
+	url = ./ocn/backup
+	branch = main
