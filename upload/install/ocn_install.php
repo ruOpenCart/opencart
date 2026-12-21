@@ -202,14 +202,16 @@ function ocn_install_seo_url_default(array $server): bool {
  */
 function ocn_install_htaccess(string $base): bool {
 	$file = DIR_OPENCART . '.htaccess';
+	// A commented example, RewriteCond or log line is not a storefront rewrite.
+	$rule = '~^[ \t]*RewriteRule[ \t]+\S+[ \t]+[^\s#]*[?&]_route_=[^\s#]+~mi';
 
 	if (is_file($file)) {
-		return str_contains((string)file_get_contents($file), '_route_');
+		return (bool)preg_match($rule, (string)file_get_contents($file));
 	}
 
 	$template = (string)@file_get_contents(DIR_OPENCART . '.htaccess.txt');
 
-	if (!str_contains($template, '_route_')) {
+	if (!preg_match($rule, $template)) {
 		return false;
 	}
 
