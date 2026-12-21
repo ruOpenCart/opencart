@@ -1,12 +1,12 @@
 <?php
 // Configuration
-if (!is_file('config.php')) {
+if (!is_file(__DIR__ . '/config.php')) {
 	exit('CRON is unable to load configuration from file config.php');
 }
 
 // Config
 /** @phpstan-ignore-next-line requireOnce.fileNotFound */
-require_once('config.php');
+require_once(__DIR__ . '/config.php');
 
 // Startup
 require_once(DIR_SYSTEM . 'startup.php');
@@ -17,7 +17,10 @@ $autoloader->register('Opencart\Catalog', DIR_APPLICATION);
 $autoloader->register('Opencart\Extension', DIR_EXTENSION);
 $autoloader->register('Opencart\System', DIR_SYSTEM);
 
-// require_once(DIR_SYSTEM . 'vendor.php');
+// Load the same Composer dependencies as system/framework.php before creating Twig.
+if (is_file(DIR_STORAGE . 'vendor/autoload.php')) {
+	require_once DIR_STORAGE . 'vendor/autoload.php';
+}
 
 // Registry
 $registry = new \Opencart\System\Engine\Registry();
@@ -157,6 +160,10 @@ $registry->set('load', $loader);
 
 // Request
 $request = new \Opencart\System\Library\Request();
+if (PHP_SAPI === 'cli') {
+	// A scheduled command must not be redirected as a storefront GET request.
+	$request->server['REQUEST_METHOD'] = 'CLI';
+}
 $registry->set('request', $request);
 
 // Response
