@@ -1074,6 +1074,12 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 				|| !is_file($target . '/upload/image/catalog/ocn-re.png')) {
 				$errors[] = 'RE2: неверная иконка по умолчанию';
 			}
+			if ($rows("SELECT action FROM oc_event WHERE code = 're_no_promotion' AND `trigger` = 'admin/controller/marketplace/promotion/before' AND status = 1") !== ['ocn/fixes.promotion']) {
+				$errors[] = 'RE2: неверная регистрация re_no_promotion';
+			}
+			if ($rows("SELECT action FROM oc_event WHERE code = 're_no_featured' AND `trigger` = 'admin/view/marketplace/marketplace_list/before' AND status = 1") !== ['ocn/fixes.featured']) {
+				$errors[] = 'RE2: неверная регистрация re_no_featured';
+			}
 			if ($rows("SELECT action FROM oc_event WHERE code = 're_footer_version' AND status = 1") !== ['ocn/fixes.footer']) {
 				$errors[] = 'RE2: событие версии отсутствует или дублируется';
 			}

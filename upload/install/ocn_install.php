@@ -224,6 +224,8 @@ function ocn_install_htaccess(string $base): bool {
 function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, array $options): void {
 	// Runtime fixes can be turned off individually in Extensions > Events.
 	$events = [
+		['re_no_promotion', 'Skip OpenCart recommendations in extension lists', 'admin/controller/marketplace/promotion/before', 'promotion', 100],
+		['re_no_featured', 'Hide featured placements in the OpenCart marketplace', 'admin/view/marketplace/marketplace_list/before', 'featured', 100],
 		['re_footer_version', 'Show Russian Edition version in the admin footer', 'admin/view/common/footer/before', 'footer', 1],
 		['re_login_agent', 'Allow missing browser identification at login', 'admin/controller/common/*/before', 'agent', 10],
 		['re_upgrade', 'Protect Russian Edition from stock OpenCart updates', 'admin/controller/tool/upgrade*/before', 'upgrade', 100],

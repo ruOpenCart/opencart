@@ -76,6 +76,17 @@ foreach ([[0,0,true], ['0','0',true], ['15.50',0,true], [0,1,true], [12,2,true],
 }
 
 $admin = new Admin($r);
+$args = [];
+$route = 'marketplace/promotion';
+$admin->promotion($route, $args);
+check($route === 'ocn/fixes.emptyPromotion' && $admin->emptyPromotion() === '', 'skip recommendations before HTTP');
+$route = 'extension/ocn_privacy/other/privacy.nothing';
+$admin->promotion($route, $args);
+check($route === 'extension/ocn_privacy/other/privacy.nothing', 'keep privacy decision');
+$route = 'marketplace/marketplace_list';
+$items = ['extensions' => ['demo'], 'promotions' => ['sponsor']];
+$admin->featured($route, $items);
+check($items === ['extensions' => ['demo'], 'promotions' => []], 'keep regular marketplace results');
 $route = 'common/footer';
 foreach (['', 'Версия ', 'Version '] as $label) {
 	$footer = ['text_version' => $label ? $label . VERSION . ' · PHP 8.1' : ''];

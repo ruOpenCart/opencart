@@ -3,6 +3,21 @@ namespace Opencart\Admin\Controller\Ocn;
 
 /** Russian Edition hooks registered at install time. */
 class Fixes extends \Opencart\System\Engine\Controller {
+	public function promotion(string &$route, array &$args): void {
+		// Respect an earlier redirect by OCN Privacy or another extension.
+		if ($route === 'marketplace/promotion') {
+			$route = 'ocn/fixes.emptyPromotion';
+		}
+	}
+
+	public function emptyPromotion(): string {
+		return '';
+	}
+
+	public function featured(string &$route, array &$data): void {
+		$data['promotions'] = [];
+	}
+
 	public function footer(string &$route, array &$data): void {
 		// The stock controller supplies an empty string outside an authenticated session.
 		if (defined('OCN_RE_VERSION') && !empty($data['text_version']) && !str_contains($data['text_version'], OCN_RE_VERSION)) {
