@@ -21,6 +21,7 @@
 		"robots.txt"
 	],
 	"required": [
+		"image/catalog/ocn-re.png",
 		"index.php",
 		"admin/index.php",
 		"install/index.php",
@@ -376,9 +377,9 @@
 		},
 		{
 			"code": "ocn_admin",
-			"url": "https://github.com/ruOpenCart/ocn-admin/releases/download/v1.0.0/ocn_admin.ocmod.zip",
-			"version": "1.0.0",
-			"sha256": "9feee2b80b565fb769f7d76a14b4375cf3a8f5ea2741a31e4f7b079d3280a786",
+			"source": "ocn/admin",
+			"build": "ocn/admin/build.php",
+			"zip": "ocn/admin/dist/ocn_admin.ocmod.zip",
 			"preinstall": true,
 			"choice": {
 				"group": "core",

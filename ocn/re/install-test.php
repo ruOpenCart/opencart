@@ -1058,7 +1058,27 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 			}
 		}
 
+		$edition = readReVersion((string)file_get_contents($target . '/upload/system/startup.php'));
+		if ($edition === '4.1.0.4.RE2') {
+			if (!preg_match('~<footer id="footer">.*?' . preg_quote($edition, '~') . '.*?</footer>~s', $body)) {
+				$errors[] = 'RE2: версия сборки не видна после входа';
+			}
+			if ($rows("SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'config_icon'") !== ['catalog/ocn-re.png']
+				|| !is_file($target . '/upload/image/catalog/ocn-re.png')) {
+				$errors[] = 'RE2: неверная иконка по умолчанию';
+			}
+			if ($rows("SELECT action FROM oc_event WHERE code = 're_footer_version' AND status = 1") !== ['ocn/fixes.footer']) {
+				$errors[] = 'RE2: событие версии отсутствует или дублируется';
+			}
+		}
+
 		if (in_array('ocn_admin', $install, true)) {
+			if ($edition === '4.1.0.4.RE2' && (
+				$rows("SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'other_admin_menu_mode'") !== ['compact']
+				|| $rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_sidebar' AND status = 1") !== ['extension/ocn_admin/event/sidebar']
+			)) {
+				$errors[] = 'RE2: проверьте компактное меню OCN и регистрацию события';
+			}
 			$keys = $rows("SELECT `key` FROM oc_setting WHERE store_id = 0 AND code = 'other_admin' AND value = '1'");
 			$triggers = $rows("SELECT `trigger` FROM oc_event WHERE action = 'extension/ocn_admin/event/catalog' AND status = 1");
 
