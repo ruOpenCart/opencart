@@ -412,8 +412,8 @@
 					"en-gb": "Update Center"
 				},
 				"help": {
-					"ru-ru": "Тестовая проверка перехода с RE1 на RE2, резервная копия изменений и откат.",
-					"en-gb": "Offline RE1 to RE2 test migration, checkpoint and rollback."
+					"ru-ru": "Переход с RE1 на RE2, проверка GitHub, обновление и откат отдельных пакетов OCN.",
+					"en-gb": "Offline RE1 to RE2 migration, GitHub checks, individual OCN package updates and rollback."
 				}
 			}
 		},
