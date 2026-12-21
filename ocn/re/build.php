@@ -39,6 +39,12 @@ if ($options['help']) {
 }
 
 $config = readReleaseConfig($reDir . '/release.json');
+if ($options['local-ocn']) {
+	if (!$options['allow-dirty'] || $options['no-check']) fail('--local-ocn требует --allow-dirty и включённых проверок');
+	require_once __DIR__ . '/local-packages.php';
+	$config = localPackages($config);
+	$options['no-package-build'] = true;
+}
 
 $commit = runGit($root, ['rev-parse', 'HEAD']);
 $commitTime = (int)runGit($root, ['show', '-s', '--format=%ct', 'HEAD']);
@@ -64,7 +70,7 @@ if ($dirty) {
 }
 
 $buildDir = $reDir . '/build';
-$staging = $buildDir . '/staging';
+$staging = $buildDir . ($options['local-ocn'] ? '/staging-local' : '/staging');
 $distDir = $reDir . '/dist';
 
 removeTree($staging);
@@ -148,7 +154,7 @@ if (!$options['no-check']) {
 }
 
 // 5. Архив.
-$zipPath = $distDir . '/' . $config['name'] . '-' . $version . '.zip';
+$zipPath = $distDir . '/' . $config['name'] . '-' . $version . ($options['local-ocn'] ? '-local.zip' : '.zip');
 $entries = writeZipFromDir($staging, $zipPath, $commitTime);
 
 fwrite(STDOUT, PHP_EOL . 'Архив: ' . $zipPath . PHP_EOL);
@@ -333,6 +339,7 @@ function helpText(): string {
   --allow-dirty       собрать, даже если в исходниках пакетов есть незакоммиченные правки
   --no-package-build  не запускать build.php пакетов без tree, взять готовые zip из их dist/
   --no-check          не проверять результат
+  --local-ocn         только с --allow-dirty, проверить и взять ZIP всех пакетов из dist, результат в *-local.zip
 
 Результат: ocn/re/dist/opencart-<версия>.zip, распакованная копия — ocn/re/build/staging/.
 
@@ -341,10 +348,10 @@ TXT;
 
 /**
  * @param list<string> $args
- * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool}
+ * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool,local-ocn:bool}
  */
 function parseBuildOptions(array $args): array {
-	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false];
+	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false, 'local-ocn' => false];
 
 	foreach ($args as $arg) {
 		$key = ltrim($arg, '-');

@@ -18,14 +18,20 @@ declare(strict_types=1);
 if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
 	$reDir = str_replace('\\', '/', realpath(__DIR__));
 	$release = in_array('--release', $argv, true);
-	$args = array_values(array_diff(array_slice($argv, 1), ['--release']));
-	$staging = isset($args[0]) ? rtrim(str_replace('\\', '/', $args[0]), '/') : $reDir . '/build/staging';
+	$local = in_array('--local-ocn', $argv, true);
+	if ($local && $release) fail('Локальная сборка не предназначена для выпуска');
+	$args = array_values(array_diff(array_slice($argv, 1), ['--release', '--local-ocn']));
+	$staging = isset($args[0]) ? rtrim(str_replace('\\', '/', $args[0]), '/') : $reDir . '/build/staging' . ($local ? '-local' : '');
 
 	if (!is_dir($staging . '/upload')) {
 		fail('Нет ' . $staging . '/upload. Сначала соберите: php ocn/re/build.php');
 	}
 
 	$config = readReleaseConfig($reDir . '/release.json');
+	if ($local) {
+		require_once __DIR__ . '/local-packages.php';
+		$config = localPackages($config);
+	}
 	$version = readReVersion((string)@file_get_contents($staging . '/upload/system/startup.php'));
 	$errors = runChecks($staging, $config, $version, STDOUT, $release);
 
@@ -112,6 +118,10 @@ function runChecks(string $staging, array $config, string $version, $out, bool $
 			continue;
 		}
 
+		if (isset($package['local_hash']) && hash_file('sha256', $zip) !== $package['local_hash']) {
+			$errors[] = $package['code'] . ': архив отличается от проверенного локального ZIP';
+			continue;
+		}
 		if (isset($package['url']) && hash_file('sha256', $zip) !== strtolower($package['sha256'])) {
 			$errors[] = $package['code'] . ': SHA-256 установочного ZIP не совпадает с release.json';
 			continue;
