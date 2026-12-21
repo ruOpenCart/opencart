@@ -1060,6 +1060,13 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 
 		$edition = readReVersion((string)file_get_contents($target . '/upload/system/startup.php'));
 		if ($edition === '4.1.0.4.RE2') {
+			if (in_array('ocn_updater', $install, true)) {
+				[$status, $center] = httpSession($jar, $base . 'admin/index.php?route=extension/ocn_updater/other/updater&user_token=' . $token);
+				if ($status !== 200 || !str_contains($center, 'id="updater-state"') || !str_contains($center, 'id="updater-checks"')
+					|| str_contains($center, 'id="confirm-apply"') || str_contains($center, 'id="confirm-rollback"')) {
+					$errors[] = 'RE2: неверное состояние центра обновлений на новой установке';
+				}
+			}
 			if (!preg_match('~<footer id="footer">.*?' . preg_quote($edition, '~') . '.*?</footer>~s', $body)) {
 				$errors[] = 'RE2: версия сборки не видна после входа';
 			}
@@ -1075,6 +1082,7 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 		if (in_array('ocn_admin', $install, true)) {
 			if ($edition === '4.1.0.4.RE2' && (
 				$rows("SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'other_admin_menu_mode'") !== ['compact']
+				|| $rows("SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'other_admin_menu_grouped'") !== ['1']
 				|| $rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_sidebar' AND status = 1") !== ['extension/ocn_admin/event/sidebar']
 			)) {
 				$errors[] = 'RE2: проверьте компактное меню OCN и регистрацию события';

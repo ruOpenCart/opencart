@@ -106,3 +106,7 @@
 	path = ocn/exchange
 	url = https://github.com/ruOpenCart/ocn-exchange.git
 	branch = main
+[submodule "ocn/updater"]
+	path = ocn/updater
+	url = https://github.com/ruOpenCart/ocn-updater.git
+	branch = main

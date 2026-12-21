@@ -397,6 +397,27 @@
 			}
 		},
 		{
+			"code": "ocn_updater",
+			"source": "ocn/updater",
+			"build": "ocn/updater/build.php",
+			"zip": "ocn/updater/dist/ocn_updater.ocmod.zip",
+			"preinstall": true,
+			"choice": {
+				"group": "core",
+				"type": "other",
+				"code": "updater",
+				"default": false,
+				"title": {
+					"ru-ru": "Центр обновлений",
+					"en-gb": "Update Center"
+				},
+				"help": {
+					"ru-ru": "Тестовая проверка перехода с RE1 на RE2, резервная копия изменений и откат.",
+					"en-gb": "Offline RE1 to RE2 test migration, checkpoint and rollback."
+				}
+			}
+		},
+		{
 			"code": "ocn_wall",
 			"url": "https://github.com/ruOpenCart/ocn-wall/releases/download/v1.0.0/ocn_wall.ocmod.zip",
 			"version": "1.0.0",
