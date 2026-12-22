@@ -42,8 +42,13 @@ $conflict = $_['error_retention'];
 $request = static function (string $route, array $query, ?array $post = null, bool|string $refuse = false) use ($sid, $token, $denied): array {
 	$url = 'http://127.0.0.1/admin/index.php?route=' . $route . '&' . http_build_query(['user_token' => $token] + $query);
 	$ch = curl_init($url);
+	$attachment = false;
 	curl_setopt_array($ch, [
 		CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_PROXY => '',
+		CURLOPT_HEADERFUNCTION => static function ($ch, string $header) use (&$attachment): int {
+			if (preg_match('/^Content-Disposition:\s*attachment\b/i', $header)) $attachment = true;
+			return strlen($header);
+		},
 		CURLOPT_HTTPHEADER => ['Host: localhost:4386', 'X-Requested-With: XMLHttpRequest'],
 		CURLOPT_COOKIE => "OCSESSID=$sid; language=ru-ru"
 	]);
@@ -55,6 +60,20 @@ $request = static function (string $route, array $query, ?array $post = null, bo
 	$json = json_decode((string)$body, true);
 	$label = $route . ' ' . ($query['code'] ?? '') . ' HTTP ' . $status;
 	verify($status === 200 && is_array($json), "$label invalid response");
+	if ($route === 'extension/module.snapshots') {
+		$action = $post['action'];
+		$export = $action === 'export' && !$refuse;
+		verify($attachment === $export, "$label $action incorrect attachment status");
+		if (!$export) {
+			verify(!str_contains((string)$body, 'RE_PRIVATE_FIXTURE'), "$label $action leaked a private value");
+		}
+		if ($refuse) {
+			verify(is_string($json['error'] ?? null) && $json['error'] !== '' && count($json) === 1, "$label $action expected rejection");
+			return $json;
+		}
+		verify(empty($json['error']), "$label $action rejected");
+		if (in_array($action, ['list', 'view', 'export'], true)) return $json;
+	}
 	if ($refuse) {
 		verify(($json['error'] ?? null) === ($refuse === true ? $denied : $refuse) && empty($json['success']), "$label expected confirmation refusal");
 	} else {
@@ -75,7 +94,18 @@ $state = static function (string $ext, string $type, string $code) use ($rows, $
 };
 $keep = ['ocn_risk_ack' => '1', 'ocn_keep' => '1'];
 $discard = ['ocn_risk_ack' => '1', 'ocn_keep' => '0'];
-$cycle = static function (string $ext, string $type, string $code) use ($db, $rows, $p, $layout, $installed, $request, $state, $keep, $discard, $conflict): void {
+$slider = static function (string $link = '') use ($request, $rows, $p): int {
+	$editor = 'extension/ocn_slider/module/slider';
+	$input = ['name' => 'RE slider', 'status' => 1, 'slide' => [['image' => 'no_image.png', 'enabled' => 1, 'link' => $link]]];
+	$id = (int)$request("$editor.save", [], $input)['module_id'];
+	verify($id > 0, 'Slider instance missing');
+	$request("$editor.save", [], ['module_id' => $id, 'name' => 'RE slider updated'] + $input);
+	$request("$editor.settingsHistory", [], ['kind' => 'slider', 'id' => $id, 'action' => 'backup']);
+	$records = $rows("SELECT DISTINCT category FROM {$p}ocn_settings_history WHERE package='ocn_slider' AND scope='slider:$id' AND category IN ('backup','history')");
+	verify(count($records) === 2, 'Expected real Kit history and backup');
+	return $id;
+};
+$cycle = static function (string $ext, string $type, string $code) use ($db, $rows, $p, $layout, $installed, $request, $state, $keep, $discard, $conflict, $slider): void {
 	$args = ['extension' => $ext, 'code' => $code];
 	$target = "$ext/$type/$code";
 	$base = "$ext.$code";
@@ -89,14 +119,7 @@ $cycle = static function (string $ext, string $type, string $code) use ($db, $ro
 	$fixture = $db->real_escape_string(json_encode(['label' => "RE 'test' + проверка", 'enabled' => true], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
 	$db->query("INSERT INTO {$p}setting SET store_id=0, code='$group', `key`='{$group}_retention_test', value='$fixture', serialized=1");
 	if ($ext === 'ocn_slider') {
-		$editor = 'extension/ocn_slider/module/slider';
-		$input = ['name' => 'RE slider', 'status' => 1, 'slide' => [['image' => 'no_image.png', 'enabled' => 1]]];
-		$id = (int)$request("$editor.save", [], $input)['module_id'];
-		verify($id > 0, 'Slider instance missing');
-		$request("$editor.save", [], ['module_id' => $id, 'name' => 'RE slider updated'] + $input);
-		$request("$editor.settingsHistory", [], ['kind' => 'slider', 'id' => $id, 'action' => 'backup']);
-		$records = $rows("SELECT DISTINCT category FROM {$p}ocn_settings_history WHERE package='ocn_slider' AND scope='slider:$id' AND category IN ('backup','history')");
-		verify(count($records) === 2, 'Expected real Kit history and backup');
+		$id = $slider();
 	} elseif ($type === 'module') {
 		$db->query("INSERT INTO {$p}module SET code='$base', name='RE banner', setting='$fixture'");
 		$id = $db->insert_id;
@@ -159,6 +182,84 @@ $cycle = static function (string $ext, string $type, string $code) use ($db, $ro
 	}
 };
 
+// Compare selected columns independent of SQL row order and numeric JSON casts in previews.
+function projectedRows(array $rows, array $keys, bool $preview): array {
+	$result = [];
+	foreach ($rows as $row) {
+		verify(!array_diff($keys, array_keys($row)), 'Missing preview column');
+		if ($preview) verify(count($row) === count($keys), 'Unexpected preview column');
+		$result[] = array_map(static fn($key) => (string)$row[$key], $keys);
+	}
+	sort($result);
+	return $result;
+}
+
+$manager = static function () use ($request, $db, $rows, $p, $state, $installed, $keep, $layout, $slider): void {
+	$call = static fn(string $action, array $args = [], bool $deny = false): array =>
+		$request('extension/module.snapshots', [], ['action' => $action] + $args, $deny);
+	$target = 'ocn_slider/module/slider';
+	$other = 'retention_fixture/module/sample';
+	$sample = ['extension' => 'retention_fixture', 'code' => 'sample'];
+	$id = $slider('https://example.invalid/RE_PRIVATE_FIXTURE_LINK');
+	$db->query("INSERT INTO {$p}setting SET store_id=0, code='module_slider', `key`='module_slider_api_secret', value='RE_PRIVATE_FIXTURE_VALUE', serialized=0");
+	$db->query("INSERT INTO {$p}layout_module SET layout_id=$layout, code='ocn_slider.slider.$id', position='content_top', sort_order=38");
+	$before = $state('ocn_slider', 'module', 'slider');
+	$request('extension/module.uninstall', ['extension' => 'ocn_slider', 'code' => 'slider'], $keep);
+	$request('extension/module.uninstall', $sample, $keep);
+	$snapshots = static fn(): array => array_column($rows("SELECT target,created,payload FROM {$p}ocn_retention ORDER BY target"), null, 'target');
+	$original = $snapshots();
+	verify(isset($original[$target], $original[$other]), 'Expected two independent snapshots');
+	$items = $call('list')['items'] ?? null;
+	verify(is_array($items) && array_is_list($items), 'Expected snapshot list');
+	$items = array_column($items, null, 'target');
+	foreach ([$target, $other] as $key) {
+		$item = $items[$key] ?? [];
+		verify(($item['installed'] ?? null) === false && ($item['available'] ?? null) === true && ($item['can_modify'] ?? null) === true, "$key bad snapshot flags");
+		verify(is_string($item['revision']) && $item['revision'] !== '' && $item['created'] === $original[$key]['created'] &&
+			(int)$item['bytes'] === strlen($original[$key]['payload']), "$key bad snapshot metadata");
+	}
+	$ref = ['target' => $target, 'revision' => $items[$target]['revision']];
+	$ack = ['ocn_risk_ack' => '1'];
+	$stale = $ref;
+	$stale['revision'][0] = $stale['revision'][0] === '0' ? '1' : '0';
+	foreach (['purge', 'restore', 'export'] as $action) {
+		$call($action, $ref, true);
+		$call($action, $stale + $ack, true);
+	}
+	verify($snapshots() === $original && !$installed('ocn_slider', 'module', 'slider'), 'Refusal changed a snapshot or installed the module');
+	echo "OK manager rejected missing acknowledgement and stale revisions\n";
+
+	$details = $call('view', $ref)['details'] ?? [];
+	$columns = [
+		'settings' => ['store_id', 'key'],
+		'modules' => ['module_id', 'name'],
+		'layouts' => ['layout_id', 'code', 'position', 'sort_order'],
+		'history' => ['record_id', 'scope', 'category', 'created']
+	];
+	foreach ($columns as $name => $keys) {
+		$expected = $before[$name === 'history' ? 'kit' : $name];
+		verify($expected && isset($details[$name]) &&
+			projectedRows($details[$name], $keys, true) === projectedRows($expected, $keys, false), "Wrong manager preview: $name");
+	}
+	$export = $call('export', $ref + $ack);
+	verify(($export['format'] ?? null) === 1 && $export['target'] === $target && $export['created'] === $original[$target]['created'], 'Bad export metadata');
+	verify($export['rows'] === json_decode($original[$target]['payload'], true, 32, JSON_THROW_ON_ERROR), 'Incomplete export');
+	verify(str_contains($original[$target]['payload'], 'RE_PRIVATE_FIXTURE_VALUE') && str_contains($original[$target]['payload'], 'RE_PRIVATE_FIXTURE_LINK'), 'Secret fixtures missing');
+	verify($snapshots() === $original, 'Preview or export modified stored snapshots');
+	echo "OK manager redacted previews and complete JSON attachment\n";
+
+	$call('purge', ['target' => $other, 'revision' => $items[$other]['revision']] + $ack);
+	unset($original[$other]);
+	verify($snapshots() === $original && !$installed('retention_fixture', 'module', 'sample'), 'Purge affected another snapshot or installed the fixture');
+	$call('restore', $ref + $ack);
+	unset($original[$target]);
+	verify($installed('ocn_slider', 'module', 'slider') && $snapshots() === $original, 'Restore did not auto-install or consume only its snapshot');
+	verify($before === $state('ocn_slider', 'module', 'slider'), 'Manager restored different slider data');
+	$request('extension/module.install', $sample);
+	verify(!array_filter($state('retention_fixture', 'module', 'sample')), 'Purged fixture data reappeared');
+	echo "OK manager targeted purge and exact restore with automatic installation\n";
+};
+
 $insert = $db->prepare("INSERT INTO {$p}session (session_id,data,expire) VALUES (?,?,UTC_TIMESTAMP()+INTERVAL 10 MINUTE)");
 $insert->bind_param('ss', $sid, $session);
 $insert->execute();
@@ -187,6 +288,7 @@ class Sample extends \Opencart\System\Engine\Controller {
 }
 PHP);
 		$cycle('retention_fixture', 'module', 'sample');
+		$manager();
 		$request('extension/module.uninstall', ['extension' => 'retention_fixture', 'code' => 'sample'], $discard);
 	} finally {
 		if (is_file($file)) unlink($file);
