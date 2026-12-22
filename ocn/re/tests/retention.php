@@ -72,7 +72,7 @@ $request = static function (string $route, array $query, ?array $post = null, bo
 			return $json;
 		}
 		verify(empty($json['error']), "$label $action rejected");
-		if (in_array($action, ['list', 'view', 'export', 'preview', 'compare'], true)) return $json;
+		if (in_array($action, ['list', 'view', 'export', 'preview', 'compare', 'previewRevert'], true)) return $json;
 	}
 	if ($refuse) {
 		verify(($json['error'] ?? null) === ($refuse === true ? $denied : $refuse) && empty($json['success']), "$label expected confirmation refusal");
@@ -261,6 +261,7 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 			$changes = $result['changes'][$group] ?? null;
 			verify(is_array($changes) && array_is_list($changes), "Missing comparison group $group");
 			foreach ($changes as $entry) {
+				verify(is_bool($entry['selectable'] ?? null), 'Missing comparison selection flag');
 				verify(!empty($entry['label']) && in_array($entry['change'], ['add', 'remove', 'update'], true), 'Missing comparison label or change');
 				verify(!empty($entry['fields']) && array_is_list($entry['fields']), 'Missing field details');
 				foreach ($entry['fields'] as $field) {
@@ -269,6 +270,24 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 			}
 		}
 		return $result['changes'];
+	};
+	$select = static fn(array $selection): array => ['selection' => json_encode($selection, JSON_THROW_ON_ERROR)];
+	$revertSelection = static function (array $from, string $against, array $pick) use ($call, $select): array {
+		$args = $from + ['against' => $against];
+		$diff = $call('compare', $args)['comparison'];
+		verify(is_string($diff['ticket'] ?? null) && $diff['ticket'] !== '', 'Missing comparison ticket');
+		foreach ($pick as $group => $indices) {
+			foreach ($indices as $i) verify($diff['changes'][$group][$i]['selectable'] === true, "Unavailable $group selection");
+		}
+		return $args + ['ticket' => $diff['ticket']] + $select($pick + ['settings' => [], 'modules' => [], 'layouts' => [], 'history' => []]);
+	};
+	$previewRemoval = static function (array $args, array $counts) use ($call): array {
+		$preview = $call('previewRevert', $args)['preview'] ?? [];
+		verify(is_string($preview['ticket'] ?? null) && $preview['ticket'] !== '' && $preview['ticket'] !== $args['ticket'], 'Missing separate preview ticket');
+		foreach (['settings', 'modules', 'layouts', 'history'] as $group) {
+			verify(array_column($preview['changes'][$group], 'change') === array_fill(0, $counts[$group] ?? 0, 'remove'), "Unexpected $group removal preview");
+		}
+		return ['ticket' => $preview['ticket']] + $args;
 	};
 	$stale = $ref;
 	$stale['revision'][0] = $stale['revision'][0] === '0' ? '1' : '0';
@@ -383,6 +402,24 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	}
 	verify($before === $state('ocn_slider', 'module', 'slider') && !$snapshots(), 'Comparison changed slider or consumed a snapshot');
 	echo "OK current comparison covers settings, instances, placements and Kit records without private values\n";
+	$remove = [];
+	foreach (['modules', 'layouts', 'history'] as $group) $remove[$group] = array_keys($sliderDiff[$group]);
+	foreach (['layouts', 'history'] as $dependency) {
+		$incomplete = $remove;
+		unset($incomplete[$dependency]);
+		$call('previewRevert', $revertSelection($sliderPoint, 'current', $incomplete), true);
+	}
+	$args = $previewRemoval($revertSelection($sliderPoint, 'current', $remove), array_map('count', $remove));
+	verify($before === $state('ocn_slider', 'module', 'slider') && $point($target, []) === $sliderPoint, 'Preview modified slider data');
+	$call('revert', $args + $ack);
+	$remainingSlider = ['settings' => $before['settings'], 'modules' => [], 'layouts' => [], 'kit' => []];
+	verify($remainingSlider === $state('ocn_slider', 'module', 'slider') && !$snapshots(), 'Selective removal changed unselected slider settings or left dependent rows');
+	$revertPoint = $point($target, []);
+	verify($revertPoint['id'] !== $sliderPoint['id'], 'Missing automatic point for slider revert');
+	$call('rollback', $revertPoint + $ack);
+	verify($before === $state('ocn_slider', 'module', 'slider') && $point($target, []) === $sliderPoint && !$snapshots(), 'Slider revert undo did not restore data and history');
+	echo "OK selective revert against current, dependencies, preserved settings and full undo
+";
 	$undo = $point($other, ['settings' => 1, 'modules' => 0, 'layouts' => 0, 'history' => 0]);
 	$obsolete = $undo;
 	$obsolete['revision'][0] = $undo['revision'][0] === '0' ? '1' : '0';
@@ -456,7 +493,6 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 		verify(!empty($item['revision']), 'Missing partial snapshot');
 		return ['target' => $target, 'revision' => $item['revision']];
 	};
-	$select = static fn(array $selection): array => ['selection' => json_encode($selection, JSON_THROW_ON_ERROR)];
 	$index = static function (array $rows, string $field, string $value): int {
 		foreach ($rows as $i => $row) {
 			if ((string)$row[$field] === $value) return $i;
@@ -593,6 +629,26 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 			}
 		}
 		verify($compareState() === $prior, 'Successful or rejected comparison mutated storage');
+		// Step 4 exists only in the shop. Step 3 differs between the points but is not selected.
+		$step2 = str_contains($forward[0]['label'], 'module_sample_step_2') ? 0 : 1;
+		$prepare = static fn(): array => $previewRemoval($revertSelection($older, $newest['id'], ['settings' => [$step2]]), ['settings' => 1]);
+		$call('revert', $prepare(), true);
+		$swapped = $select(['settings' => [1 - $step2], 'modules' => [], 'layouts' => [], 'history' => []]);
+		$call('revert', $swapped + $prepare() + $ack, true);
+		$args = $prepare();
+		verify($compareState() === $prior, 'Unconfirmed or altered revert changed data');
+		$db->query("UPDATE {$p}setting SET value='RE_PRIVATE_FIXTURE_LATER' WHERE code='module_sample' AND `key`='module_sample_step_2'");
+		$later = $compareState();
+		$call('revert', $args + $ack, true);
+		verify($compareState() === $later, 'Stale preview lost subsequent edit');
+		$db->query("UPDATE {$p}setting SET value='step2' WHERE code='module_sample' AND `key`='module_sample_step_2'");
+		$kept = array_values(array_filter($sampleSettings(), static fn($row) => $row['key'] !== 'module_sample_step_2'));
+		$call('revert', $prepare() + $ack);
+		verify($sampleSettings() === $kept && !$snapshots() && array_slice($history(), 1) === $four, 'Point revert changed unrelated settings or history');
+		$call('rollback', $point($other, []) + $ack);
+		verify($compareState() === $prior, 'Undo of point revert lost data or changed other points');
+		echo "OK two-point selective revert, confirmation, selection integrity, live conflict and undo
+";
 		$db->query("UPDATE {$p}setting SET value='RE_PRIVATE_FIXTURE_EDIT' WHERE code='module_sample' AND `key`='module_sample_step_3'");
 		$prior = $compareState();
 		$changed = $compare($newest)['settings'];
