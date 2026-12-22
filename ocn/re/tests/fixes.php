@@ -161,7 +161,7 @@ foreach (['ru-ru', 'en-gb'] as $lang) {
 	});
 	$_ = [];
 	require DIR_LANGUAGE . $lang . '/ocn/retention.php';
-	foreach (['export', 'restore', 'purge', 'preview', 'import'] as $action) {
+	foreach (['export', 'restore', 'purge', 'preview', 'import', 'rollback', 'discardUndo'] as $action) {
 		$stub->post = ['action' => $action, 'target' => 'ocn_slider/module/slider', 'ocn_risk_ack' => '1'];
 		$response->body = '';
 		$retention->manager();

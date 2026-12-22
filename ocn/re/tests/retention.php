@@ -345,6 +345,7 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	$db->query("INSERT INTO {$p}setting SET store_id=0,code='module_sample',`key`='module_sample_value',value='older',serialized=0");
 	$list = array_column($call('list')['items'], null, 'target');
 	verify($list[$other]['installed'] && $list[$other]['available'], 'Expected installed fixture');
+	$oldId = (int)$db->insert_id;
 	$source = $snapshots();
 	$call('restore', ['target' => $other, 'revision' => $list[$other]['revision']] + $ack);
 	$restored = $state('retention_fixture', 'module', 'sample')['settings'];
@@ -364,7 +365,18 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	$call('rollback', $undo + $ack, true);
 	verify(!$snapshots() && $sampleSettings()[0]['value'] === 'later' && isset($points()[$other]), 'Rollback erased a later edit');
 	$db->query("UPDATE {$p}setting SET value='retained' WHERE code='module_sample'");
+	// A collision during the write must roll the entire undo back, including earlier deletes.
+	verify($oldId > 0, 'Missing old id');
+	$db->query("INSERT INTO {$p}setting SET setting_id=$oldId,store_id=0,code='module_sample',`key`='module_sample_unrelated',value='other',serialized=0");
+	$withOther = $sampleSettings();
+	$call('rollback', $undo + $ack, true);
+	verify($sampleSettings() === $withOther && $point($other, []) === $undo && !$snapshots(), 'Failed undo left partial writes');
+	$db->query("DELETE FROM {$p}setting WHERE setting_id=$oldId AND `key`='module_sample_unrelated'");
+	$db->query("INSERT INTO {$p}setting SET store_id=0,code='module_sample',`key`='module_sample_unrelated',value='other',serialized=0");
 	$call('rollback', $undo + $ack);
+	verify(count($sampleSettings()) === 2 && in_array('other', array_column($sampleSettings(), 'value'), true), 'Unrelated setting lost');
+	$db->query("DELETE FROM {$p}setting WHERE code='module_sample' AND `key`='module_sample_unrelated'");
+	echo "OK atomic failed undo and unrelated key preserved\n";
 	verify($sampleSettings()[0]['value'] === 'older' && $snapshots() === $source && !isset($points()[$other]), 'Full undo lost old value or source');
 	verify($point($target, []) === $sliderPoint, 'Full undo changed another extension point');
 	$call('rollback', $undo + $ack, true);
