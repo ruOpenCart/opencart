@@ -96,6 +96,14 @@
       find('#ocn-retention-impact').textContent = instance ? text.text_instance : text.text_unsupported
     }
 
+    const impact = !instance && text['impact_' + url.searchParams.get('extension')]
+    if (impact) {
+      const warning = document.createElement('p')
+      warning.className = 'alert alert-danger fw-semibold'
+      warning.textContent = impact
+      find('#ocn-retention-impact').after(warning)
+    }
+
     document.body.append(root)
     const modal = new bootstrap.Modal(root)
     let busy = false
