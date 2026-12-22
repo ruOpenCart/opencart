@@ -187,5 +187,5 @@ $_['text_revert_unavailable'] = 'Rollback requires an installed extension, permi
 $_['text_revert_risk'] = 'Rollback will add, replace or delete the records shown in the store. Later changes to settings, module instances, layout assignments and history may be lost.';
 $_['text_reverted'] = 'Selected changes reverted. A rollback point was created.';
 $_['error_revert_changed'] = 'Data has changed or the preview has expired. Refresh the list and compare again.';
-$_['error_revert_dependency'] = 'Check dependencies. A layout assignment requires its module instance. Remove all layout assignments before deleting an instance.';
+$_['error_revert_dependency'] = 'Check dependencies. A layout assignment requires its module instance. Remove all layout assignments before deleting an instance. Also select the associated history entries.';
 $_['error_revert_selection'] = 'Select at least one available record. If the list has changed, repeat the comparison.';

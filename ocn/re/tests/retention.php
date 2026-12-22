@@ -418,8 +418,7 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	verify($revertPoint['id'] !== $sliderPoint['id'], 'Missing automatic point for slider revert');
 	$call('rollback', $revertPoint + $ack);
 	verify($before === $state('ocn_slider', 'module', 'slider') && $point($target, []) === $sliderPoint && !$snapshots(), 'Slider revert undo did not restore data and history');
-	echo "OK selective revert against current, dependencies, preserved settings and full undo
-";
+	echo "OK selective revert against current, dependencies, preserved settings and full undo\n";
 	$undo = $point($other, ['settings' => 1, 'modules' => 0, 'layouts' => 0, 'history' => 0]);
 	$obsolete = $undo;
 	$obsolete['revision'][0] = $undo['revision'][0] === '0' ? '1' : '0';
@@ -647,8 +646,7 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 		verify($sampleSettings() === $kept && !$snapshots() && array_slice($history(), 1) === $four, 'Point revert changed unrelated settings or history');
 		$call('rollback', $point($other, []) + $ack);
 		verify($compareState() === $prior, 'Undo of point revert lost data or changed other points');
-		echo "OK two-point selective revert, confirmation, selection integrity, live conflict and undo
-";
+		echo "OK two-point selective revert, confirmation, selection integrity, live conflict and undo\n";
 		$db->query("UPDATE {$p}setting SET value='RE_PRIVATE_FIXTURE_EDIT' WHERE code='module_sample' AND `key`='module_sample_step_3'");
 		$prior = $compareState();
 		$changed = $compare($newest)['settings'];
@@ -710,6 +708,22 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 		verify(count($width) === 1 && $width[0]['change'] === 'update' && $width[0]['fields'] === [
 			['name' => 'value', 'before' => '640', 'after' => '900']
 		], 'Missing change to an untouched numeric setting');
+		foreach (['update', 'add'] as $action) {
+			if ($action === 'add') {
+				$db->query("DELETE FROM {$p}setting WHERE code='module_sample' AND `key`='module_sample_width'");
+			}
+			$prior = $sampleSettings();
+			$diff = $compare($ref)['settings'];
+			$args = $revertSelection($ref, 'current', ['settings' => [$index($diff, 'label', $width[0]['label'])]]);
+			$preview = $call('previewRevert', $args)['preview'];
+			$change = $preview['changes']['settings'][0];
+			verify($change['change'] === $action && in_array('640', array_column($change['fields'], 'after'), true), 'Wrong direction of live preview');
+			$call('revert', ['ticket' => $preview['ticket']] + $args + $ack);
+			verify(in_array('640', array_column($sampleSettings(), 'value'), true), 'Did not restore original width');
+			$call('rollback', $point($other, []) + $ack);
+			verify($sampleSettings() === $prior, 'Could not undo a selective update or insertion');
+		}
+		echo "OK selective update, insertion and undo of a manually edited setting\n";
 		$call('rollback', $ref + $ack);
 		$item = array_column($call('list')['items'], null, 'target')[$other];
 		$call('purge', ['target' => $other, 'revision' => $item['revision']] + $ack);

@@ -8,36 +8,50 @@ final class RetentionComparison {
 	public function __construct(private DB $db) {
 	}
 
-	public function capture(string $target, bool $kit): array {
+	/** Full records stay in protected rollback storage. Only view() feeds compare(). */
+	public function records(string $target, bool $kit, bool $lock): array {
 		[$package, $type, $code] = explode('/', $target);
 		$p = DB_PREFIX;
-		$data = self::GROUPS;
-		$settings = $this->db->query("SELECT store_id, `key`, value, serialized FROM {$p}setting WHERE code='{$type}_{$code}' ORDER BY setting_id")->rows;
-		$this->settings($data, $settings);
+		$suffix = $lock ? ' FOR UPDATE' : '';
+		$rows = ['setting' => [], 'module' => [], 'layout_module' => [], 'ocn_settings_history' => []];
+		foreach ($this->db->query("SELECT setting_id, store_id, code, `key`, value, serialized FROM {$p}setting WHERE code='{$type}_{$code}' ORDER BY setting_id$suffix")->rows as $row) {
+			$id = $row['store_id'] . '/' . $row['key'];
+			$index = $id;
+			for ($n = 2; isset($rows['setting'][$index]); $n++) {
+				$index = $id . '#' . $n;
+			}
+			$rows['setting'][$index] = $row;
+		}
 		if ($type === 'module') {
 			$base = "$package.$code";
-			foreach ($this->db->query("SELECT module_id, name, setting FROM {$p}module WHERE code='$base' ORDER BY module_id")->rows as $row) {
-				$id = $row['module_id'];
-				$data['modules'][$id] = ['label' => "#$id · " . $row['name'], 'fields' => [
-					'name' => $row['name']
-				] + $this->configuration($row['setting'], 'setting')];
-			}
+			$rows['module'] = array_column($this->db->query("SELECT module_id, name, code, setting FROM {$p}module WHERE code='$base' ORDER BY module_id$suffix")->rows, null, 'module_id');
 			$sql = "SELECT layout_module_id, layout_id, code, position, sort_order FROM {$p}layout_module WHERE code='$base' OR LEFT(code, CHAR_LENGTH('$base.'))='$base.' ORDER BY layout_module_id";
-			foreach ($this->db->query($sql)->rows as $row) {
-				$id = $row['layout_module_id'];
-				unset($row['layout_module_id']);
-				$data['layouts'][$id] = ['label' => "#$id · " . $row['code'], 'fields' => array_map('strval', $row)];
-			}
+			$rows['layout_module'] = array_column($this->db->query($sql . $suffix)->rows, null, 'layout_module_id');
 		}
 		if ($kit) {
-			$sql = "SELECT record_id, scope, category, created, SHA2(author,256) AS author_hash, SHA2(payload,256) AS payload_hash FROM {$p}ocn_settings_history WHERE package='$package' ORDER BY record_id";
-			foreach ($this->db->query($sql)->rows as $row) {
-				$id = $row['record_id'];
-				$data['history'][$id] = ['label' => "#$id · " . $row['scope'], 'fields' => [
-					'scope' => $row['scope'], 'category' => $row['category'], 'created' => $row['created'],
-					'author' => [$row['author_hash']], 'payload' => [$row['payload_hash']]
-				]];
-			}
+			$sql = "SELECT record_id, package, scope, category, author, created, payload FROM {$p}ocn_settings_history WHERE package='$package' ORDER BY record_id";
+			$rows['ocn_settings_history'] = array_column($this->db->query($sql . $suffix)->rows, null, 'record_id');
+		}
+		return $rows;
+	}
+
+	public function view(array $rows): array {
+		$data = self::GROUPS;
+		$this->settings($data, $rows['setting']);
+		foreach ($rows['module'] as $id => $row) {
+			$data['modules'][$id] = ['label' => "#$id · " . $row['name'], 'fields' => [
+				'name' => $row['name']
+			] + $this->configuration($row['setting'], 'setting')];
+		}
+		foreach ($rows['layout_module'] as $id => $row) {
+			unset($row['layout_module_id']);
+			$data['layouts'][$id] = ['label' => "#$id · " . $row['code'], 'fields' => array_map('strval', $row)];
+		}
+		foreach ($rows['ocn_settings_history'] as $id => $row) {
+			$data['history'][$id] = ['label' => "#$id · " . $row['scope'], 'fields' => [
+				'scope' => $row['scope'], 'category' => $row['category'], 'created' => $row['created'],
+				'author' => [hash('sha256', (string)$row['author'])], 'payload' => [hash('sha256', (string)$row['payload'])]
+			]];
 		}
 		return $data;
 	}
@@ -96,6 +110,9 @@ final class RetentionComparison {
 
 	/** Legacy points describe only replaced settings and newly inserted IDs. Null means known absent. */
 	public function fromPoint(array $point): array {
+		if (isset($point['records'])) {
+			return $this->view($point['records']);
+		}
 		if (isset($point['comparison'])) {
 			return $point['comparison'];
 		}
@@ -112,7 +129,7 @@ final class RetentionComparison {
 		return $data;
 	}
 
-	public function compare(array $left, bool $partialLeft, array $right, bool $partialRight): array {
+	public function compare(array $left, bool $partialLeft, array $right, bool $partialRight, array &$indices = []): array {
 		$changes = self::GROUPS;
 		$same = 0;
 		foreach (self::GROUPS as $group => $_) {
@@ -138,6 +155,7 @@ final class RetentionComparison {
 					$same += (int)($before !== null);
 					continue;
 				}
+				$indices[$group][] = $id;
 				$changes[$group][] = [
 					'label' => $after['label'] ?? $before['label'],
 					'change' => !$before ? 'add' : (!$after ? 'remove' : 'update'),
