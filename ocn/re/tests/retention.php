@@ -360,6 +360,65 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	$call('purge', ['target' => $other, 'revision' => $list[$other]['revision']] + $ack);
 	echo "OK legacy diff, live changes, occupied IDs and replacement\n";
 	echo "OK manager targeted purge and exact restore with automatic installation\n";
+
+	// Two instances, each with its own placement and real Kit records. SQL row order is not part of the API.
+	$second = $slider();
+	$db->query("INSERT INTO {$p}setting SET store_id=0, code='module_slider', `key`='module_slider_select_test', value='RE_PRIVATE_FIXTURE_SECOND', serialized=0");
+	$db->query("INSERT INTO {$p}layout_module SET layout_id=$layout, code='ocn_slider.slider.$second', position='content_bottom', sort_order=39");
+	$live = static fn(): array => $state('ocn_slider', 'module', 'slider');
+	$expected = $live();
+	$request('extension/module.uninstall', ['extension' => 'ocn_slider', 'code' => 'slider'], $keep);
+	$reference = static function () use ($call, $target): array {
+		$item = array_column($call('list')['items'], null, 'target')[$target] ?? null;
+		verify(!empty($item['revision']), 'Missing partial snapshot');
+		return ['target' => $target, 'revision' => $item['revision']];
+	};
+	$select = static fn(array $selection): array => ['selection' => json_encode($selection, JSON_THROW_ON_ERROR)];
+	$index = static function (array $rows, string $field, string $value): int {
+		foreach ($rows as $i => $row) {
+			if ((string)$row[$field] === $value) return $i;
+		}
+		throw new RuntimeException("Missing selective fixture $field");
+	};
+	$original = $snapshots();
+	$ref = $reference();
+	$details = $call('view', $ref)['details'];
+	$pick = [
+		'settings' => [$index($details['settings'], 'key', 'module_slider_select_test')],
+		'modules' => [$index($details['modules'], 'module_id', (string)$second)],
+		'history' => [$index($details['history'], 'scope', "slider:$second")]
+	];
+	$placement = ['layouts' => [$index($details['layouts'], 'code', "ocn_slider.slider.$second")]];
+	$call('restore', $ref + $select($pick), true);
+	foreach (['', '{', '{}', '[]', '{"settings":[]}', '{"foreign":[0]}', '{"modules":[-1]}', '{"settings":[0,0]}',
+		'{"modules":["0"]}', '{"settings":[0],"history":[999999]}', $select($placement)['selection']] as $bad) {
+		$call('restore', $ref + $ack + ['selection' => $bad], true);
+	}
+	verify($snapshots() === $original && !$installed('ocn_slider', 'module', 'slider') && !array_filter($live()), 'Invalid selection caused installation or writes');
+	echo "OK invalid, empty, unconfirmed and orphan selections blocked before installation\n";
+
+	$call('restore', $ref + $ack + $select($pick));
+	verify($installed('ocn_slider', 'module', 'slider'), 'Partial restore failed to install slider');
+	$partial = $live();
+	foreach ($pick as $group => [$offset]) {
+		$actual = $partial[$group === 'history' ? 'kit' : $group];
+		verify(projectedRows($actual, $columns[$group], false) === projectedRows([$details[$group][$offset]], $columns[$group], true), "Wrong selective $group");
+		array_splice($details[$group], $offset, 1);
+	}
+	verify(!$partial['layouts'] && $partial['settings'][0]['value'] === 'RE_PRIVATE_FIXTURE_SECOND', 'Premature placement or incorrect setting');
+	$next = $reference();
+	verify($next !== $ref && $call('view', $next)['details'] === $details, 'Incorrect remainder or unchanged revision');
+	$call('restore', $ref + $ack + $select($placement), true);
+	verify($live() === $partial && $reference() === $next, 'Stale selection changed data');
+	$call('restore', $next + $ack + $select($placement));
+	$partial['layouts'] = array_values(array_filter($expected['layouts'], static fn($row) => $row['code'] === "ocn_slider.slider.$second"));
+	verify($live() === $partial, 'Restoring a single placement changed unrelated records');
+	array_splice($details['layouts'], $placement['layouts'][0], 1);
+	$last = $reference();
+	verify($last !== $next && $call('view', $last)['details'] === $details, 'Placement left incorrect remainder');
+	$call('restore', $last + $ack + $select(array_map('array_keys', $details)));
+	verify(!$snapshots() && $live() === $expected, 'Final selection failed to consume snapshot or restore original data');
+	echo "OK selective settings, instances, layouts, Kit history, stale revision and exact remainder\n";
 };
 
 $insert = $db->prepare("INSERT INTO {$p}session (session_id,data,expire) VALUES (?,?,UTC_TIMESTAMP()+INTERVAL 10 MINUTE)");
