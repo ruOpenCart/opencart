@@ -236,8 +236,9 @@ if ($registry->has('db')) {
 	}
 }
 
-// Dispatch
-$loader->controller('cron/cron');
+// Dispatch only registered, enabled, due jobs. The stock dispatcher also
+// invokes subscriptions unconditionally, even when they are disabled.
+(new \Opencart\System\Library\ReScheduler($registry))->scheduled();
 
 // Output
 $response->output();
