@@ -208,13 +208,17 @@
       } else if (action === 'policy') {
         for (const key of ['limit', 'days', 'revision']) body.set(key, item[key])
       } else if (item) {
-        if (['compare', 'rollback', 'discardUndo'].includes(action)) body.set('id', item.id)
-        if (action === 'compare') body.set('against', item.against)
+        if (['compare', 'previewRevert', 'revert', 'rollback', 'discardUndo'].includes(action)) body.set('id', item.id)
+        if (['compare', 'previewRevert', 'revert'].includes(action)) body.set('against', item.against)
+        if (action === 'previewRevert' || action === 'revert') {
+          body.set('ticket', item.ticket)
+          body.set('selection', JSON.stringify(item.selection))
+        }
         body.set('target', item.target)
         body.set('revision', item.revision)
         if (action === 'restore' && item.selection) body.set('selection', JSON.stringify(item.selection))
       }
-      if (['export', 'restore', 'purge', 'import', 'rollback', 'discardUndo', 'policy'].includes(action)) body.set('ocn_risk_ack', '1')
+      if (['export', 'restore', 'purge', 'import', 'rollback', 'discardUndo', 'policy', 'revert'].includes(action)) body.set('ocn_risk_ack', '1')
       const response = await fetch(endpoint, {
         method: 'POST', body, cache: 'no-store', redirect: 'error',
         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
@@ -288,8 +292,8 @@
         main.append(notice)
       }
 
-      async function load(action, item) {
-        const writing = !['view', 'list', 'preview', 'compare'].includes(action)
+      async function load(action, item, back = null) {
+        const writing = !['view', 'list', 'preview', 'compare', 'previewRevert'].includes(action)
         busy = close.disabled = writing
         screen()
         message(writing ? text.text_pending : text.text_loading, 'info')
@@ -302,16 +306,20 @@
           busy = close.disabled = false
         }
         if (!root.isConnected) return
+        const diff = action === 'compare' ? data?.comparison : data?.preview
         const valid = action === 'list' ? Array.isArray(data?.items) :
           action === 'preview' ? typeof data?.preview?.target === 'string' &&
             ['settings', 'modules', 'layouts', 'history'].every(key => Array.isArray(data.preview.changes?.[key])) :
-          action === 'compare' ? ['settings', 'modules', 'layouts', 'history'].every(key =>
-            Array.isArray(data?.comparison?.changes?.[key]) && data.comparison.changes[key].every(row =>
-              ['add', 'remove', 'update'].includes(row?.change) && Array.isArray(row.fields))) :
+          action === 'compare' || action === 'previewRevert' ?
+            (action === 'compare' || (typeof diff?.ticket === 'string' && diff.ticket)) &&
+            ['settings', 'modules', 'layouts', 'history'].every(key =>
+              Array.isArray(diff?.changes?.[key]) && diff.changes[key].every(row =>
+                ['add', 'remove', 'update'].includes(row?.change) && Array.isArray(row.fields))) :
           action === 'view' ? ['settings', 'modules', 'layouts', 'history'].every(key => Array.isArray(data?.details?.[key])) :
             typeof data?.success === 'string' && data.success
         if (!valid) {
           screen(button(text.button_refresh, () => showList()))
+          if (back) footer.prepend(button(text.button_reselect, back, 'outline-secondary'))
           message(data?.error || text.error_manager_request, 'danger')
           return
         }
@@ -404,11 +412,60 @@
         const against = other?.id ?? 'current'
         const result = await load('compare', { ...point, against })
         if (!result) return
-        const { changes, same, partial } = result.comparison
+        const { changes, partial, ticket } = result.comparison
         screen(button(text.button_back, () => showList(null, { ...point, against }), 'outline-secondary'))
         main.append(node('h3', 'fs-5', text.text_diff + ' · ' + point.target),
           node('p', 'fw-semibold', pointTitle(point) + ' → ' + (other ? pointTitle(other) : text.text_current)))
         if (partial) message(text.text_diff_partial, 'warning')
+        if (!ticket || !Object.values(changes).some(rows => rows.some(row => row.selectable))) {
+          if (Object.values(changes).some(rows => rows.length)) message(text.text_revert_unavailable, 'info')
+          return renderDiff(result.comparison)
+        }
+        message(text.text_revert_help, 'info')
+        const selected = { settings: new Set(), modules: new Set(), layouts: new Set(), history: new Set() }
+        const count = node('span', 'me-auto fw-semibold')
+        count.setAttribute('role', 'status')
+        const previewButton = button(text.button_preview_revert, async () => {
+          const selection = Object.fromEntries(Object.entries(selected).map(([key, ids]) =>
+            [key, Array.from(ids).sort((a, b) => a - b)]))
+          const item = { ...point, against, ticket, selection }
+          const content = Array.from(main.childNodes)
+          const controls = Array.from(footer.childNodes)
+          const scroll = main.scrollTop
+          const back = () => {
+            screen(...controls)
+            main.append(...content)
+            main.scrollTop = scroll
+          }
+          const data = await load('previewRevert', item, back)
+          if (!data) return
+          screen(button(text.button_reselect, back, 'outline-secondary'))
+          main.append(node('h3', 'fs-5', text.button_preview_revert + ' · ' + point.target),
+            node('p', 'fw-semibold', text.text_current + ' → ' + pointTitle(point)))
+          renderDiff(data.preview)
+          if (!Object.values(data.preview.changes).some(rows => rows.length)) return
+          message(text.text_notice, 'warning')
+          message(text.text_auto_undo, 'warning')
+          message(text.text_revert_risk, 'danger')
+          acknowledge(text.button_revert, 'danger', async () => {
+            const done = await load('revert', { ...item, ticket: data.preview.ticket })
+            if (!done) return
+            document.getElementById('input-type').dispatchEvent(new Event('change', { bubbles: true }))
+            showList(done.success)
+          })
+        }, 'primary')
+        footer.prepend(count)
+        footer.append(previewButton)
+        function update() {
+          const total = Object.values(selected).reduce((sum, ids) => sum + ids.size, 0)
+          count.textContent = text.text_selected + ' · ' + total
+          previewButton.disabled = !total
+        }
+        update()
+        renderDiff(result.comparison, { selected, update })
+      }
+
+      function renderDiff({ changes, same }, picker = null) {
         main.append(node('p', 'small text-body-secondary', text.text_diff_mask))
         const styles = { add: 'success', remove: 'danger', update: 'primary' }
         const counts = node('div', 'd-flex flex-wrap gap-2 mb-3')
@@ -417,7 +474,7 @@
           counts.append(node('span', 'badge text-bg-' + style,
             text['diff_' + action] + ' · ' + rows.filter(row => row.change === action).length))
         }
-        counts.append(node('span', 'badge text-bg-secondary', text.change_same + ' · ' + same))
+        if (same != null) counts.append(node('span', 'badge text-bg-secondary', text.change_same + ' · ' + same))
         main.append(counts)
         if (!rows.length) return message(text.text_diff_empty, 'info')
         for (const [key, entries] of Object.entries(changes)) {
@@ -431,11 +488,41 @@
             for (const label of [text.column_field, text.column_before, text.column_after]) {
               head.append(node('th', 'w-25', label))
             }
-            for (const entry of entries) {
+            const chosen = picker?.selected[key]
+            const checks = new Map()
+            const counter = node('span', 'badge text-bg-primary ms-2')
+            const checkbox = caption => {
+              const box = node('input', 'form-check-input me-2')
+              box.type = 'checkbox'
+              box.autocomplete = 'off'
+              box.setAttribute('aria-label', caption)
+              return box
+            }
+            const all = checkbox(text.text_select_group + ' · ' + text['text_' + key])
+            function sync() {
+              all.checked = chosen.size === checks.size
+              all.indeterminate = !!chosen.size && !all.checked
+              counter.textContent = text.text_selected + ' ' + chosen.size + ' / ' + checks.size
+              picker.update()
+            }
+            for (const [index, entry] of entries.entries()) {
               const body = table.createTBody()
               const title = node('th', 'pt-3')
               title.scope = 'rowgroup'
               title.colSpan = 3
+              if (chosen) {
+                const check = checkbox(text['text_' + key] + ' · ' + entry.label)
+                check.disabled = !entry.selectable
+                if (entry.selectable) {
+                  checks.set(index, check)
+                  check.addEventListener('change', () => {
+                    if (check.checked) chosen.add(index)
+                    else chosen.delete(index)
+                    sync()
+                  })
+                }
+                title.append(check)
+              }
               title.append(node('span', 'badge me-2 text-bg-' + styles[entry.change], text['diff_' + entry.change]),
                 node('span', 'text-break', key === 'settings' ? text.column_store_id + ' ' + entry.label : entry.label))
               body.insertRow().append(title)
@@ -448,6 +535,21 @@
                   cell.textContent = value == null ? '—' : value === '' ? text.text_diff_blank : value
                 }
               }
+            }
+            if (checks.size) {
+              const label = node('label', 'my-2')
+              label.append(all, text.text_select_group)
+              section.append(label)
+              section.querySelector('summary').append(counter)
+              all.addEventListener('change', () => {
+                chosen.clear()
+                checks.forEach((box, index) => {
+                  box.checked = all.checked
+                  if (all.checked) chosen.add(index)
+                })
+                sync()
+              })
+              sync()
             }
             wrapper.append(table)
             section.append(wrapper)

@@ -178,3 +178,14 @@ $_['column_layout'] = 'Layout';
 $_['column_language'] = 'Language';
 $_['column_product'] = 'Product';
 $_['text_diff_offline'] = 'Install the extension to compare it with live data.';
+
+$_['button_preview_revert'] = 'Preview rollback';
+$_['button_revert'] = 'Roll back selected records';
+$_['button_reselect'] = 'Back to selection';
+$_['text_revert_help'] = 'Select entire records to return them to the state on the left in the live store. Records missing on the left will be deleted. Incomplete data from older points and records already matching the store cannot be selected. Include missing module instances when restoring layout assignments, and include their assignments when removing instances. Review the preview before applying.';
+$_['text_revert_unavailable'] = 'Rollback requires an installed extension, permission to modify it and complete source records that differ from the current store.';
+$_['text_revert_risk'] = 'Rollback will add, replace or delete the records shown in the store. Later changes to settings, module instances, layout assignments and history may be lost.';
+$_['text_reverted'] = 'Selected changes reverted. A rollback point was created.';
+$_['error_revert_changed'] = 'Data has changed or the preview has expired. Refresh the list and compare again.';
+$_['error_revert_dependency'] = 'Check dependencies. A layout assignment requires its module instance. Remove all layout assignments before deleting an instance.';
+$_['error_revert_selection'] = 'Select at least one available record. If the list has changed, repeat the comparison.';
