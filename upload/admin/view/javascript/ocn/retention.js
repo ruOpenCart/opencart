@@ -208,7 +208,8 @@
       } else if (action === 'policy') {
         for (const key of ['limit', 'days', 'revision']) body.set(key, item[key])
       } else if (item) {
-        if (action === 'rollback' || action === 'discardUndo') body.set('id', item.id)
+        if (['compare', 'rollback', 'discardUndo'].includes(action)) body.set('id', item.id)
+        if (action === 'compare') body.set('against', item.against)
         body.set('target', item.target)
         body.set('revision', item.revision)
         if (action === 'restore' && item.selection) body.set('selection', JSON.stringify(item.selection))
@@ -288,7 +289,7 @@
       }
 
       async function load(action, item) {
-        const writing = !['view', 'list', 'preview'].includes(action)
+        const writing = !['view', 'list', 'preview', 'compare'].includes(action)
         busy = close.disabled = writing
         screen()
         message(writing ? text.text_pending : text.text_loading, 'info')
@@ -304,6 +305,9 @@
         const valid = action === 'list' ? Array.isArray(data?.items) :
           action === 'preview' ? typeof data?.preview?.target === 'string' &&
             ['settings', 'modules', 'layouts', 'history'].every(key => Array.isArray(data.preview.changes?.[key])) :
+          action === 'compare' ? ['settings', 'modules', 'layouts', 'history'].every(key =>
+            Array.isArray(data?.comparison?.changes?.[key]) && data.comparison.changes[key].every(row =>
+              ['add', 'remove', 'update'].includes(row?.change) && Array.isArray(row.fields))) :
           action === 'view' ? ['settings', 'modules', 'layouts', 'history'].every(key => Array.isArray(data?.details?.[key])) :
             typeof data?.success === 'string' && data.success
         if (!valid) {
@@ -396,7 +400,64 @@
         return point.created + ' · #' + point.id
       }
 
-      function showUndo(points) {
+      async function comparePoints(point, other) {
+        const against = other?.id ?? 'current'
+        const result = await load('compare', { ...point, against })
+        if (!result) return
+        const { changes, same, partial } = result.comparison
+        screen(button(text.button_back, () => showList(null, { ...point, against }), 'outline-secondary'))
+        main.append(node('h3', 'fs-5', text.text_diff + ' · ' + point.target),
+          node('p', 'fw-semibold', pointTitle(point) + ' → ' + (other ? pointTitle(other) : text.text_current)))
+        if (partial) message(text.text_diff_partial, 'warning')
+        main.append(node('p', 'small text-body-secondary', text.text_diff_mask))
+        const styles = { add: 'success', remove: 'danger', update: 'primary' }
+        const counts = node('div', 'd-flex flex-wrap gap-2 mb-3')
+        const rows = Object.values(changes).flat()
+        for (const [action, style] of Object.entries(styles)) {
+          counts.append(node('span', 'badge text-bg-' + style,
+            text['diff_' + action] + ' · ' + rows.filter(row => row.change === action).length))
+        }
+        counts.append(node('span', 'badge text-bg-secondary', text.change_same + ' · ' + same))
+        main.append(counts)
+        if (!rows.length) return message(text.text_diff_empty, 'info')
+        for (const [key, entries] of Object.entries(changes)) {
+          if (!entries.length) continue
+          const section = node('details', 'border rounded mb-2 p-2')
+          section.append(node('summary', 'fw-semibold', text['text_' + key] + ' (' + entries.length + ')'))
+          section.addEventListener('toggle', () => {
+            const wrapper = node('div', 'table-responsive')
+            const table = node('table', 'table table-sm mb-0')
+            const head = table.createTHead().insertRow()
+            for (const label of [text.column_field, text.column_before, text.column_after]) {
+              head.append(node('th', 'w-25', label))
+            }
+            for (const entry of entries) {
+              const body = table.createTBody()
+              const title = node('th', 'pt-3')
+              title.scope = 'rowgroup'
+              title.colSpan = 3
+              title.append(node('span', 'badge me-2 text-bg-' + styles[entry.change], text['diff_' + entry.change]),
+                node('span', '', entry.label))
+              body.insertRow().append(title)
+              for (const field of entry.fields) {
+                const row = body.insertRow()
+                row.append(node('th', 'fw-normal', text['column_' + field.name] || field.name))
+                for (const value of [field.before, field.after]) {
+                  const cell = row.insertCell()
+                  cell.style.whiteSpace = 'pre-wrap'
+                  cell.textContent = value == null ? '—' : value === '' ? text.text_diff_blank : value
+                }
+              }
+            }
+            wrapper.append(table)
+            section.append(wrapper)
+          }, { once: true })
+          main.append(section)
+          section.open = true
+        }
+      }
+
+      function showUndo(points, previous) {
         main.append(node('h3', 'fs-5 mt-3', text.text_undo_title), node('p', 'text-body-secondary', text.text_undo_help))
         const groups = new Map()
         for (const point of points) {
@@ -412,32 +473,52 @@
             option.value = point.id
             select.append(option)
           }
+          const against = node('select', 'form-select mb-2')
+          against.setAttribute('aria-label', text.text_against + ' · ' + target)
+          const current = node('option', '', text.text_current)
+          current.value = 'current'
+          against.append(current)
+          for (const option of select.options) against.append(option.cloneNode(true))
+          const fields = node('div', 'row gx-2')
+          for (const [control, label] of [[select, text.text_select_point], [against, text.text_against]]) {
+            const field = node('label', 'col-sm-6')
+            field.append(node('span', 'form-label', label), control)
+            fields.append(field)
+          }
+          if (previous?.target === target && history.some(item => item.id === previous.id)) {
+            select.value = previous.id
+            if (history.some(item => item.id === previous.against)) against.value = previous.against
+          }
           const info = node('div', '')
           const details = node('div', '')
           const update = () => {
             const index = select.selectedIndex
             const point = history[index]
+            for (const option of against.options) option.disabled = option.value === point.id
+            if (against.value === point.id) against.value = 'current'
             info.replaceChildren(summary(point))
             details.replaceChildren(undoSummary(point))
+            const controls = node('div', 'd-flex flex-wrap gap-2')
+            controls.append(button(text.button_diff, () =>
+              comparePoints(point, history.find(item => item.id === against.value)), 'primary'))
+            details.append(controls)
             if (point.can_modify) {
-              const controls = node('div', 'd-flex flex-wrap gap-2')
               const rollback = button(text.button_rollback, () => confirmAction(point, 'rollback', null, history.slice(0, index + 1)))
               rollback.disabled = !point.installed || !point.available
               controls.append(rollback, button(text.button_discardUndo, () =>
                 confirmAction(point, 'discardUndo', null, history.slice(index)), 'outline-danger'))
-              details.append(controls)
             } else {
               details.append(node('p', 'text-body-secondary mb-0', text.text_readonly))
             }
           }
           select.addEventListener('change', update)
-          card.append(info, select, details)
+          card.append(info, fields, details)
           main.append(card)
           update()
         }
       }
 
-      async function showList(success) {
+      async function showList(success, previous) {
         const data = await load('list')
         if (!data) return
         screen(button(text.button_refresh, () => showList()), button(text.button_close, () => modal.hide(), 'outline-secondary'))
@@ -457,7 +538,7 @@
           card.append(controls)
           main.append(card)
         }
-        if (points.length) showUndo(points)
+        if (points.length) showUndo(points, previous)
       }
 
       function chooseFile() {
