@@ -26,3 +26,5 @@ $_['text_busy'] = 'Removing…';
 $_['error_confirmation'] = 'Confirm that you understand the consequences, tested the removal on a test store and made an independent backup.';
 $_['error_request'] = 'Unable to confirm the result. Reload the page and check the extension status.';
 $_['error_retention'] = 'A conflict occurred while saving or restoring extension data. Check the error log and your independent backup before trying again.';
+$_['text_settings_help'] = 'RE will keep only the standard OpenCart extension settings for all stores and restore them on reinstallation.';
+$_['text_settings_remove'] = 'RE will not keep settings. The extension may also delete its own records and history.';

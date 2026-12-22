@@ -24,7 +24,7 @@
 
     const pkg = packages[params.get('extension')]
     const supported = !instance && pkg?.type === match[1] && pkg.code === params.get('code')
-    const standard = !supported && match?.[1] === 'module'
+    const standard = !supported && !instance
     bootstrap.Tooltip.getInstance(link)?.hide()
     active = true
     openDialog(link, url, instance, supported || standard, standard)
@@ -88,8 +88,8 @@
     if (supported) {
       find('#ocn-retention-impact').textContent = text.text_tables
       if (standard) {
-        find('#ocn-retain-help').textContent = text.text_standard_help
-        find('#ocn-remove-help').textContent = text.text_standard_remove
+        find('#ocn-retain-help').textContent = url.searchParams.get('route') === 'extension/module.uninstall' ? text.text_standard_help : text.text_settings_help
+        find('#ocn-remove-help').textContent = url.searchParams.get('route') === 'extension/module.uninstall' ? text.text_standard_remove : text.text_settings_remove
       }
     } else {
       find('fieldset').remove()

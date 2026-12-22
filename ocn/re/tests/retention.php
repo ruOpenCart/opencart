@@ -1,0 +1,205 @@
+<?php
+declare(strict_types=1);
+
+// Destructive integration test. Only for a disposable RE installation with --install=all.
+// From upload/: docker exec -i -e OCN_RETENTION_TEST=1 <temporary-web> php < retention.php
+if (PHP_SAPI !== 'cli' || getenv('OCN_RETENTION_TEST') !== '1') {
+	exit(2);
+}
+require 'admin/config.php';
+if (HTTP_SERVER !== 'http://localhost:4386/admin/' || HTTP_CATALOG !== 'http://localhost:4386/') {
+	exit(2);
+}
+
+function verify(bool $ok, string $message): void {
+	if (!$ok) {
+		throw new RuntimeException($message);
+	}
+}
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+$db = new mysqli(DB_HOSTNAME, DB_USERNAME, DB_PASSWORD, DB_DATABASE, (int)DB_PORT);
+$db->set_charset('utf8mb4');
+$p = DB_PREFIX;
+$rows = static fn(string $sql): array => $db->query($sql)->fetch_all(MYSQLI_ASSOC);
+$admin = $rows("SELECT user_id,ip FROM {$p}user WHERE status=1 AND user_group_id=1 ORDER BY user_id LIMIT 1")[0] ?? null;
+verify((bool)$admin, 'Missing fixture administrator');
+verify(count($rows("SELECT code FROM {$p}event WHERE status=1 AND code IN ('re_retention_before','re_retention_after','re_retention_ui')")) === 3, 'Enable all three retention events first');
+$installed = static fn(string $ext, string $type, string $code): bool =>
+	count($rows("SELECT 1 FROM {$p}extension WHERE extension='$ext' AND type='$type' AND code='$code'")) === 1;
+verify($installed('ocn_slider', 'module', 'slider') && $installed('ocn_seo', 'other', 'seo'), 'Expected --install=all');
+$layout = (int)($rows("SELECT layout_id FROM {$p}layout ORDER BY layout_id LIMIT 1")[0]['layout_id'] ?? 0);
+verify($layout > 0 && is_file(DIR_IMAGE . 'no_image.png'), 'Missing test layout or image');
+$user = (int)$admin['user_id'];
+$sid = bin2hex(random_bytes(13));
+$token = bin2hex(random_bytes(16));
+$session = json_encode(['user_id' => $user, 'user_token' => $token], JSON_THROW_ON_ERROR);
+$_ = [];
+require DIR_LANGUAGE . 'ru-ru/ocn/retention.php';
+$denied = $_['error_confirmation'];
+$conflict = $_['error_retention'];
+
+$request = static function (string $route, array $query, ?array $post = null, bool|string $refuse = false) use ($sid, $token, $denied): array {
+	$url = 'http://127.0.0.1/admin/index.php?route=' . $route . '&' . http_build_query(['user_token' => $token] + $query);
+	$ch = curl_init($url);
+	curl_setopt_array($ch, [
+		CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_PROXY => '',
+		CURLOPT_HTTPHEADER => ['Host: localhost:4386', 'X-Requested-With: XMLHttpRequest'],
+		CURLOPT_COOKIE => "OCSESSID=$sid; language=ru-ru"
+	]);
+	if ($post !== null) {
+		curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+	}
+	$body = curl_exec($ch);
+	$status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+	$json = json_decode((string)$body, true);
+	$label = $route . ' ' . ($query['code'] ?? '') . ' HTTP ' . $status;
+	verify($status === 200 && is_array($json), "$label invalid response");
+	if ($refuse) {
+		verify(($json['error'] ?? null) === ($refuse === true ? $denied : $refuse) && empty($json['success']), "$label expected confirmation refusal");
+	} else {
+		verify(!empty($json['success']) && empty($json['error']), "$label expected success");
+	}
+	return $json;
+};
+
+// Compare all rows, including any demo instances. A setting_id may be reallocated by OpenCart.
+$state = static function (string $ext, string $type, string $code) use ($rows, $p): array {
+	$base = "$ext.$code";
+	return [
+		'settings' => $rows("SELECT store_id,code,`key`,value,serialized FROM {$p}setting WHERE code='{$type}_{$code}' ORDER BY store_id,`key`,value"),
+		'modules' => $rows("SELECT module_id,name,code,setting FROM {$p}module WHERE code='$base' ORDER BY module_id"),
+		'layouts' => $rows("SELECT layout_id,code,position,sort_order FROM {$p}layout_module WHERE code='$base' OR LEFT(code,CHAR_LENGTH('$base.'))='$base.' ORDER BY layout_id,code,position,sort_order"),
+		'kit' => $ext === 'opencart' ? [] : $rows("SELECT * FROM {$p}ocn_settings_history WHERE package='$ext' ORDER BY record_id")
+	];
+};
+$keep = ['ocn_risk_ack' => '1', 'ocn_keep' => '1'];
+$discard = ['ocn_risk_ack' => '1', 'ocn_keep' => '0'];
+$cycle = static function (string $ext, string $type, string $code) use ($db, $rows, $p, $layout, $installed, $request, $state, $keep, $discard, $conflict): void {
+	$args = ['extension' => $ext, 'code' => $code];
+	$target = "$ext/$type/$code";
+	$base = "$ext.$code";
+	$pending = static fn(): bool => (bool)$rows("SELECT 1 FROM {$p}ocn_retention WHERE target='$target'");
+	if (!$installed($ext, $type, $code)) {
+		$request("extension/$type.install", $args);
+	}
+	verify($installed($ext, $type, $code), "$target not installed");
+	$group = "{$type}_{$code}";
+	$db->query("DELETE FROM {$p}setting WHERE code='$group' AND `key`='{$group}_retention_test'");
+	$fixture = $db->real_escape_string(json_encode(['label' => "RE 'test' + проверка", 'enabled' => true], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+	$db->query("INSERT INTO {$p}setting SET store_id=0, code='$group', `key`='{$group}_retention_test', value='$fixture', serialized=1");
+	if ($ext === 'ocn_slider') {
+		$editor = 'extension/ocn_slider/module/slider';
+		$input = ['name' => 'RE slider', 'status' => 1, 'slide' => [['image' => 'no_image.png', 'enabled' => 1]]];
+		$id = (int)$request("$editor.save", [], $input)['module_id'];
+		verify($id > 0, 'Slider instance missing');
+		$request("$editor.save", [], ['module_id' => $id, 'name' => 'RE slider updated'] + $input);
+		$request("$editor.settingsHistory", [], ['kind' => 'slider', 'id' => $id, 'action' => 'backup']);
+		$records = $rows("SELECT DISTINCT category FROM {$p}ocn_settings_history WHERE package='ocn_slider' AND scope='slider:$id' AND category IN ('backup','history')");
+		verify(count($records) === 2, 'Expected real Kit history and backup');
+	} elseif ($type === 'module') {
+		$db->query("INSERT INTO {$p}module SET code='$base', name='RE banner', setting='$fixture'");
+		$id = $db->insert_id;
+	} elseif ($ext === 'ocn_seo') {
+		// Installation writes SEO defaults. Prove an existing value wins over the installer.
+		$db->query("UPDATE {$p}setting SET value=IF(value='1','0','1') WHERE store_id=0 AND code='other_seo' AND `key`='other_seo_status'");
+	}
+	if ($type === 'module') {
+		$db->query("INSERT INTO {$p}layout_module SET layout_id=$layout, code='$base.$id', position='content_top', sort_order=37");
+	}
+
+	if ($ext === 'ocn_slider') {
+		$db->query("INSERT INTO {$p}store SET name='Retention test', url='http://localhost:4386/fixture/'");
+		$store = $db->insert_id;
+		$db->query("INSERT INTO {$p}setting SET store_id=$store, code='$group', `key`='{$group}_retention_test', value='second store', serialized=0");
+	}
+	$before = $state($ext, $type, $code);
+	$request("extension/$type.uninstall", ['extension' => 'different_package'] + $args, $keep, true);
+	$request("extension/$type.uninstall", $args, ['ocn_keep' => '2', 'ocn_risk_ack' => '1'], true);
+	$request("extension/$type.uninstall", $args, null, true);
+	$request("extension/$type.uninstall", $args, ['ocn_keep' => '1'], true);
+	verify($installed($ext, $type, $code) && $before === $state($ext, $type, $code), "$target refusal mutated state");
+	echo "OK $target refused GET and unconfirmed POST\n";
+	$request("extension/$type.uninstall", $args, $keep);
+	verify(!$installed($ext, $type, $code) && $pending(), "$target missing snapshot or still installed");
+	verify(!array_filter($state($ext, $type, $code)), "$target live state not removed");
+	if ($type === 'module') {
+		$db->query("INSERT INTO {$p}module SET module_id=$id, code='other.fixture', name='ID collision', setting='$fixture'");
+		$request("extension/$type.install", $args, null, $conflict);
+		verify(!$installed($ext, $type, $code) && $pending(), "$target conflict lost snapshot or installed");
+		verify((bool)$rows("SELECT 1 FROM {$p}module WHERE module_id=$id AND code='other.fixture'"), 'Unrelated instance overwritten');
+		$db->query("DELETE FROM {$p}module WHERE module_id=$id AND code='other.fixture'");
+		echo "OK $target conflict kept snapshot and unrelated instance\n";
+	}
+	$request("extension/$type.install", $args);
+	verify($installed($ext, $type, $code) && !$pending(), "$target restore did not consume snapshot");
+	$after = $state($ext, $type, $code);
+	foreach ($before as $table => $expected) {
+		verify($expected === $after[$table], "$target changed $table on reinstall");
+	}
+	echo "OK $target restored " . json_encode(array_map('count', $after)) . "\n";
+
+	if ($type === 'module') {
+		$db->query("INSERT INTO {$p}module SET code='$base', name='RE single deletion', setting='$fixture'");
+		$single = ['module_id' => $db->insert_id];
+		$request('extension/module.delete', $single, ['ocn_keep' => '0'], true);
+		$request('extension/module.delete', $single, $keep, true);
+		verify(count($state($ext, $type, $code)['modules']) === count($before['modules']) + 1, "$target refused deletion lost instance");
+		$request('extension/module.delete', $single, $discard);
+		verify($before === $state($ext, $type, $code), "$target single deletion changed siblings");
+		echo "OK $target removed only selected instance\n";
+	}
+	if ($ext === 'ocn_slider') {
+		$request("extension/$type.uninstall", $args, $discard);
+		verify(!$pending() && !$installed($ext, $type, $code) && !array_filter($state($ext, $type, $code)), 'Unexpected retained data');
+		$request("extension/$type.install", $args);
+		verify($installed($ext, $type, $code) && !$pending() && !array_filter($state($ext, $type, $code)), 'Discarded settings came back');
+		$db->query("DELETE FROM {$p}store WHERE store_id=$store");
+		echo "OK $target clean reinstall after discard\n";
+	}
+};
+
+$insert = $db->prepare("INSERT INTO {$p}session (session_id,data,expire) VALUES (?,?,UTC_TIMESTAMP()+INTERVAL 10 MINUTE)");
+$insert->bind_param('ss', $sid, $session);
+$insert->execute();
+try {
+	$cycle('ocn_slider', 'module', 'slider');
+	$cycle('opencart', 'module', 'banner');
+	$cycle('opencart', 'shipping', 'flat');
+	$cycle('opencart', 'payment', 'cod');
+	$cycle('ocn_seo', 'other', 'seo');
+	$cycle('ocn_menu_builder', 'module', 'menu_builder');
+	$cycle('ocn_quick_order', 'module', 'quick_order');
+
+	// A third-party module without Kit, outside the built-in opencart namespace.
+	$fixture = DIR_EXTENSION . 'retention_fixture';
+	verify(!file_exists($fixture), 'Fixture directory occupied');
+	$dir = $fixture . '/admin/controller/module';
+	verify(mkdir($dir, 0755, true), 'Cannot create test module');
+	$file = $dir . '/sample.php';
+	try {
+		file_put_contents($file, <<<'PHP'
+<?php
+namespace Opencart\Admin\Controller\Extension\RetentionFixture\Module;
+class Sample extends \Opencart\System\Engine\Controller {
+	public function install(): void {}
+	public function uninstall(): void {}
+}
+PHP);
+		$cycle('retention_fixture', 'module', 'sample');
+		$request('extension/module.uninstall', ['extension' => 'retention_fixture', 'code' => 'sample'], $discard);
+	} finally {
+		if (is_file($file)) unlink($file);
+		rmdir($dir);
+		rmdir($fixture . '/admin/controller');
+		rmdir($fixture . '/admin');
+		rmdir($fixture);
+	}
+} finally {
+	$db->query("DELETE FROM {$p}session WHERE session_id='$sid'");
+	$restore = $db->prepare("UPDATE {$p}user SET ip=? WHERE user_id=? AND ip='127.0.0.1'");
+	$restore->bind_param('si', $admin['ip'], $user);
+	$restore->execute();
+	verify(!$rows("SELECT 1 FROM {$p}session WHERE session_id='$sid'"), 'Fixture session still active');
+	echo "OK fixture session removed\n";
+}
