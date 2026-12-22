@@ -110,4 +110,30 @@ foreach ([['other_admin', []], ['config', ['config_currency' => 'USD'], 1], ['co
 	$admin->currency($route, $args, $output);
 }
 check($stub->calls === [['extension/demo/currency/cbr.currency', 'EUR']], 'incorrect currency event');
-echo "OK: checkout queue, shipping API, login, updater, currency\n";
+require "$root/admin/controller/ocn/retention.php";
+define('DB_PREFIX', 'test_');
+define('DIR_LANGUAGE', "$root/admin/language/");
+$r->set('db', $events = new class {
+	public array $rows = [];
+	public function query(string $sql): object {
+		check(str_contains($sql, 'status=1'), 'Only active retention events');
+		return (object)['rows' => $this->rows];
+	}
+});
+$retention = new Opencart\Admin\Controller\Ocn\Retention($r);
+$route = 'marketplace/extension';
+$args = [];
+$all = [];
+foreach (['ui' => 'admin/view/marketplace/extension/after', 'before' => 'admin/controller/extension/*/before', 'after' => 'admin/controller/extension/*/after'] as $method => $trigger) {
+	$all[$method] = ['code' => 're_retention_' . $method, 'trigger' => $trigger, 'action' => 'ocn/retention.' . $method];
+}
+foreach (array_keys($all) as $missing) {
+	$events->rows = array_diff_key($all, [$missing => true]);
+	$html = '<body></body>';
+	$retention->ui($route, $args, $html);
+	check($html === '<body></body>', 'No retention prompt without ' . $missing);
+}
+$events->rows = $all;
+$retention->ui($route, $args, $html);
+check(substr_count($html, 'view/javascript/ocn/retention.js') === 1, 'Load retention prompt with all three events');
+echo "OK: checkout queue, shipping API, login, updater, currency, retention events\n";
