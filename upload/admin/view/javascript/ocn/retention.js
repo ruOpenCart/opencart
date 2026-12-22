@@ -210,7 +210,7 @@
         body.set('revision', item.revision)
         if (action === 'restore' && item.selection) body.set('selection', JSON.stringify(item.selection))
       }
-      if (['export', 'restore', 'purge', 'import'].includes(action)) body.set('ocn_risk_ack', '1')
+      if (['export', 'restore', 'purge', 'import', 'rollback', 'discardUndo'].includes(action)) body.set('ocn_risk_ack', '1')
       const response = await fetch(endpoint, {
         method: 'POST', body, cache: 'no-store', redirect: 'error',
         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
@@ -337,14 +337,40 @@
         return row
       }
 
+      function undoSummary(item) {
+        const counts = node('div', 'd-flex flex-wrap gap-2 small mb-2')
+        for (const group of ['settings', 'modules', 'layouts', 'history']) {
+          counts.append(node('span', 'border rounded px-2 py-1', text['text_' + group] + ' · ' + item.counts[group]))
+        }
+        return counts
+      }
+
+      function showUndo(points) {
+        main.append(node('h3', 'fs-5 mt-3', text.text_undo_title), node('p', 'text-body-secondary', text.text_undo_help))
+        for (const point of points) {
+          const card = node('section', 'border rounded p-3 mb-2')
+          card.append(summary(point), undoSummary(point))
+          if (point.can_modify) {
+            const controls = node('div', 'd-flex flex-wrap gap-2')
+            controls.append(button(text.button_rollback, () => confirmAction(point, 'rollback')),
+              button(text.button_discardUndo, () => confirmAction(point, 'discardUndo'), 'outline-danger'))
+            card.append(controls)
+          } else {
+            card.append(node('p', 'text-body-secondary mb-0', text.text_readonly))
+          }
+          main.append(card)
+        }
+      }
+
       async function showList(success) {
         const data = await load('list')
         if (!data) return
         screen(button(text.button_refresh, () => showList()), button(text.button_close, () => modal.hide(), 'outline-secondary'))
         if (data.can_import) footer.prepend(button(text.button_import_json, chooseFile, 'primary'))
         if (success) message(success, 'success')
-        if (!data.items.length) return message(text.text_empty, 'info')
-        main.append(node('p', 'text-body-secondary', text.text_manager_help))
+        const points = data.undo || []
+        if (!data.items.length && !points.length) return message(text.text_empty, 'info')
+        if (data.items.length) main.append(node('p', 'text-body-secondary', text.text_manager_help))
         for (const item of data.items) {
           const card = node('section', 'border rounded p-3 mb-2')
           card.append(summary(item))
@@ -355,6 +381,7 @@
           card.append(controls)
           main.append(card)
         }
+        if (points.length) showUndo(points)
       }
 
       function chooseFile() {
@@ -550,17 +577,19 @@
           (install ? text.button_install_restore : text['button_' + action])
         screen(button(text.button_cancel, partial ? partial.back : () => showList(), 'outline-secondary'))
         main.append(summary(item))
+        if (action === 'rollback' || action === 'discardUndo') main.append(undoSummary(item))
         if (partial) {
           main.append(node('p', 'fw-semibold', partial.title))
           renderDetails(partial.preview)
           if (install) message(text.text_selection_install, 'warning')
         }
         message(text.text_notice, 'warning')
+        if (action === 'restore') message(text.text_auto_undo, 'warning')
         message(partial ? text.text_selection_risk : text['text_' + (install ? 'install' : action) + '_risk'], 'danger')
         acknowledge(label, action === 'export' ? 'primary' : 'danger', async () => {
           const result = await load(action, item)
           if (!result) return
-          if (action === 'restore') document.getElementById('input-type').dispatchEvent(new Event('change', { bubbles: true }))
+          if (action === 'restore' || action === 'rollback') document.getElementById('input-type').dispatchEvent(new Event('change', { bubbles: true }))
           showList(result.success)
         })
       }

@@ -118,3 +118,15 @@ $_['text_partial'] = 'Selected entries restored. The remaining entries are still
 $_['error_selection'] = 'Select at least one available entry. If the snapshot has changed, open it again.';
 $_['error_dependency'] = 'The selected layout assignment requires a module instance. If it is missing from the store, select it along with the assignment.';
 $_['error_conflict'] = 'Selected entries conflict with store data. Check module instances, layout assignments and history before trying again.';
+
+$_['button_rollback'] = 'Roll back';
+$_['button_discardUndo'] = 'Delete restore point';
+$_['text_undo_title'] = 'Restore points';
+$_['text_undo_help'] = 'Each extension has one restore point from just before its latest restore. Counts show how many entries that restore affected.';
+$_['text_auto_undo'] = 'The store will automatically save current data before applying changes. This will replace the previous restore point for this extension.';
+$_['text_rollback_risk'] = 'Rolling back will reinstate the previous settings and remove entries added by the latest restore. The original snapshot will be available again as it was before that operation. The extension will stay installed. The restore point will be deleted.';
+$_['text_discardUndo_risk'] = 'You will permanently lose the option to undo the latest restore for this extension through the manager. Store data and saved snapshots will stay unchanged.';
+$_['text_rolled_back'] = 'Latest restore rolled back. The original snapshot is available again.';
+$_['text_undo_deleted'] = 'Restore point deleted.';
+$_['error_undo_changed'] = 'Rollback is unavailable. Affected data or the remaining snapshot has changed, or a new layout assignment was added. Refresh the list and check the data.';
+$_['error_undo_failed'] = 'The restore point operation failed. Check the error log and refresh the list.';
