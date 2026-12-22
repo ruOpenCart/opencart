@@ -233,6 +233,21 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	}
 	$ref = ['target' => $target, 'revision' => $items[$target]['revision']];
 	$ack = ['ocn_risk_ack' => '1'];
+	$points = static function () use ($call): array {
+		$list = $call('list')['undo'] ?? null;
+		verify(is_array($list) && array_is_list($list), 'Missing undo list');
+		$points = array_column($list, null, 'target');
+		verify(count($points) === count($list), 'Duplicate undo point for one extension');
+		return $points;
+	};
+	$point = static function (string $target, array $counts) use ($points): array {
+		$item = $points()[$target] ?? [];
+		verify(!empty($item['created']) && !empty($item['revision']) && !empty($item['can_modify']), "Missing undo metadata: $target");
+		foreach ($counts as $group => $n) {
+			verify(($item['counts'][$group] ?? null) === $n, "Wrong undo count: $target $group");
+		}
+		return ['target' => $target, 'revision' => $item['revision']];
+	};
 	$stale = $ref;
 	$stale['revision'][0] = $stale['revision'][0] === '0' ? '1' : '0';
 	foreach (['purge', 'restore', 'export'] as $action) {
@@ -330,10 +345,34 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	$db->query("INSERT INTO {$p}setting SET store_id=0,code='module_sample',`key`='module_sample_value',value='older',serialized=0");
 	$list = array_column($call('list')['items'], null, 'target');
 	verify($list[$other]['installed'] && $list[$other]['available'], 'Expected installed fixture');
+	$source = $snapshots();
 	$call('restore', ['target' => $other, 'revision' => $list[$other]['revision']] + $ack);
 	$restored = $state('retention_fixture', 'module', 'sample')['settings'];
 	verify(count($restored) === 1 && $restored[0]['value'] === 'retained' && !$snapshots(), 'In-place restore failed');
 	echo "OK installed extension restored without reinstall\n";
+	$sliderPoint = $point($target, array_map('count', $details));
+	$undo = $point($other, ['settings' => 1, 'modules' => 0, 'layouts' => 0, 'history' => 0]);
+	$obsolete = $undo;
+	$obsolete['revision'][0] = $undo['revision'][0] === '0' ? '1' : '0';
+	foreach (['rollback', 'discardUndo'] as $action) {
+		$call($action, $undo, true);
+		$call($action, $obsolete + $ack, true);
+	}
+	$sampleSettings = static fn(): array => $state('retention_fixture', 'module', 'sample')['settings'];
+	verify(!$snapshots() && $sampleSettings() === $restored && $point($other, []) === $undo, 'Refused undo changed data');
+	$db->query("UPDATE {$p}setting SET value='later' WHERE code='module_sample'");
+	$call('rollback', $undo + $ack, true);
+	verify(!$snapshots() && $sampleSettings()[0]['value'] === 'later' && isset($points()[$other]), 'Rollback erased a later edit');
+	$db->query("UPDATE {$p}setting SET value='retained' WHERE code='module_sample'");
+	$call('rollback', $undo + $ack);
+	verify($sampleSettings()[0]['value'] === 'older' && $snapshots() === $source && !isset($points()[$other]), 'Full undo lost old value or source');
+	verify($point($target, []) === $sliderPoint, 'Full undo changed another extension point');
+	$call('rollback', $undo + $ack, true);
+	$list = array_column($call('list')['items'], null, 'target');
+	$call('restore', ['target' => $other, 'revision' => $list[$other]['revision']] + $ack);
+	$call('discardUndo', $point($other, ['settings' => 1]) + $ack);
+	verify($sampleSettings() === $restored && !$snapshots() && !isset($points()[$other]) && $point($target, []) === $sliderPoint, 'Discarding undo changed live or adjacent data');
+	echo "OK full undo, confirmation, stale point, later edit conflict and targeted discard\n";
 	$busy = uploadSnapshot($call, 'preview', $export)['preview'];
 	verify($busy['ticket'] === '' && $busy['changes']['modules'][0]['change'] === 'conflict', 'Occupied module id accepted');
 	$legacy = ['format' => 1, 'target' => $other, 'created' => $export['created'], 'rows' => ['setting' => [['store_id' => 0, 'code' => 'module_sample', 'key' => 'module_sample_value', 'value' => 'retained', 'serialized' => 0]]]];
@@ -410,6 +449,20 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	verify($next !== $ref && $call('view', $next)['details'] === $details, 'Incorrect remainder or unchanged revision');
 	$call('restore', $ref + $ack + $select($placement), true);
 	verify($live() === $partial && $reference() === $next, 'Stale selection changed data');
+	$partialUndo = $point($target, ['settings' => 1, 'modules' => 1, 'history' => 1, 'layouts' => 0]);
+	$db->query("INSERT INTO {$p}layout_module SET layout_id=$layout, code='ocn_slider.slider.$second', position='content_top', sort_order=77");
+	$binding = (int)$db->insert_id;
+	$linked = $live();
+	$call('rollback', $partialUndo + $ack, true);
+	verify($live() === $linked && $reference() === $next, 'Rollback orphaned a new layout link');
+	$db->query("DELETE FROM {$p}layout_module WHERE layout_module_id=$binding");
+	$call('rollback', $partialUndo + $ack);
+	verify($installed('ocn_slider', 'module', 'slider') && !array_filter($live()) && $snapshots() === $original &&
+		!isset($points()[$target]), 'Partial undo failed to restore original snapshot or kept restored rows');
+	$call('restore', $reference() + $ack + $select($pick));
+	$next = $reference();
+	verify($live() === $partial && $call('view', $next)['details'] === $details, 'Partial restore after undo changed data');
+	echo "OK partial undo after installation and protection of new layout links\n";
 	// The remaining placement can reference an instance already restored into this store.
 	$remainder = $call('export', $next + $ack);
 	$preview = uploadSnapshot($call, 'preview', $remainder)['preview'];
@@ -424,8 +477,16 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	array_splice($details['layouts'], $placement['layouts'][0], 1);
 	$last = $reference();
 	verify($last !== $next && $call('view', $last)['details'] === $details, 'Placement left incorrect remainder');
+	$layoutPoint = $point($target, ['layouts' => 1, 'modules' => 0]);
+	$lastSnapshot = $snapshots();
 	$call('restore', $last + $ack + $select(array_map('array_keys', $details)));
 	verify(!$snapshots() && $live() === $expected, 'Final selection failed to consume snapshot or restore original data');
+	$call('rollback', $layoutPoint + $ack, true);
+	$call('rollback', $point($target, array_map('count', $details)) + $ack);
+	verify($live() === $partial && $snapshots() === $lastSnapshot, 'Latest undo reversed earlier steps or lost the remainder');
+	$call('restore', $reference() + $ack);
+	verify(!$snapshots() && $live() === $expected, 'Full restoration after last-step undo changed original data');
+	echo "OK latest undo replaces previous point and preserves earlier restored data\n";
 	echo "OK selective settings, instances, layouts, Kit history, stale revision and exact remainder\n";
 };
 
