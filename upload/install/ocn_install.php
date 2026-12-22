@@ -224,6 +224,15 @@ function ocn_install_htaccess(string $base): bool {
  * @param array{countries: string, demo: bool, seo_url: bool, base: string, packages: array, exclude_default: string[]} $options
  */
 function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, array $options): void {
+	// The retention controller requires all three events to be enabled.
+	foreach ([
+		['re_retention_ui', 'Show OCN data retention options', 'admin/view/marketplace/extension/after', 'ocn/retention.ui', 100],
+		['re_retention_before', 'Check OCN data retention before uninstall', 'admin/controller/extension/*/before', 'ocn/retention.before', 1],
+		['re_retention_after', 'Finish OCN data retention after uninstall', 'admin/controller/extension/*/after', 'ocn/retention.after', 100],
+	] as [$code, $description, $trigger, $action, $order]) {
+		$db->query("INSERT INTO `" . $prefix . "event` SET `code` = '$code', `description` = '$description', `trigger` = '$trigger', `action` = '$action', `status` = 1, `sort_order` = $order");
+	}
+
 	// Runtime fixes can be turned off individually in Extensions > Events.
 	$events = [
 		['re_no_promotion', 'Skip OpenCart recommendations in extension lists', 'admin/controller/marketplace/promotion/before', 'promotion', 100],
