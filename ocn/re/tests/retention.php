@@ -431,7 +431,7 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	$reference = static function () use ($call, $target): array {
 		$item = array_column($call('list')['items'], null, 'target')[$target] ?? null;
 		verify(!empty($item['revision']), 'Missing partial snapshot');
-		return ['target' => $target, 'revision' => $item['revision'], 'id' => $item['id']];
+		return ['target' => $target, 'revision' => $item['revision']];
 	};
 	$select = static fn(array $selection): array => ['selection' => json_encode($selection, JSON_THROW_ON_ERROR)];
 	$index = static function (array $rows, string $field, string $value): int {
@@ -527,6 +527,7 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	}
 	verify($policy() === $initial, 'Invalid policy modified limits');
 	$configure(6, 21);
+	$call('policy', $change + $ack, true);
 	try {
 		$entries = [];
 		foreach (range(1, 4) as $n) {
@@ -575,6 +576,21 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 		verify(!$history() && $point($target, [])['id'] === $neighbour, 'Wrong age cleanup');
 		verify($sampleSettings() === $end && !$snapshots() && $live() === $expected, 'Cleanup altered data');
 		echo "OK retention bounds, per-extension limit, expiration and targeted discard\n";
+		$configure(5, 30);
+		// Full restores from different imports do not share a pending snapshot.
+		$baseline = $sampleSettings();
+		foreach (['one', 'two'] as $value) {
+			$source = json_encode(['setting' => [array_replace($entries[0], ['value' => $value])]], JSON_THROW_ON_ERROR);
+			$db->query("INSERT INTO {$p}ocn_retention SET target='$other',payload='" . $db->real_escape_string($source) . "',created=NOW()");
+			$step();
+		}
+		verify(count($history()) === 2, 'Independent full restore points missing');
+		$call('rollback', $point($other, []) + $ack);
+		$call('rollback', $point($other, []) + $ack);
+		verify(!$history() && $sampleSettings() === $baseline, 'Earlier point invalidated by restored snapshot');
+		$item = array_column($call('list')['items'], null, 'target')[$other];
+		$call('purge', ['target' => $other, 'revision' => $item['revision']] + $ack);
+		echo "OK independent full restore history and stale policy\n";
 	} finally {
 		$configure((int)$initial['limit'], (int)$initial['days']);
 	}

@@ -1,6 +1,8 @@
 <?php
 namespace Opencart\Admin\Controller\Ocn;
 
+use Opencart\System\Library\RetentionHistory;
+
 /**
  * RE events around the stock extension list. Keep the snapshot outside setting:
  * disabled credentials and status flags must not be loaded on every request.
@@ -67,7 +69,7 @@ class Retention extends \Opencart\System\Engine\Controller {
 
 		$attr = static fn(array $values): string => htmlspecialchars(json_encode($values, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), ENT_QUOTES, 'UTF-8');
 		$url = 'index.php?route=extension/module.snapshots&amp;user_token=' . rawurlencode((string)($data['user_token'] ?? ''));
-		$script = '<script src="view/javascript/ocn/retention.js?v=5" data-manager="' . $url . '" data-text="' . $attr($this->messages()) . '" data-packages="' . $attr($packages) . '"></script>';
+		$script = '<script src="view/javascript/ocn/retention.js?v=6" data-manager="' . $url . '" data-text="' . $attr($this->messages()) . '" data-packages="' . $attr($packages) . '"></script>';
 		$pos = strripos($output, '</body>');
 		$output = substr_replace($output, $script, $pos === false ? strlen($output) : $pos, 0);
 	}
@@ -250,8 +252,15 @@ class Retention extends \Opencart\System\Engine\Controller {
 		$target = $post['target'] ?? '';
 		$locked = false;
 		try {
+			if ($action === 'policy') {
+				$this->configureHistory($post);
+				return;
+			}
 			if ($action === 'list') {
-				$this->reply(['items' => $this->snapshots(), 'undo' => $this->snapshots(true), 'can_import' => $this->user->hasPermission('modify', 'marketplace/extension')]);
+				$this->ensureHistory();
+				$policy = (new RetentionHistory($this->db))->cleanup();
+				$policy['can_modify'] = $this->canConfigureHistory();
+				$this->reply(['policy' => $policy, 'items' => $this->snapshots(), 'undo' => $this->snapshots(true), 'can_import' => $this->user->hasPermission('modify', 'marketplace/extension')]);
 				return;
 			}
 			if ($action === 'preview' || $action === 'import') {
@@ -282,6 +291,7 @@ class Retention extends \Opencart\System\Engine\Controller {
 				return;
 			}
 			if ($action === 'rollback' || $action === 'discardUndo') {
+				$this->ensureHistory();
 				$this->undo($target, $post, $action === 'discardUndo');
 				return;
 			}
@@ -400,8 +410,16 @@ class Retention extends \Opencart\System\Engine\Controller {
 		}
 		$items = [];
 		$revision = self::REVISION;
-		$extra = $undo ? ', counts' : '';
-		$list = $this->db->query("SELECT target, created, OCTET_LENGTH(payload) AS bytes, $revision AS revision $extra FROM " . DB_PREFIX . "$table ORDER BY created DESC, target")->rows;
+		$extra = $undo ? ', counts, id' : '';
+		$order = $undo ? 'id DESC' : 'created DESC, target';
+		$list = $this->db->query("SELECT target, created, OCTET_LENGTH(payload) AS bytes, $revision AS revision $extra FROM " . DB_PREFIX . "$table ORDER BY $order")->rows;
+		$chains = [];
+		if ($undo) {
+			foreach ($list as $item) {
+				$chains[$item['target']][$item['id']] = $item['revision'];
+			}
+		}
+		$statuses = [];
 		foreach ($list as $item) {
 			if (!$this->validTarget($item['target'])) {
 				continue;
@@ -412,8 +430,13 @@ class Retention extends \Opencart\System\Engine\Controller {
 				if ($undo) {
 					$item['counts'] = json_decode($item['counts'], true, 4, JSON_THROW_ON_ERROR);
 				}
-				$status = $this->status($package, $type, $code);
-				$item['revision'] = $this->revision($item['revision'], $status);
+				$status = $statuses[$item['target']] ??= $this->status($package, $type, $code);
+				if ($undo) {
+					$item['id'] = (string)$item['id'];
+					$item['revision'] = $this->historyRevision($chains[$item['target']], $item['id'], $status);
+				} else {
+					$item['revision'] = $this->revision($item['revision'], $status);
+				}
 				$items[] = $item + $status;
 			}
 		}
@@ -830,13 +853,86 @@ class Retention extends \Opencart\System\Engine\Controller {
 		}
 	}
 
+	private function ensureHistory(): void {
+		$p = DB_PREFIX;
+		$table = $p . 'ocn_retention_undo';
+		if (!$this->exists('ocn_retention_undo')) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS $table (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+				target VARCHAR(196) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+				payload LONGTEXT NOT NULL, counts VARCHAR(255) NOT NULL, created DATETIME NOT NULL,
+				KEY target_id (target,id), KEY expiry (created)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+		}
+		// The previous one-point schema used target as its primary key.
+		if (!$this->db->query("SHOW COLUMNS FROM $table LIKE 'id'")->num_rows) {
+			$lock = $this->lockName('history', 'schema');
+			if ((int)$this->db->query("SELECT GET_LOCK('$lock', 5) AS locked")->row['locked'] !== 1) {
+				throw new \RuntimeException('History migration busy');
+			}
+			try {
+				if (!$this->db->query("SHOW COLUMNS FROM $table LIKE 'id'")->num_rows) {
+					$this->db->query("ALTER TABLE $table DROP PRIMARY KEY, ADD id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ADD KEY target_id(target,id), ADD KEY expiry(created)");
+				}
+			} finally {
+				$this->db->query("SELECT RELEASE_LOCK('$lock')");
+			}
+		}
+		if (!$this->exists('ocn_retention_policy')) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS {$p}ocn_retention_policy (
+				id TINYINT PRIMARY KEY, max_points TINYINT UNSIGNED NOT NULL, max_days SMALLINT UNSIGNED NOT NULL,
+				version BIGINT UNSIGNED NOT NULL DEFAULT 1
+			) ENGINE=InnoDB");
+		}
+		$this->db->query("INSERT IGNORE INTO {$p}ocn_retention_policy SET id=1, max_points=5, max_days=30");
+	}
+
+	private function canConfigureHistory(): bool {
+		return $this->user->hasPermission('modify', 'marketplace/extension') && $this->user->hasPermission('modify', 'setting/setting');
+	}
+
+	private function configureHistory(array $post): void {
+		if (!$this->canConfigureHistory()) {
+			$this->error('error_manager_access');
+			return;
+		}
+		if (($post['ocn_risk_ack'] ?? null) !== '1') {
+			$this->error('error_manager_confirm');
+			return;
+		}
+		foreach (['limit' => 50, 'days' => 365] as $field => $max) {
+			$value = $post[$field] ?? null;
+			if (!is_string($value) || (string)(int)$value !== $value || $value < 1 || $value > $max) {
+				$this->error('error_policy');
+				return;
+			}
+		}
+		$this->ensureHistory();
+		$this->db->query('START TRANSACTION');
+		try {
+			$history = new RetentionHistory($this->db);
+			$old = $history->policy(true);
+			if (($post['revision'] ?? null) !== $old['revision']) {
+				throw new \UnexpectedValueException();
+			}
+			$this->db->query("UPDATE " . DB_PREFIX . "ocn_retention_policy SET max_points=" . (int)$post['limit'] . ", max_days=" . (int)$post['days'] . ", version=version+1 WHERE id=1");
+			$history->prune($history->policy());
+			$this->db->query('COMMIT');
+		} catch (\Throwable $e) {
+			$this->db->query('ROLLBACK');
+			$this->error('error_policy');
+			return;
+		}
+		$this->reply(['success' => $this->messages()['text_policy_saved']]);
+	}
+
+	private function historyRevision(array $entries, string $id, array $status): string {
+		return $this->revision(hash('sha256', $id . ':' . json_encode($entries, JSON_THROW_ON_ERROR)), $status);
+	}
+
 	/** Keep undo separate from pending data: normal installation must never apply it. */
 	private function prepareUndo(array $rows): void {
-		$p = DB_PREFIX;
-		$this->db->query("CREATE TABLE IF NOT EXISTS {$p}ocn_retention_undo (
-			target VARCHAR(196) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
-			payload LONGTEXT NOT NULL, counts VARCHAR(255) NOT NULL, created DATETIME NOT NULL
-		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+		$this->ensureHistory();
 		$this->requireTransactions($rows);
 	}
 
@@ -863,7 +959,7 @@ class Retention extends \Opencart\System\Engine\Controller {
 	}
 
 	/** Compare only affected rows, plus links that would be orphaned by removing an instance. */
-	private function liveDigest(string $target, array $point): string {
+	private function liveDigest(string $target, array $point, ?array $pending = null): string {
 		[$package, $type, $code] = explode('/', $target);
 		$p = DB_PREFIX;
 		$live = ['setting' => $this->lockedSettings($type . '_' . $code, $point['keys'])];
@@ -882,23 +978,60 @@ class Retention extends \Opencart\System\Engine\Controller {
 				$live['scopes'] = $this->db->query("SELECT record_id FROM {$p}ocn_settings_history WHERE package='$package' AND SUBSTRING_INDEX(scope, ':', -1) IN ('" . implode("','", $ids) . "') ORDER BY record_id FOR UPDATE")->rows;
 			}
 		}
-		$live['pending'] = $this->db->query("SELECT " . self::REVISION . " AS revision FROM {$p}ocn_retention WHERE target='$target' FOR UPDATE")->row;
+		$live['pending'] = $pending ?? $this->db->query("SELECT " . self::REVISION . " AS revision FROM {$p}ocn_retention WHERE target='$target' FOR UPDATE")->row;
 		return hash('sha256', json_encode($live, JSON_THROW_ON_ERROR));
 	}
 
 	private function saveUndo(object $state, array $point): void {
 		$key = $state->key;
+		$history = new RetentionHistory($this->db);
+		$policy = $history->policy(true);
 		$table = DB_PREFIX . 'ocn_retention_undo';
-		$point['after'] = $this->liveDigest($key, $point);
+		$point['pending'] = $this->db->query("SELECT " . self::REVISION . " AS revision FROM " . DB_PREFIX . "ocn_retention WHERE target='$key' FOR UPDATE")->row;
+		$point['after'] = $this->liveDigest($key, $point, $point['pending']);
 		$point['nonce'] = bin2hex(random_bytes(12));
 		$counts = json_encode(array_map('count', $this->details($state->rows)), JSON_THROW_ON_ERROR);
 		$payload = json_encode($point, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-		$this->db->query("DELETE FROM $table WHERE target='$key'");
 		$this->db->query("INSERT INTO $table SET target='$key', created=NOW(), counts='$counts', payload='" . $this->db->escape($payload) . "'");
-		$stored = $this->db->query("SELECT payload FROM $table WHERE target='$key'")->row;
+		$id = (int)$this->db->getLastId();
+		$stored = $this->db->query("SELECT payload FROM $table WHERE id=$id")->row;
 		if (($stored['payload'] ?? null) !== $payload) {
 			throw new \RuntimeException('Incomplete undo snapshot');
 		}
+		$history->prune($policy, $key);
+	}
+
+	private function readPoint(int $id): array {
+		$stored = $this->db->query("SELECT payload FROM " . DB_PREFIX . "ocn_retention_undo WHERE id=$id")->row;
+		return json_decode($stored['payload'], true, 32, JSON_THROW_ON_ERROR);
+	}
+
+	private function reverseStep(string $target, string $type, string $code, array $point): array {
+		$p = DB_PREFIX;
+		foreach (self::IDS as $name => $field) {
+			if (!empty($point['ids'][$name])) {
+				$ids = implode(',', array_map('intval', $point['ids'][$name]));
+				$this->db->query("DELETE FROM {$p}{$name} WHERE $field IN ($ids)");
+				if ($this->db->countAffected() !== count($point['ids'][$name])) {
+					throw new \UnexpectedValueException();
+				}
+			}
+		}
+		foreach ($point['before'] as $row) {
+			$this->insertRecord('setting', $row);
+		}
+		if ($this->lockedSettings($type . '_' . $code, $point['keys']) !== $point['before']) {
+			throw new \RuntimeException('Incomplete setting rollback');
+		}
+		$payload = $this->db->escape($point['source']['payload']);
+		$created = $this->db->escape($point['source']['created']);
+		$this->db->query("DELETE FROM {$p}ocn_retention WHERE target='$target'");
+		$this->db->query("INSERT INTO {$p}ocn_retention SET target='$target', created='$created', payload='$payload'");
+		$source = $this->db->query("SELECT " . self::REVISION . " AS revision FROM {$p}ocn_retention WHERE target='$target'")->row;
+		if ($source['revision'] !== $point['source']['revision']) {
+			throw new \RuntimeException('Incomplete snapshot rollback');
+		}
+		return $source;
 	}
 
 	private function undo(string $target, array $post, bool $discard): void {
@@ -911,42 +1044,47 @@ class Retention extends \Opencart\System\Engine\Controller {
 		}
 		$this->db->query('START TRANSACTION');
 		try {
+			$policy = (new RetentionHistory($this->db))->policy(true);
 			$status = $this->status($package, $type, $code);
-			$stored = $this->db->query("SELECT payload, " . self::REVISION . " AS revision FROM $table WHERE target='$target' FOR UPDATE")->row;
-			if (!$stored || ($post['revision'] ?? null) !== $this->revision($stored['revision'], $status)) {
+			$entries = $this->db->query("SELECT id, " . self::REVISION . " AS revision, created <= DATE_SUB(NOW(), INTERVAL " . $policy['days'] . " DAY) AS expired FROM $table WHERE target='$target' ORDER BY id DESC FOR UPDATE")->rows;
+			$chain = array_column($entries, 'revision', 'id');
+			$id = $post['id'] ?? '';
+			if (!is_string($id) || !isset($chain[$id]) || array_filter(array_column($entries, 'expired'))
+				|| ($post['revision'] ?? null) !== $this->historyRevision($chain, $id, $status)) {
 				throw new \UnexpectedValueException();
 			}
-			if (!$discard) {
-				$point = json_decode($stored['payload'], true, 32, JSON_THROW_ON_ERROR);
-				$this->requireTransactions($point['ids']);
-				if (!$status['installed'] || !$status['available'] || $this->liveDigest($target, $point) !== $point['after']) {
+			$id = (int)$id;
+			if ($discard) {
+				$this->db->query("DELETE FROM $table WHERE target='$target' AND id <= $id");
+			} else {
+				if (!$status['installed'] || !$status['available']) {
 					throw new \UnexpectedValueException();
 				}
-				foreach (self::IDS as $name => $field) {
-					if (!empty($point['ids'][$name])) {
-						$ids = implode(',', array_map('intval', $point['ids'][$name]));
-						$this->db->query("DELETE FROM {$p}{$name} WHERE $field IN ($ids)");
-						if ($this->db->countAffected() !== count($point['ids'][$name])) {
+				foreach ($entries as $index => $entry) {
+					$step = (int)$entry['id'];
+					if ($step < $id) {
+						// The new head now guards the snapshot returned by the selected step.
+						$previous = $this->readPoint($step);
+						$previous['expected'] = $source;
+						$payload = $this->db->escape(json_encode($previous, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+						$this->db->query("UPDATE $table SET payload='$payload' WHERE id=$step");
+						break;
+					}
+					$point = $this->readPoint($step);
+					$this->requireTransactions($point['ids']);
+					if ($index === 0 && isset($point['pending'])) {
+						$pending = $this->db->query("SELECT " . self::REVISION . " AS revision FROM {$p}ocn_retention WHERE target='$target' FOR UPDATE")->row;
+						if ($pending !== ($point['expected'] ?? $point['pending'])) {
 							throw new \UnexpectedValueException();
 						}
 					}
+					if ($this->liveDigest($target, $point, $point['pending'] ?? null) !== $point['after']) {
+						throw new \UnexpectedValueException();
+					}
+					$source = $this->reverseStep($target, $type, $code, $point);
 				}
-				foreach ($point['before'] as $row) {
-					$this->insertRecord('setting', $row);
-				}
-				if ($this->lockedSettings($type . '_' . $code, $point['keys']) !== $point['before']) {
-					throw new \RuntimeException('Incomplete setting rollback');
-				}
-				$payload = $this->db->escape($point['source']['payload']);
-				$created = $this->db->escape($point['source']['created']);
-				$this->db->query("DELETE FROM {$p}ocn_retention WHERE target='$target'");
-				$this->db->query("INSERT INTO {$p}ocn_retention SET target='$target', created='$created', payload='$payload'");
-				$source = $this->db->query("SELECT " . self::REVISION . " AS revision FROM {$p}ocn_retention WHERE target='$target'")->row;
-				if ($source['revision'] !== $point['source']['revision']) {
-					throw new \RuntimeException('Incomplete snapshot rollback');
-				}
+				$this->db->query("DELETE FROM $table WHERE target='$target' AND id >= $id");
 			}
-			$this->db->query("DELETE FROM $table WHERE target='$target'");
 			$this->db->query('COMMIT');
 		} catch (\Throwable $e) {
 			$this->db->query('ROLLBACK');

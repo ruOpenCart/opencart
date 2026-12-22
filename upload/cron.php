@@ -227,6 +227,15 @@ foreach ($config->get('action_pre_action') as $pre_action) {
 	$loader->controller($pre_action);
 }
 
+// RE history is independent of extension update checks.
+if ($registry->has('db')) {
+	try {
+		(new \Opencart\System\Library\RetentionHistory($registry->get('db')))->scheduled();
+	} catch (\Throwable $e) {
+		$log->write('RE retention cleanup failed: ' . get_class($e));
+	}
+}
+
 // Dispatch
 $loader->controller('cron/cron');
 
