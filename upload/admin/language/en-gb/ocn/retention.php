@@ -1,0 +1,23 @@
+<?php
+$_['title_uninstall'] = 'Uninstall extension';
+$_['title_instance'] = 'Delete module instance';
+$_['text_notice'] = 'You use this software at your own risk. The author accepts no liability whatsoever.';
+$_['text_instance'] = 'This instance will lose its settings and stop appearing on the storefront. The module and other instances will remain. There is no automatic recovery.';
+$_['text_unsupported'] = 'RE cannot retain data for this extension. You may lose settings, instances, layout assignments, history, backups and other extension data. Reinstalling may not restore them.';
+$_['text_choice'] = 'What should happen to the extension data?';
+$_['text_keep'] = 'Keep for reinstallation';
+$_['text_keep_help'] = 'RE will retain only settings, Kit change history and local settings backups, instances and their layout assignments. Reinstalling this extension on this store will restore them automatically.';
+$_['text_standard_help'] = 'RE will retain only standard module settings, instances and their layout assignments. Reinstalling this module on this store will restore them automatically.';
+$_['text_standard_remove'] = 'Module settings, instances and their layout assignments may be lost. RE will not retain them for recovery.';
+$_['text_tables'] = 'With either choice, the extension can delete its own database tables. For example, if cleanup is enabled, reviews and customer requests may be lost.';
+$_['text_remove'] = 'Delete according to the extension rules';
+$_['text_remove_help'] = 'RE will not retain data for recovery. You may lose settings, instances, layout assignments, change history, local Kit backups and other data the extension removes.';
+$_['text_prepare'] = 'First test the removal on a test store and make an independent backup of the files and database. Proceed on a live store only if you understand the consequences.';
+$_['text_ack'] = 'I understand the consequences, tested the removal on a test store and made an independent backup of the files and database.';
+$_['button_cancel'] = 'Cancel';
+$_['button_uninstall'] = 'Uninstall extension';
+$_['button_instance'] = 'Delete instance';
+$_['text_busy'] = 'Removing…';
+$_['error_confirmation'] = 'Confirm that you understand the consequences, tested the removal on a test store and made an independent backup.';
+$_['error_request'] = 'Unable to confirm the result. Reload the page and check the extension status.';
+$_['error_retention'] = 'A conflict occurred while saving or restoring extension data. Check the error log and your independent backup before trying again.';
