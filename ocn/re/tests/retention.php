@@ -236,17 +236,23 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	$points = static function () use ($call): array {
 		$list = $call('list')['undo'] ?? null;
 		verify(is_array($list) && array_is_list($list), 'Missing undo list');
-		$points = array_column($list, null, 'target');
-		verify(count($points) === count($list), 'Duplicate undo point for one extension');
+		$points = [];
+		foreach ($list as $item) {
+			verify(is_string($item['id'] ?? null) && ctype_digit($item['id']), 'Missing undo id');
+			$key = $item['target'];
+			$prev = $points[$key] ?? [];
+			if ($prev) verify((int)end($prev)['id'] > (int)$item['id'], 'Expected newest point first');
+			$points[$key][] = $item;
+		}
 		return $points;
 	};
-	$point = static function (string $target, array $counts) use ($points): array {
-		$item = $points()[$target] ?? [];
+	$point = static function (string $target, array $counts, int $offset = 0) use ($points): array {
+		$item = $points()[$target][$offset] ?? [];
 		verify(!empty($item['created']) && !empty($item['revision']) && !empty($item['can_modify']), "Missing undo metadata: $target");
 		foreach ($counts as $group => $n) {
 			verify(($item['counts'][$group] ?? null) === $n, "Wrong undo count: $target $group");
 		}
-		return ['target' => $target, 'revision' => $item['revision']];
+		return ['target' => $target, 'revision' => $item['revision'], 'id' => $item['id']];
 	};
 	$stale = $ref;
 	$stale['revision'][0] = $stale['revision'][0] === '0' ? '1' : '0';
@@ -337,6 +343,8 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	verify($before === $state('ocn_slider', 'module', 'slider'), 'Manager restored different slider data');
 	$request('extension/module.install', $sample);
 	verify(!array_filter($state('retention_fixture', 'module', 'sample')), 'Purged fixture data reappeared');
+	// Ignore sample points left by a previous lifecycle test on this disposable installation.
+	if (isset($points()[$other])) $call('discardUndo', $point($other, []) + $ack);
 	// A package can already be installed, e.g. after a stopped restore. Apply settings in place.
 	$payload = $db->real_escape_string(json_encode(['setting' => [[
 		'store_id' => 0, 'code' => 'module_sample', 'key' => 'module_sample_value', 'value' => 'retained', 'serialized' => 0
@@ -412,6 +420,7 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	echo "OK legacy diff, live changes, occupied IDs and replacement\n";
 	echo "OK manager targeted purge and exact restore with automatic installation\n";
 
+	$call('discardUndo', $sliderPoint + $ack);
 	// Two instances, each with its own placement and real Kit records. SQL row order is not part of the API.
 	$second = $slider();
 	$db->query("INSERT INTO {$p}setting SET store_id=0, code='module_slider', `key`='module_slider_select_test', value='RE_PRIVATE_FIXTURE_SECOND', serialized=0");
@@ -422,7 +431,7 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	$reference = static function () use ($call, $target): array {
 		$item = array_column($call('list')['items'], null, 'target')[$target] ?? null;
 		verify(!empty($item['revision']), 'Missing partial snapshot');
-		return ['target' => $target, 'revision' => $item['revision']];
+		return ['target' => $target, 'revision' => $item['revision'], 'id' => $item['id']];
 	};
 	$select = static fn(array $selection): array => ['selection' => json_encode($selection, JSON_THROW_ON_ERROR)];
 	$index = static function (array $rows, string $field, string $value): int {
@@ -498,8 +507,77 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	verify($live() === $partial && $snapshots() === $lastSnapshot, 'Latest undo reversed earlier steps or lost the remainder');
 	$call('restore', $reference() + $ack);
 	verify(!$snapshots() && $live() === $expected, 'Full restoration after last-step undo changed original data');
-	echo "OK latest undo replaces previous point and preserves earlier restored data\n";
+	echo "OK latest undo preserves earlier points and restored data\n";
 	echo "OK selective settings, instances, layouts, Kit history, stale revision and exact remainder\n";
+
+	// Build a four-step history from a single fixture, independent of the slider's history.
+	$policy = static fn(): array => $call('list')['policy'];
+	$initial = $policy();
+	verify(!empty($initial['can_modify']) && !empty($initial['revision']), 'Missing policy fields');
+	$configure = static function (int $limit, int $days) use ($policy, $call, $ack): void {
+		$call('policy', ['limit' => $limit, 'days' => $days, 'revision' => $policy()['revision']] + $ack);
+		$current = $policy();
+		verify((int)$current['limit'] === $limit && (int)$current['days'] === $days, 'Policy not applied');
+	};
+	$history = static fn(): array => array_column($points()[$other] ?? [], 'id');
+	$change = ['limit' => 6, 'days' => 21, 'revision' => $initial['revision']];
+	$call('policy', $change, true);
+	foreach ([['limit' => 0], ['limit' => 51], ['days' => 0], ['days' => 366]] as $bad) {
+		$call('policy', $bad + $change + $ack, true);
+	}
+	verify($policy() === $initial, 'Invalid policy modified limits');
+	$configure(6, 21);
+	try {
+		$entries = [];
+		foreach (range(1, 4) as $n) {
+			$entries[] = ['store_id' => 0, 'code' => 'module_sample', 'key' => "module_sample_step_$n", 'value' => "step$n", 'serialized' => 0];
+		}
+		$payload = $db->real_escape_string(json_encode(['setting' => $entries], JSON_THROW_ON_ERROR));
+		$db->query("INSERT INTO {$p}ocn_retention SET target='$other',payload='$payload',created=NOW()");
+		$step = static function () use ($call, $other, $select, $ack): void {
+			$item = array_column($call('list')['items'], null, 'target')[$other];
+			$call('restore', ['target' => $other, 'revision' => $item['revision']] + $select(['settings' => [0]]) + $ack);
+		};
+		$step();
+		$first = $history();
+		$afterFirst = [$sampleSettings(), $snapshots()];
+		$step();
+		$stalePoint = $point($other, []);
+		$step();
+		$step();
+		$four = $history();
+		verify(count($four) === 4 && $four[3] === $first[0] && !$snapshots(), 'Missing four-step history');
+		$call('rollback', $stalePoint + $ack, true);
+		$older = $point($other, ['settings' => 1], 2);
+		$call('rollback', ['id' => $four[0]] + $older + $ack, true);
+		$db->query("UPDATE {$p}setting SET value='edited' WHERE code='module_sample' AND `key`='module_sample_step_3'");
+		$edited = $sampleSettings();
+		$call('rollback', $older + $ack, true);
+		verify($sampleSettings() === $edited && !$snapshots() && $history() === $four, 'Mid-chain conflict partially applied');
+		$db->query("UPDATE {$p}setting SET value='step3' WHERE code='module_sample' AND `key`='module_sample_step_3'");
+		$call('rollback', $older + $ack);
+		verify([$sampleSettings(), $snapshots()] === $afterFirst && $history() === $first, 'Wrong boundary for rollback to older point');
+		echo "OK older point, stale chain and atomic mid-chain conflict\n";
+		$configure(3, 21);
+		$step();
+		$step();
+		$step();
+		$three = $history();
+		verify(count($three) === 3 && !in_array($first[0], $three, true), 'Restore failed to trim oldest point');
+		$end = $sampleSettings();
+		$neighbour = $point($target, [])['id'];
+		$call('discardUndo', $point($other, [], 1) + $ack);
+		verify($history() === array_slice($three, 0, 1) && $sampleSettings() === $end, 'Discard did not remove selected and older only');
+		$configure(1, 21);
+		verify($history() === [$three[0]] && count($points()[$target]) === 1 && $point($target, [])['id'] === $neighbour, 'Limit is not per extension');
+		$db->query("UPDATE {$p}ocn_retention_undo SET created=DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE target='$other'");
+		$configure(1, 2);
+		verify(!$history() && $point($target, [])['id'] === $neighbour, 'Wrong age cleanup');
+		verify($sampleSettings() === $end && !$snapshots() && $live() === $expected, 'Cleanup altered data');
+		echo "OK retention bounds, per-extension limit, expiration and targeted discard\n";
+	} finally {
+		$configure((int)$initial['limit'], (int)$initial['days']);
+	}
 };
 
 $insert = $db->prepare("INSERT INTO {$p}session (session_id,data,expire) VALUES (?,?,UTC_TIMESTAMP()+INTERVAL 10 MINUTE)");
