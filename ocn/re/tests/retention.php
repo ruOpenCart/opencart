@@ -410,6 +410,14 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	verify($next !== $ref && $call('view', $next)['details'] === $details, 'Incorrect remainder or unchanged revision');
 	$call('restore', $ref + $ack + $select($placement), true);
 	verify($live() === $partial && $reference() === $next, 'Stale selection changed data');
+	// The remaining placement can reference an instance already restored into this store.
+	$remainder = $call('export', $next + $ack);
+	$preview = uploadSnapshot($call, 'preview', $remainder)['preview'];
+	verify($preview['replace'] && !empty($preview['ticket']), 'Partial export rejected a live instance');
+	uploadSnapshot($call, 'import', $remainder, ['ticket' => $preview['ticket']] + $ack);
+	$next = $reference();
+	verify($live() === $partial && $call('view', $next)['details'] === $details, 'Remainder round trip changed data');
+	echo "OK export and import of remaining snapshot with live dependency\n";
 	$call('restore', $next + $ack + $select($placement));
 	$partial['layouts'] = array_values(array_filter($expected['layouts'], static fn($row) => $row['code'] === "ocn_slider.slider.$second"));
 	verify($live() === $partial, 'Restoring a single placement changed unrelated records');

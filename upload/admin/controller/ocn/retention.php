@@ -67,7 +67,7 @@ class Retention extends \Opencart\System\Engine\Controller {
 
 		$attr = static fn(array $values): string => htmlspecialchars(json_encode($values, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), ENT_QUOTES, 'UTF-8');
 		$url = 'index.php?route=extension/module.snapshots&amp;user_token=' . rawurlencode((string)($data['user_token'] ?? ''));
-		$script = '<script src="view/javascript/ocn/retention.js?v=3" data-manager="' . $url . '" data-text="' . $attr($this->messages()) . '" data-packages="' . $attr($packages) . '"></script>';
+		$script = '<script src="view/javascript/ocn/retention.js?v=4" data-manager="' . $url . '" data-text="' . $attr($this->messages()) . '" data-packages="' . $attr($packages) . '"></script>';
 		$pos = strripos($output, '</body>');
 		$output = substr_replace($output, $script, $pos === false ? strlen($output) : $pos, 0);
 	}
@@ -144,8 +144,16 @@ class Retention extends \Opencart\System\Engine\Controller {
 						throw new \RuntimeException('Already installed with pending snapshot');
 					}
 					$rows = $this->decode($snapshot['payload'], $package, $type, $code);
-					$this->preflight($rows);
-					$this->registry->get('ocn_retention')->rows = $rows;
+					$plan = $this->registry->get('ocn_retention_plan');
+					$state = $this->registry->get('ocn_retention');
+					if ($plan && $plan->key === $key) {
+						$state->rows = $plan->rows;
+						$state->remaining = $plan->remaining;
+						$state->revision = $plan->revision;
+					} else {
+						$this->preflight($rows);
+						$state->rows = $rows;
+					}
 				}
 			}
 		} catch (\Throwable $e) {
@@ -304,18 +312,37 @@ class Retention extends \Opencart\System\Engine\Controller {
 					$this->error('error_snapshot_invalid');
 					return;
 				}
-				$this->preflight($rows);
+				$remaining = [];
+				if (array_key_exists('selection', $post)) {
+					$parts = $this->splitSelection($rows, $post['selection']);
+					if (!$parts) {
+						$this->error('error_selection');
+						return;
+					}
+					[$rows, $remaining] = $parts;
+				}
+				if (!$this->layoutsReady($rows, "$package.$code")) {
+					$this->error('error_dependency');
+					return;
+				}
+				$diff = $this->compareImport($rows, $type, $code);
+				if (!$diff || $diff['conflict']) {
+					$this->error('error_conflict');
+					return;
+				}
+				$key = $target;
+				$plan = (object)compact('key', 'package', 'type', 'code', 'rows', 'remaining');
+				$plan->revision = $snapshot['revision'];
 				if ($status['installed']) {
-					// A previous installer may have finished without restoring its settings.
-					$key = $target;
-					$this->restore((object)compact('key', 'package', 'type', 'code', 'rows'));
+					$this->restore($plan);
 				} else {
-					$this->installForRestore($package, $type, $code);
+					$this->installForRestore($package, $type, $code, $plan);
 				}
-				if ($this->db->query("SELECT 1 FROM $table WHERE target='$target'")->num_rows) {
-					throw new \RuntimeException('Pending restore');
+				$pending = $this->db->query("SELECT payload FROM $table WHERE target='$target'")->row;
+				if (($pending['payload'] ?? null) !== ($remaining ? json_encode($remaining, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : null)) {
+					throw new \RuntimeException('Restore did not complete');
 				}
-				$this->reply(['success' => $this->messages()['text_restored']]);
+				$this->reply(['success' => $this->messages()[$remaining ? 'text_partial' : 'text_restored']]);
 			}
 		} catch (\JsonException | \UnexpectedValueException $e) {
 			$this->error('error_snapshot_invalid');
@@ -397,7 +424,58 @@ class Retention extends \Opencart\System\Engine\Controller {
 		];
 	}
 
-	private function installForRestore(string $package, string $type, string $code): void {
+	/** Use only positions from the revision-checked snapshot, never values from the client. */
+	private function splitSelection(array $rows, mixed $json): ?array {
+		$tables = ['settings' => 'setting', 'modules' => 'module', 'layouts' => 'layout_module', 'history' => 'ocn_settings_history'];
+		$groups = is_string($json) ? json_decode(htmlspecialchars_decode($json, ENT_COMPAT), false, 4) : null;
+		if (!is_object($groups) || array_diff_key((array)$groups, $tables)) {
+			return null;
+		}
+		$chosen = [];
+		$remaining = $rows;
+		foreach ($tables as $group => $table) {
+			$indices = property_exists($groups, $group) ? $groups->$group : [];
+			if (!is_array($indices)) {
+				return null;
+			}
+			foreach ($indices as $index) {
+				if (!is_int($index) || !isset($remaining[$table][$index])) {
+					return null;
+				}
+				unset($remaining[$table][$index]);
+			}
+			if ($indices) {
+				$chosen[$table] = array_values(array_diff_key($rows[$table], $remaining[$table]));
+				$remaining[$table] = array_values($remaining[$table]);
+			}
+		}
+		return $chosen ? [$chosen + ['setting' => []], array_filter($remaining) ? $remaining : []] : null;
+	}
+
+	/** After restoring instances first, the remaining layouts can point to live modules. */
+	private function layoutsReady(array $rows, string $base): bool {
+		$included = array_flip(array_column($rows['module'] ?? [], 'module_id'));
+		$required = [];
+		foreach ($rows['layout_module'] ?? [] as $layout) {
+			if ($layout['code'] === $base) {
+				continue;
+			}
+			$id = substr($layout['code'], strlen($base) + 1);
+			if (!preg_match('/^[1-9][0-9]{0,9}$/D', $id)) {
+				return false;
+			}
+			if (!isset($included[$id])) {
+				$required[$id] = true;
+			}
+		}
+		if (!$required) {
+			return true;
+		}
+		$ids = implode(',', array_keys($required));
+		return $this->db->query("SELECT module_id FROM " . DB_PREFIX . "module WHERE code='$base' AND module_id IN ($ids)")->num_rows === count($required);
+	}
+
+	private function installForRestore(string $package, string $type, string $code, object $plan): void {
 		$get = $this->request->get;
 		$post = $this->request->post;
 		$response = $this->response;
@@ -406,13 +484,15 @@ class Retention extends \Opencart\System\Engine\Controller {
 			$this->request->get = ['route' => $route, 'extension' => $package, 'code' => $code, 'user_token' => $get['user_token']];
 			$this->request->post = [];
 			$this->response = new \Opencart\System\Library\Response();
-			// The same before/after hooks perform the restore as on a normal reinstallation.
+			// Only the nested stock installer may consume this revision-checked plan.
+			$this->registry->set('ocn_retention_plan', $plan);
 			$this->load->controller($route);
 			$result = json_decode($this->response->getOutput(), true);
 			if (empty($result['success']) || !empty($result['error'])) {
 				throw new \RuntimeException('Extension installation failed');
 			}
 		} finally {
+			$this->registry->unset('ocn_retention_plan');
 			$this->response = $response;
 			$this->request->get = $get;
 			$this->request->post = $post;
@@ -610,12 +690,11 @@ class Retention extends \Opencart\System\Engine\Controller {
 				$rows[$table][] = array_replace($columns, $row);
 			}
 		}
-		foreach ($rows['layout_module'] ?? [] as $layout) {
-			if ($layout['code'] !== "$package.$code" && !isset($seen['module'][substr($layout['code'], strlen("$package.$code."))])) {
-				throw new \UnexpectedValueException();
-			}
+		$rows = $this->decode(json_encode($rows, JSON_THROW_ON_ERROR), $package, $type, $code);
+		if (!$this->layoutsReady($rows, "$package.$code")) {
+			throw new \UnexpectedValueException();
 		}
-		return $this->decode(json_encode($rows, JSON_THROW_ON_ERROR), $package, $type, $code);
+		return $rows;
 	}
 
 	private function compareImport(array $rows, string $type, string $code): ?array {
@@ -746,7 +825,13 @@ class Retention extends \Opencart\System\Engine\Controller {
 		$p = DB_PREFIX;
 		$this->db->query('START TRANSACTION');
 		try {
-			// Installation may have written defaults. Do not touch another store or an unrelated setting.
+			// Installation may have written defaults. Recheck dependencies inside the transaction.
+			$snapshotTable = $p . 'ocn_retention';
+			$current = $this->db->query("SELECT " . self::REVISION . " AS revision FROM $snapshotTable WHERE target='$state->key' FOR UPDATE")->row;
+			if (!$current || (isset($state->revision) && $state->revision !== $current['revision'])
+				|| !$this->layoutsReady($state->rows, "$state->package.$state->code")) {
+				throw new \RuntimeException('Snapshot or module dependency changed');
+			}
 			foreach ($state->rows as $table => $records) {
 				$fields = explode(',', self::FIELDS[$table]);
 				foreach ($records as $row) {
@@ -765,7 +850,16 @@ class Retention extends \Opencart\System\Engine\Controller {
 					$this->db->query("INSERT INTO {$p}{$table} SET " . implode(',', $values));
 				}
 			}
-			$this->db->query("DELETE FROM {$p}ocn_retention WHERE target='$state->key'");
+			if (!empty($state->remaining)) {
+				$payload = json_encode($state->remaining, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+				$this->db->query("UPDATE $snapshotTable SET payload='" . $this->db->escape($payload) . "' WHERE target='$state->key'");
+				$stored = $this->db->query("SELECT payload FROM $snapshotTable WHERE target='$state->key'")->row;
+				if (($stored['payload'] ?? null) !== $payload) {
+					throw new \RuntimeException('Incomplete remainder');
+				}
+			} else {
+				$this->db->query("DELETE FROM $snapshotTable WHERE target='$state->key'");
+			}
 			$this->db->query('COMMIT');
 		} catch (\Throwable $e) {
 			$this->db->query('ROLLBACK');
