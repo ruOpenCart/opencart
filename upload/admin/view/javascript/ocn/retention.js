@@ -199,12 +199,17 @@
     header.append(trigger)
 
     async function request(action, item) {
-      const body = new URLSearchParams({ action })
-      if (item) {
+      const upload = action === 'preview' || action === 'import'
+      const body = upload ? new FormData() : new URLSearchParams()
+      body.set('action', action)
+      if (upload) {
+        body.set('file', item.file)
+        if (action === 'import') body.set('ticket', item.ticket)
+      } else if (item) {
         body.set('target', item.target)
         body.set('revision', item.revision)
       }
-      if (['export', 'restore', 'purge'].includes(action)) body.set('ocn_risk_ack', '1')
+      if (['export', 'restore', 'purge', 'import'].includes(action)) body.set('ocn_risk_ack', '1')
       const response = await fetch(endpoint, {
         method: 'POST', body, cache: 'no-store', redirect: 'error',
         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
@@ -279,7 +284,7 @@
       }
 
       async function load(action, item) {
-        const writing = !['view', 'list'].includes(action)
+        const writing = !['view', 'list', 'preview'].includes(action)
         busy = close.disabled = writing
         screen()
         message(writing ? text.text_pending : text.text_loading, 'info')
@@ -293,6 +298,8 @@
         }
         if (!root.isConnected) return
         const valid = action === 'list' ? Array.isArray(data?.items) :
+          action === 'preview' ? typeof data?.preview?.target === 'string' &&
+            ['settings', 'modules', 'layouts', 'history'].every(key => Array.isArray(data.preview.changes?.[key])) :
           action === 'view' ? ['settings', 'modules', 'layouts', 'history'].every(key => Array.isArray(data?.details?.[key])) :
             typeof data?.success === 'string' && data.success
         if (!valid) {
@@ -333,6 +340,7 @@
         const data = await load('list')
         if (!data) return
         screen(button(text.button_refresh, () => showList()), button(text.button_close, () => modal.hide(), 'outline-secondary'))
+        if (data.can_import) footer.prepend(button(text.button_import_json, chooseFile, 'primary'))
         if (success) message(success, 'success')
         if (!data.items.length) return message(text.text_empty, 'info')
         main.append(node('p', 'text-body-secondary', text.text_manager_help))
@@ -348,19 +356,84 @@
         }
       }
 
+      function chooseFile() {
+        const input = node('input', 'form-control')
+        input.type = 'file'
+        input.id = 'ocn-snapshot-file'
+        input.accept = '.json,application/json'
+        const label = node('label', 'form-label fw-semibold', text.text_file)
+        label.htmlFor = input.id
+        const error = node('div', 'invalid-feedback', text.error_import_file)
+        error.setAttribute('role', 'alert')
+        const compare = button(text.button_preview, () => {
+          const file = input.files[0]
+          if (file && !compare.disabled) preview(file)
+        }, 'primary')
+        compare.disabled = true
+        input.addEventListener('change', () => {
+          const file = input.files[0]
+          compare.disabled = !file || !/\.json$/i.test(file.name) || !file.size || file.size > 8 * 1024 * 1024
+          input.classList.toggle('is-invalid', compare.disabled)
+          input.setAttribute('aria-invalid', String(compare.disabled))
+        })
+        screen(button(text.button_back, () => showList(), 'outline-secondary'), compare)
+        message(text.text_trust, 'warning')
+        main.append(label, input, error)
+      }
+
+      async function preview(file) {
+        const data = await load('preview', { file })
+        if (!data) return
+        const item = data.preview
+        const conflict = Object.values(item.changes).some(rows => rows.some(row => row.change === 'conflict'))
+        screen(button(text.button_cancel, () => showList(), 'outline-secondary'))
+        main.append(summary({ ...item, bytes: file.size }), node('p', 'mb-2', file.name),
+          node('p', 'small', text.text_source_version + ' · ' + (item.source_version || text.text_unknown) +
+            ' / ' + text.text_version + ' · ' + (item.version || text.text_unknown)))
+        if (!item.source_version || !item.version) message(text.text_unknown_version, 'warning')
+        main.append(node('p', '', text.text_compare))
+        renderDetails(item.changes, true)
+        if (conflict || !item.ticket) {
+          message(conflict ? text.text_conflict : text.error_import_preview, 'danger')
+          footer.append(button(text.button_import_json, chooseFile))
+          return
+        }
+        message(text.text_notice, 'warning')
+        message(text.text_import_risk, 'warning')
+        if (item.replace) message(text.text_replace_risk, 'danger')
+        acknowledge(text.button_import, item.replace ? 'danger' : 'primary', async () => {
+          const result = await load('import', { file, ticket: item.ticket })
+          if (result) showList(result.success)
+        })
+      }
+
       async function view(item) {
         const data = await load('view', item)
         if (!data) return
         screen(button(text.button_back, () => showList(), 'outline-secondary'))
         main.append(summary(item), node('p', 'text-body-secondary', text.text_snapshot_contents))
+        renderDetails(data.details)
+        if (item.can_modify) main.append(actions(item))
+      }
+
+      function renderDetails(details, compare = false) {
         const columns = {
           settings: ['store_id', 'key'], modules: ['module_id', 'name'],
           layouts: ['layout_id', 'code', 'position', 'sort_order'], history: ['record_id', 'scope', 'category', 'created']
         }
         for (const [group, keys] of Object.entries(columns)) {
-          const rows = data.details[group]
+          const rows = details[group]
           const section = node('details', 'border rounded mb-2 p-2')
           section.append(node('summary', 'fw-semibold', text['text_' + group] + ' (' + rows.length + ')'))
+          if (compare && rows.length) {
+            keys.unshift('change')
+            const counts = node('span', 'd-flex flex-wrap gap-2 small mt-1')
+            for (const change of ['add', 'update', 'same', 'conflict']) {
+              const count = rows.filter(row => row.change === change).length
+              if (count) counts.append(node('span', change === 'conflict' ? 'text-danger fw-bold' : '', text['change_' + change] + ' · ' + count))
+            }
+            section.querySelector('summary').append(counts)
+          }
           main.append(section)
           if (!rows.length) {
             section.append(node('p', 'mt-2 mb-0', text.text_no_entries))
@@ -377,31 +450,38 @@
               const row = body.insertRow()
               for (const key of keys) {
                 const value = entry[key] ?? ''
-                row.insertCell().textContent = key === 'category' ? (text['category_' + value] || value) : value
+                const cell = row.insertCell()
+                cell.textContent = ['category', 'change'].includes(key) ? (text[key + '_' + value] || value) : value
+                if (key === 'change' && value === 'conflict') cell.className = 'table-danger fw-semibold'
               }
             }
             wrapper.append(table)
             section.append(wrapper)
           }, { once: true })
         }
-        if (item.can_modify) main.append(actions(item))
       }
 
       function confirmAction(item, action) {
         const install = action === 'restore' && !item.installed
         const label = install ? text.button_install_restore : text['button_' + action]
-        const proceed = button(label, async () => {
-          if (busy || !ack.checked) return
+        screen(button(text.button_cancel, () => showList(), 'outline-secondary'))
+        main.append(summary(item))
+        message(text.text_notice, 'warning')
+        message(text['text_' + (install ? 'install' : action) + '_risk'], 'danger')
+        acknowledge(label, action === 'export' ? 'primary' : 'danger', async () => {
           const result = await load(action, item)
           if (!result) return
           if (action === 'restore') document.getElementById('input-type').dispatchEvent(new Event('change', { bubbles: true }))
           showList(result.success)
-        }, action === 'export' ? 'primary' : 'danger')
+        })
+      }
+
+      function acknowledge(label, style, run) {
+        const proceed = button(label, () => {
+          if (!busy && ack.checked) return run()
+        }, style)
         proceed.disabled = true
-        screen(button(text.button_cancel, () => showList(), 'outline-secondary'), proceed)
-        main.append(summary(item))
-        message(text.text_notice, 'warning')
-        message(text['text_' + (install ? 'install' : action) + '_risk'], 'danger')
+        footer.append(proceed)
         main.append(node('p', '', text.text_manager_prepare))
         const group = node('div', 'form-check')
         const ack = node('input', 'form-check-input')
