@@ -53,7 +53,7 @@ $request = static function (string $route, array $query, ?array $post = null, bo
 		CURLOPT_COOKIE => "OCSESSID=$sid; language=ru-ru"
 	]);
 	if ($post !== null) {
-		curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+		curl_setopt($ch, CURLOPT_POSTFIELDS, ($post['file'] ?? null) instanceof CURLFile ? $post : http_build_query($post));
 	}
 	$body = curl_exec($ch);
 	$status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -72,7 +72,7 @@ $request = static function (string $route, array $query, ?array $post = null, bo
 			return $json;
 		}
 		verify(empty($json['error']), "$label $action rejected");
-		if (in_array($action, ['list', 'view', 'export'], true)) return $json;
+		if (in_array($action, ['list', 'view', 'export', 'preview'], true)) return $json;
 	}
 	if ($refuse) {
 		verify(($json['error'] ?? null) === ($refuse === true ? $denied : $refuse) && empty($json['success']), "$label expected confirmation refusal");
@@ -194,6 +194,19 @@ function projectedRows(array $rows, array $keys, bool $preview): array {
 	return $result;
 }
 
+// Use an actual multipart upload on the disposable web container. Never put the private fixture in a URL.
+function uploadSnapshot(callable $call, string $action, array|string $document, array $args = [], bool $deny = false): array {
+	$file = tempnam(sys_get_temp_dir(), 're-import-');
+	verify($file !== false, 'Could not create temporary snapshot');
+	try {
+		$json = is_string($document) ? $document : json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+		verify(file_put_contents($file, $json) === strlen($json), 'Incomplete snapshot upload fixture');
+		return $call($action, ['file' => new CURLFile($file, 'application/json', 'snapshot.json')] + $args, $deny);
+	} finally {
+		unlink($file);
+	}
+}
+
 $manager = static function () use ($request, $db, $rows, $p, $state, $installed, $keep, $layout, $slider): void {
 	$call = static fn(string $action, array $args = [], bool $deny = false): array =>
 		$request('extension/module.snapshots', [], ['action' => $action] + $args, $deny);
@@ -247,6 +260,58 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	verify(str_contains($original[$target]['payload'], 'RE_PRIVATE_FIXTURE_VALUE') && str_contains($original[$target]['payload'], 'RE_PRIVATE_FIXTURE_LINK'), 'Secret fixtures missing');
 	verify($snapshots() === $original, 'Preview or export modified stored snapshots');
 	echo "OK manager redacted previews and complete JSON attachment\n";
+
+	$preview = static function (bool $replace) use ($call, $export, $columns, $details): string {
+		$data = uploadSnapshot($call, 'preview', $export)['preview'] ?? [];
+		verify(($data['target'] ?? null) === $export['target'] && $data['created'] === $export['created'] &&
+			$data['installed'] === false && $data['replace'] === $replace, 'Wrong import target or state');
+		verify(is_string($data['version']) && is_string($data['source_version']) &&
+			is_string($data['ticket']) && $data['ticket'] !== '', 'Missing preview version or ticket');
+		if (isset($export['version'])) verify($data['source_version'] === $export['version'], 'Wrong source version');
+		foreach (array_keys($columns) as $name) {
+			$changes = $data['changes'][$name] ?? null;
+			verify(is_array($changes) && count($changes) === count($details[$name]), "Incomplete $name preview");
+			foreach ($changes as $row) {
+				verify(!array_intersect(['value', 'setting', 'payload', 'author'], array_keys($row)), "Private $name fields in preview");
+				verify(in_array($row['change'] ?? null, ['add', 'update', 'same'], true), "Unexpected $name change");
+			}
+		}
+		verify(projectedRows($data['changes']['settings'], ['store_id', 'key'], false) ===
+			projectedRows($details['settings'], ['store_id', 'key'], true), 'Wrong setting names on import');
+		return $data['ticket'];
+	};
+	$foreign = $export;
+	$foreign['rows']['setting'][0]['code'] = 'other_seo';
+	$foreign['rows']['setting'][0]['key'] = 'other_seo_status';
+	foreach (['{', ['format' => 999] + $export, $foreign, ['version' => '999.0.0'] + $export] as $invalid) {
+		uploadSnapshot($call, 'preview', $invalid, [], true);
+	}
+	verify($snapshots() === $original, 'Rejected preview wrote to the database');
+	echo "OK multipart preview rejected malformed, foreign and incompatible snapshots\n";
+
+	$replacementTicket = $preview(true);
+	$call('purge', $ref + $ack);
+	$remaining = $original;
+	unset($remaining[$target]);
+	verify($snapshots() === $remaining, 'Target purge affected adjacent snapshot');
+	uploadSnapshot($call, 'import', $export, ['ticket' => $replacementTicket] + $ack, true);
+	$modified = $export;
+	$modified['rows']['setting'][0]['value'] = 'RE_PRIVATE_FIXTURE_CHANGED';
+	uploadSnapshot($call, 'import', $export, ['ticket' => $preview(false)], true);
+	uploadSnapshot($call, 'import', $modified, ['ticket' => $preview(false)] + $ack, true);
+	uploadSnapshot($call, 'import', $export, $ack, true);
+	verify($snapshots() === $remaining && !$installed('ocn_slider', 'module', 'slider') &&
+		!array_filter($state('ocn_slider', 'module', 'slider')), 'Unconfirmed or changed file was applied');
+	echo "OK import rejected missing confirmation, changed file and stale or missing ticket\n";
+
+	uploadSnapshot($call, 'import', $export, ['ticket' => $preview(false)] + $ack);
+	$original = $snapshots();
+	verify(isset($original[$target]) && array_diff_key($original, [$target => true]) === $remaining, 'Import lost adjacent snapshot');
+	verify(json_decode($original[$target]['payload'], true, 32, JSON_THROW_ON_ERROR) === $export['rows'], 'Imported data differs from export');
+	verify(!$installed('ocn_slider', 'module', 'slider') && !array_filter($state('ocn_slider', 'module', 'slider')), 'Import applied live data before restore');
+	$items = array_column($call('list')['items'], null, 'target');
+	$ref['revision'] = $items[$target]['revision'];
+	echo "OK imported snapshot is ready for restore without changing live data\n";
 
 	$call('purge', ['target' => $other, 'revision' => $items[$other]['revision']] + $ack);
 	unset($original[$other]);
