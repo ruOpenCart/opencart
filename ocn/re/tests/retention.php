@@ -72,7 +72,7 @@ $request = static function (string $route, array $query, ?array $post = null, bo
 			return $json;
 		}
 		verify(empty($json['error']), "$label $action rejected");
-		if (in_array($action, ['list', 'view', 'export', 'preview'], true)) return $json;
+		if (in_array($action, ['list', 'view', 'export', 'preview', 'compare'], true)) return $json;
 	}
 	if ($refuse) {
 		verify(($json['error'] ?? null) === ($refuse === true ? $denied : $refuse) && empty($json['success']), "$label expected confirmation refusal");
@@ -254,6 +254,22 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 		}
 		return ['target' => $target, 'revision' => $item['revision'], 'id' => $item['id']];
 	};
+	$compare = static function (array $from, string $against = 'current') use ($call): array {
+		$result = $call('compare', $from + ['against' => $against])['comparison'] ?? [];
+		verify(($result['partial'] ?? null) === false && is_int($result['same'] ?? null) && $result['same'] >= 0, 'Incomplete comparison metadata');
+		foreach (['settings', 'modules', 'layouts', 'history'] as $group) {
+			$changes = $result['changes'][$group] ?? null;
+			verify(is_array($changes) && array_is_list($changes), "Missing comparison group $group");
+			foreach ($changes as $entry) {
+				verify(!empty($entry['label']) && in_array($entry['change'], ['add', 'remove', 'update'], true), 'Missing comparison label or change');
+				verify(!empty($entry['fields']) && array_is_list($entry['fields']), 'Missing field details');
+				foreach ($entry['fields'] as $field) {
+					verify(!empty($field['name']) && array_key_exists('before', $field) && array_key_exists('after', $field), 'Missing comparison field');
+				}
+			}
+		}
+		return $result['changes'];
+	};
 	$stale = $ref;
 	$stale['revision'][0] = $stale['revision'][0] === '0' ? '1' : '0';
 	foreach (['purge', 'restore', 'export'] as $action) {
@@ -360,6 +376,13 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	verify(count($restored) === 1 && $restored[0]['value'] === 'retained' && !$snapshots(), 'In-place restore failed');
 	echo "OK installed extension restored without reinstall\n";
 	$sliderPoint = $point($target, array_map('count', $details));
+	$sliderDiff = $compare($sliderPoint);
+	foreach ($details as $group => $records) {
+		verify($records && count($sliderDiff[$group]) === count($records) &&
+			array_unique(array_column($sliderDiff[$group], 'change')) === ['add'], "Wrong slider additions in $group");
+	}
+	verify($before === $state('ocn_slider', 'module', 'slider') && !$snapshots(), 'Comparison changed slider or consumed a snapshot');
+	echo "OK current comparison covers settings, instances, placements and Kit records without private values\n";
 	$undo = $point($other, ['settings' => 1, 'modules' => 0, 'layouts' => 0, 'history' => 0]);
 	$obsolete = $undo;
 	$obsolete['revision'][0] = $undo['revision'][0] === '0' ? '1' : '0';
@@ -550,6 +573,33 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 		verify(count($four) === 4 && $four[3] === $first[0] && !$snapshots(), 'Missing four-step history');
 		$call('rollback', $stalePoint + $ack, true);
 		$older = $point($other, ['settings' => 1], 2);
+		$newest = $point($other, []);
+		$otherId = $point($target, [])['id'];
+		$compareState = static fn(): array => [$snapshots(), $sampleSettings(), $live(), $points(),
+			$rows("SELECT id, target, created, counts, SHA2(payload,256) AS digest FROM {$p}ocn_retention_undo ORDER BY id")];
+		$prior = $compareState();
+		$call('compare', $stalePoint + ['against' => 'current'], true);
+		$call('compare', $older + ['against' => $otherId], true);
+		$call('compare', ['id' => $otherId] + $older + ['against' => 'current'], true);
+		$forward = $compare($older, $newest['id'])['settings'];
+		$reverse = $compare($newest, $older['id'])['settings'];
+		verify(array_column($forward, 'change') === ['add', 'add'] && array_column($reverse, 'change') === ['remove', 'remove'],
+			'Incorrect point comparison direction or boundaries');
+		foreach (['module_sample_step_2', 'module_sample_step_3'] as $key) {
+			foreach ([$forward, $reverse] as $diff) {
+				verify(count(array_filter($diff, static fn($entry) => str_contains($entry['label'], $key))) === 1, "Missing changed key $key");
+			}
+		}
+		verify($compareState() === $prior, 'Successful or rejected comparison mutated storage');
+		$db->query("UPDATE {$p}setting SET value='RE_PRIVATE_FIXTURE_EDIT' WHERE code='module_sample' AND `key`='module_sample_step_3'");
+		$prior = $compareState();
+		$changed = $compare($newest)['settings'];
+		$updates = array_values(array_filter($changed, static fn($entry) => $entry['change'] === 'update'));
+		verify(count($changed) === 2 && count($updates) === 1 && str_contains($updates[0]['label'], 'module_sample_step_3'), 'Expected current edit and addition');
+		$value = array_column($updates[0]['fields'], null, 'name')['value'] ?? [];
+		verify(($value['before'] ?? '') === '•••' && ($value['after'] ?? '') === '•••', 'Sensitive change was not masked');
+		verify($compare($older, $newest['id'])['settings'] === $forward && $compareState() === $prior, 'Live edit changed historical comparison or comparison mutated data');
+		echo "OK bidirectional point comparison, stale revision, foreign IDs, current edits, redaction and read-only storage\n";
 		$call('rollback', ['id' => $four[0]] + $older + $ack, true);
 		$db->query("UPDATE {$p}setting SET value='edited' WHERE code='module_sample' AND `key`='module_sample_step_3'");
 		$edited = $sampleSettings();
