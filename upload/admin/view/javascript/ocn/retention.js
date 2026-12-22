@@ -208,6 +208,7 @@
       } else if (item) {
         body.set('target', item.target)
         body.set('revision', item.revision)
+        if (action === 'restore' && item.selection) body.set('selection', JSON.stringify(item.selection))
       }
       if (['export', 'restore', 'purge', 'import'].includes(action)) body.set('ocn_risk_ack', '1')
       const response = await fetch(endpoint, {
@@ -410,13 +411,47 @@
       async function view(item) {
         const data = await load('view', item)
         if (!data) return
-        screen(button(text.button_back, () => showList(), 'outline-secondary'))
-        main.append(summary(item), node('p', 'text-body-secondary', text.text_snapshot_contents))
-        renderDetails(data.details)
-        if (item.can_modify) main.append(actions(item))
+        const details = data.details
+        const groups = Object.keys(details)
+        const total = groups.reduce((count, key) => count + details[key].length, 0)
+        const selected = Object.fromEntries(groups.map(key => [key, new Set()]))
+        const selectable = item.can_modify && item.available && total
+        const count = node('span', 'me-auto fw-semibold')
+        count.setAttribute('role', 'status')
+        const restore = button(text.button_selected, () => {
+          if (restore.disabled) return
+          const selection = Object.fromEntries(groups.map(key => [key, [...selected[key]].sort((a, b) => a - b)]))
+          const preview = Object.fromEntries(groups.map(key => [key, selection[key].map(index => details[key][index])]))
+          confirmAction({ ...item, selection }, 'restore', { preview, title: count.textContent, back: display })
+        }, 'primary')
+
+        function display() {
+          screen(button(text.button_back, () => showList(), 'outline-secondary'))
+          main.append(summary(item), node('p', 'text-body-secondary', text.text_snapshot_contents))
+          if (!selectable) {
+            renderDetails(details)
+            if (item.can_modify) main.append(actions(item))
+            return
+          }
+          footer.prepend(count)
+          footer.append(restore)
+          main.append(node('p', '', text.text_selection_help))
+          const controls = actions(item)
+          function update() {
+            const size = groups.reduce((n, key) => n + selected[key].size, 0)
+            count.textContent = text.text_selected + ' ' + size + ' / ' + total
+            restore.disabled = !size
+            controls.classList.toggle('d-none', !!size)
+            controls.classList.toggle('d-flex', !size)
+          }
+          renderDetails(details, false, { selected, update })
+          main.append(controls)
+          update()
+        }
+        display()
       }
 
-      function renderDetails(details, compare = false) {
+      function renderDetails(details, compare = false, picker = null) {
         const columns = {
           settings: ['store_id', 'key'], modules: ['module_id', 'name'],
           layouts: ['layout_id', 'code', 'position', 'sort_order'], history: ['record_id', 'scope', 'category', 'created']
@@ -425,6 +460,13 @@
           const rows = details[group]
           const section = node('details', 'border rounded mb-2 p-2')
           section.append(node('summary', 'fw-semibold', text['text_' + group] + ' (' + rows.length + ')'))
+          const chosen = picker?.selected[group]
+          const badge = node('span', 'badge text-bg-primary ms-2')
+          if (chosen) {
+            badge.hidden = !chosen.size
+            badge.textContent = text.text_selected + ' ' + chosen.size
+            section.querySelector('summary').append(badge)
+          }
           if (compare && rows.length) {
             keys.unshift('change')
             const counts = node('span', 'd-flex flex-wrap gap-2 small mt-1')
@@ -444,10 +486,51 @@
             wrapper.tabIndex = 0
             const table = node('table', 'table table-sm table-striped mb-0')
             const heading = table.createTHead().insertRow()
+            const checks = []
+            const checkbox = label => {
+              const box = node('input', 'form-check-input mt-0')
+              box.type = 'checkbox'
+              box.autocomplete = 'off'
+              box.setAttribute('aria-label', label)
+              return box
+            }
+            const all = checkbox(text.text_select_group + ' ' + text['text_' + group])
+            function sync() {
+              all.checked = chosen.size === rows.length
+              all.indeterminate = !!chosen.size && !all.checked
+              badge.hidden = !chosen.size
+              badge.textContent = text.text_selected + ' ' + chosen.size
+              picker.update()
+            }
+            if (chosen) {
+              const cell = node('th', 'align-middle')
+              cell.append(all)
+              heading.append(cell)
+              all.addEventListener('change', () => {
+                chosen.clear()
+                checks.forEach((box, i) => {
+                  box.checked = all.checked
+                  if (all.checked) chosen.add(i)
+                })
+                sync()
+              })
+              sync()
+            }
             for (const key of keys) heading.append(node('th', 'text-nowrap', text['column_' + key]))
             const body = table.createTBody()
-            for (const entry of rows) {
+            for (const [index, entry] of rows.entries()) {
               const row = body.insertRow()
+              if (chosen) {
+                const box = checkbox(text['text_' + group] + ' ' + keys.map(key => entry[key]).join(' · '))
+                box.checked = chosen.has(index)
+                box.addEventListener('change', () => {
+                  if (box.checked) chosen.add(index)
+                  else chosen.delete(index)
+                  sync()
+                })
+                checks.push(box)
+                row.insertCell().append(box)
+              }
               for (const key of keys) {
                 const value = entry[key] ?? ''
                 const cell = row.insertCell()
@@ -461,13 +544,19 @@
         }
       }
 
-      function confirmAction(item, action) {
+      function confirmAction(item, action, partial = null) {
         const install = action === 'restore' && !item.installed
-        const label = install ? text.button_install_restore : text['button_' + action]
-        screen(button(text.button_cancel, () => showList(), 'outline-secondary'))
+        const label = partial ? (install ? text.button_install_selected : text.button_selected) :
+          (install ? text.button_install_restore : text['button_' + action])
+        screen(button(text.button_cancel, partial ? partial.back : () => showList(), 'outline-secondary'))
         main.append(summary(item))
+        if (partial) {
+          main.append(node('p', 'fw-semibold', partial.title))
+          renderDetails(partial.preview)
+          if (install) message(text.text_selection_install, 'warning')
+        }
         message(text.text_notice, 'warning')
-        message(text['text_' + (install ? 'install' : action) + '_risk'], 'danger')
+        message(partial ? text.text_selection_risk : text['text_' + (install ? 'install' : action) + '_risk'], 'danger')
         acknowledge(label, action === 'export' ? 'primary' : 'danger', async () => {
           const result = await load(action, item)
           if (!result) return
