@@ -67,7 +67,7 @@ class Retention extends \Opencart\System\Engine\Controller {
 
 		$attr = static fn(array $values): string => htmlspecialchars(json_encode($values, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), ENT_QUOTES, 'UTF-8');
 		$url = 'index.php?route=extension/module.snapshots&amp;user_token=' . rawurlencode((string)($data['user_token'] ?? ''));
-		$script = '<script src="view/javascript/ocn/retention.js?v=2" data-manager="' . $url . '" data-text="' . $attr($this->messages()) . '" data-packages="' . $attr($packages) . '"></script>';
+		$script = '<script src="view/javascript/ocn/retention.js?v=3" data-manager="' . $url . '" data-text="' . $attr($this->messages()) . '" data-packages="' . $attr($packages) . '"></script>';
 		$pos = strripos($output, '</body>');
 		$output = substr_replace($output, $script, $pos === false ? strlen($output) : $pos, 0);
 	}
@@ -181,14 +181,18 @@ class Retention extends \Opencart\System\Engine\Controller {
 		return (bool)$this->db->query("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='" . DB_PREFIX . $table . "'")->num_rows;
 	}
 
-	/** Commit before the extension callback, which may run DDL and implicitly commit. */
-	private function capture(string $key, string $package, string $type, string $code, bool $known): void {
+	private function ensureTable(): void {
 		$p = DB_PREFIX;
 		$this->db->query("CREATE TABLE IF NOT EXISTS {$p}ocn_retention (
 			target VARCHAR(196) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
 			payload LONGTEXT NOT NULL, created DATETIME NOT NULL
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+	}
 
+	/** Commit before the extension callback, which may run DDL and implicitly commit. */
+	private function capture(string $key, string $package, string $type, string $code, bool $known): void {
+		$p = DB_PREFIX;
+		$this->ensureTable();
 		$where = ['setting' => "code='{$type}_{$code}'"];
 		if ($type === 'module') {
 			$base = "$package.$code";
@@ -239,7 +243,11 @@ class Retention extends \Opencart\System\Engine\Controller {
 		$locked = false;
 		try {
 			if ($action === 'list') {
-				$this->reply(['items' => $this->snapshots()]);
+				$this->reply(['items' => $this->snapshots(), 'can_import' => $this->user->hasPermission('modify', 'marketplace/extension')]);
+				return;
+			}
+			if ($action === 'preview' || $action === 'import') {
+				$this->importSnapshot($action === 'import');
 				return;
 			}
 			if (!in_array($action, ['view', 'export', 'restore', 'purge'], true)
@@ -290,7 +298,7 @@ class Retention extends \Opencart\System\Engine\Controller {
 				$this->reply(['details' => $this->details($rows)]);
 			} elseif ($action === 'export') {
 				$this->response->addHeader('Content-Disposition: attachment; filename="' . $package . '-' . $type . '-' . $code . '-snapshot.json"');
-				$this->reply(['format' => 1, 'target' => $target, 'created' => $snapshot['created'], 'rows' => $rows]);
+				$this->reply(['format' => 1, 'opencart' => VERSION, 'version' => $this->packageVersion($package), 'target' => $target, 'created' => $snapshot['created'], 'rows' => $rows]);
 			} else {
 				if (!$status['available']) {
 					$this->error('error_snapshot_invalid');
@@ -439,6 +447,249 @@ class Retention extends \Opencart\System\Engine\Controller {
 		return $rows;
 	}
 
+
+	/** The file is submitted twice. Neither private values nor uploaded files are kept in the session. */
+	private function importSnapshot(bool $apply): void {
+		if (!$this->user->hasPermission('modify', 'marketplace/extension')) {
+			$this->error('error_manager_access');
+			return;
+		}
+		$post = $this->request->post;
+		if ($apply && ($post['ocn_risk_ack'] ?? null) !== '1') {
+			$this->error('error_manager_confirm');
+			return;
+		}
+		$file = $this->request->files['file'] ?? [];
+		if (!in_array($file['error'] ?? null, [UPLOAD_ERR_OK, '0'], true)
+			|| !is_string($file['tmp_name'] ?? null) || !is_uploaded_file($file['tmp_name'])
+			|| !is_string($file['name'] ?? null) || strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'json'
+			|| filesize($file['tmp_name']) > 8388608) {
+			$this->error('error_import_file');
+			return;
+		}
+
+		$raw = file_get_contents($file['tmp_name']);
+		$doc = json_decode((string)$raw, true, 32);
+		if (!is_array($doc) || ($doc['format'] ?? null) !== 1 || !is_array($doc['rows'] ?? null)
+			|| !is_string($doc['target'] ?? null) || !$this->validTarget($doc['target'])
+			|| !$this->timestamp($doc['created'] ?? null)
+			|| array_diff(array_keys($doc), ['format','target','rows','created','opencart','version'])) {
+			$this->error('error_import_format');
+			return;
+		}
+		$target = $doc['target'];
+		[$package, $type, $code] = explode('/', $target);
+		if (!$this->user->hasPermission('access', 'extension/' . $type) || !$this->canChange($type)) {
+			$this->error('error_manager_access');
+			return;
+		}
+		$lock = $this->lockName($type, $code);
+		if ((int)$this->db->query("SELECT GET_LOCK('$lock', 0) AS locked")->row['locked'] !== 1) {
+			$this->failed();
+			return;
+		}
+		try {
+			$status = $this->status($package, $type, $code);
+			if (!$status['available'] || (isset(self::PACKAGES[$package]) && self::PACKAGES[$package] !== "$type/$code")) {
+				$this->error('error_import_target');
+				return;
+			}
+			$version = $this->packageVersion($package);
+			$source = $doc['version'] ?? '';
+			if (!is_string($source) || ($source !== '' && $source !== $version)
+				|| (array_key_exists('opencart', $doc) && $doc['opencart'] !== VERSION)) {
+				$this->error('error_import_version');
+				return;
+			}
+
+			try {
+				$rows = $this->normalizeImport($doc['rows'], $package, $type, $code);
+			} catch (\UnexpectedValueException | \JsonException $e) {
+				$this->error('error_import_rows');
+				return;
+			}
+			$diff = $this->compareImport($rows, $type, $code);
+			if (!$diff) {
+				$this->error('error_import_reference');
+				return;
+			}
+
+			$table = DB_PREFIX . 'ocn_retention';
+			$existing = $this->exists('ocn_retention') ? $this->db->query("SELECT " . self::REVISION . " AS revision FROM $table WHERE target='$target'")->row : [];
+			$fingerprint = hash('sha256', json_encode([hash('sha256', $raw), $this->user->getId(), $status, $version, $existing, $diff['digest']], JSON_THROW_ON_ERROR));
+			if (!$apply) {
+				$ticket = $diff['conflict'] ? '' : bin2hex(random_bytes(24));
+				$this->session->data['ocn_import_preview'] = ['ticket' => $ticket, 'digest' => $fingerprint, 'expires' => time() + 600];
+				$this->reply(['preview' => [
+					'target' => $target, 'created' => $doc['created'], 'installed' => $status['installed'],
+					'replace' => (bool)$existing, 'version' => $version, 'source_version' => $source,
+					'changes' => $diff['changes'], 'ticket' => $ticket
+				]]);
+				return;
+			}
+
+			$preview = $this->session->data['ocn_import_preview'] ?? [];
+			if ($diff['conflict'] || empty($preview['ticket']) || $preview['expires'] < time()
+				|| ($post['ticket'] ?? null) !== $preview['ticket'] || $preview['digest'] !== $fingerprint) {
+				$this->error('error_import_preview');
+				return;
+			}
+			unset($this->session->data['ocn_import_preview']);
+			$this->saveImport($target, $rows, $existing['revision'] ?? null);
+			$this->reply(['success' => $this->messages()['text_imported']]);
+		} finally {
+			$this->db->query("SELECT RELEASE_LOCK('$lock')");
+		}
+	}
+
+	private function packageVersion(string $package): string {
+		$file = DIR_EXTENSION . $package . '/install.json';
+		$meta = is_file($file) ? json_decode(file_get_contents($file), true) : [];
+		return is_string($meta['version'] ?? null) ? $meta['version'] : '';
+	}
+
+	private function timestamp(mixed $date): bool {
+		return is_string($date) && preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/D', $date)
+			&& ($parsed = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $date)) && $parsed->format('Y-m-d H:i:s') === $date;
+	}
+
+	private function normalizeImport(array $input, string $package, string $type, string $code): array {
+		if (!isset($input['setting']) || array_diff_key($input, self::FIELDS)) {
+			throw new \UnexpectedValueException();
+		}
+		$rows = [];
+		$seen = [];
+		$count = 0;
+		$group = $type . '_' . $code;
+		foreach ($input as $table => $records) {
+			if (!is_array($records) || !array_is_list($records) || ($count += count($records)) > 10000) {
+				throw new \UnexpectedValueException();
+			}
+			$columns = array_flip(explode(',', self::FIELDS[$table]));
+			$rows[$table] = [];
+			foreach ($records as $row) {
+				if (!is_array($row) || array_diff_key($columns, $row) || array_diff_key($row, $columns)) {
+					throw new \UnexpectedValueException();
+				}
+				foreach ($row as $field => $value) {
+					if (in_array($field, ['module_id','layout_id','store_id','record_id','serialized','sort_order'], true)) {
+						$min = $field === 'sort_order' ? -2147483648 : (in_array($field, ['store_id','serialized'], true) ? 0 : 1);
+						$max = $field === 'serialized' ? 1 : ($field === 'record_id' ? PHP_INT_MAX : 2147483647);
+						if ((!is_string($value) && !is_int($value)) || (string)(int)$value !== (string)$value || (int)$value < $min || (int)$value > $max) {
+							throw new \UnexpectedValueException();
+						}
+					} elseif (!is_string($value) || str_contains($value, "\0")) {
+						throw new \UnexpectedValueException();
+					}
+				}
+
+				$id = match ($table) {
+					'setting' => $row['store_id'] . '/' . strtolower($row['key']),
+					'module' => $row['module_id'],
+					'ocn_settings_history' => $row['record_id'],
+					'layout_module' => null
+				};
+				if ($id !== null && isset($seen[$table][$id])) {
+					throw new \UnexpectedValueException();
+				}
+				$seen[$table][$id] = true;
+				$valid = match ($table) {
+					'setting' => strlen($row['key']) <= 128 && str_starts_with($row['key'], $group . '_')
+						&& preg_match('/^[a-zA-Z0-9_-]+$/D', $row['key'])
+						&& (!$row['serialized'] || is_array(json_decode($row['value'], true, 64, JSON_THROW_ON_ERROR))),
+					'module' => mb_strlen($row['name']) <= 64 && strlen($row['code']) <= 64
+						&& is_array(json_decode($row['setting'], true, 64, JSON_THROW_ON_ERROR)),
+					'layout_module' => strlen($row['code']) <= 64 && preg_match('/^[a-z0-9_-]{1,14}$/iD', $row['position']),
+					'ocn_settings_history' => in_array($row['category'], ['history','backup'], true)
+						&& preg_match('/^[a-z0-9_]{1,40}:[0-9]{1,20}$/D', $row['scope']) && mb_strlen($row['author']) <= 128
+						&& $this->timestamp($row['created']) && is_array(json_decode($row['payload'], true, 64, JSON_THROW_ON_ERROR))
+				};
+				if (!$valid) {
+					throw new \UnexpectedValueException();
+				}
+				$rows[$table][] = array_replace($columns, $row);
+			}
+		}
+		foreach ($rows['layout_module'] ?? [] as $layout) {
+			if ($layout['code'] !== "$package.$code" && !isset($seen['module'][substr($layout['code'], strlen("$package.$code."))])) {
+				throw new \UnexpectedValueException();
+			}
+		}
+		return $this->decode(json_encode($rows, JSON_THROW_ON_ERROR), $package, $type, $code);
+	}
+
+	private function compareImport(array $rows, string $type, string $code): ?array {
+		$p = DB_PREFIX;
+		$changes = $this->details($rows);
+		$conflict = false;
+		$live = [];
+		if (!$this->referencesExist($rows)) {
+			return null;
+		}
+		if ($changes['settings']) {
+			$result = $this->db->query("SELECT store_id, `key`, value, serialized FROM {$p}setting WHERE code='{$type}_{$code}' ORDER BY setting_id")->rows;
+			foreach ($result as $setting) {
+				$live['settings'][$setting['store_id'] . '/' . $setting['key']] = [$setting['value'], (int)$setting['serialized']];
+			}
+			foreach ($rows['setting'] as $i => $row) {
+				$old = $live['settings'][$row['store_id'] . '/' . $row['key']] ?? null;
+				$changes['settings'][$i]['change'] = !$old ? 'add' : ($old === [$row['value'], (int)$row['serialized']] ? 'same' : 'update');
+			}
+		}
+		foreach (['modules' => ['module', 'module_id'], 'history' => ['ocn_settings_history', 'record_id']] as $group => [$table, $field]) {
+			$ids = array_map('intval', array_column($changes[$group], $field));
+			if (!$ids) {
+				continue;
+			}
+			if (!$this->exists($table)) {
+				return null;
+			}
+			$used = $this->db->query("SELECT $field FROM {$p}{$table} WHERE $field IN (" . implode(',', $ids) . ") ORDER BY $field")->rows;
+			$live[$group] = array_flip(array_column($used, $field));
+			foreach ($ids as $i => $id) {
+				$busy = isset($live[$group][$id]);
+				$changes[$group][$i]['change'] = $busy ? 'conflict' : 'add';
+				$conflict = $conflict || $busy;
+			}
+		}
+		if ($changes['layouts']) {
+			$ids = implode(',', array_unique(array_map('intval', array_column($changes['layouts'], 'layout_id'))));
+			$key = static fn(array $row): string => strtolower($row['layout_id'] . '/' . $row['code'] . '/' . $row['position']);
+			$occupied = [];
+			foreach ($this->db->query("SELECT layout_id, code, position FROM {$p}layout_module WHERE layout_id IN ($ids)")->rows as $row) {
+				$occupied[$key($row)] = true;
+			}
+			foreach ($changes['layouts'] as $i => $row) {
+				$busy = isset($occupied[$key($row)]);
+				$changes['layouts'][$i]['change'] = $busy ? 'conflict' : 'add';
+				$conflict = $conflict || $busy;
+			}
+		}
+		return ['changes' => $changes, 'conflict' => $conflict, 'digest' => hash('sha256', json_encode($live, JSON_THROW_ON_ERROR))];
+	}
+
+	private function saveImport(string $target, array $rows, ?string $expected): void {
+		$this->ensureTable();
+		$table = DB_PREFIX . 'ocn_retention';
+		$payload = json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+		$this->db->query('START TRANSACTION');
+		try {
+			$old = $this->db->query("SELECT " . self::REVISION . " AS revision FROM $table WHERE target='$target' FOR UPDATE")->row;
+			if (($old['revision'] ?? null) !== $expected) {
+				throw new \RuntimeException('Snapshot changed');
+			}
+			$values = "payload='" . $this->db->escape($payload) . "', created=NOW()";
+			$this->db->query($old ? "UPDATE $table SET $values WHERE target='$target'" : "INSERT INTO $table SET target='$target', $values");
+			if ($this->db->query("SELECT payload FROM $table WHERE target='$target'")->row['payload'] !== $payload) {
+				throw new \RuntimeException('Incomplete snapshot');
+			}
+			$this->db->query('COMMIT');
+		} catch (\Throwable $e) {
+			$this->db->query('ROLLBACK');
+			throw $e;
+		}
+	}
+
 	private function preflight(array $rows): void {
 		foreach (['module' => 'module_id', 'ocn_settings_history' => 'record_id'] as $table => $id) {
 			$ids = array_map('intval', array_column($rows[$table] ?? [], $id));
@@ -446,12 +697,19 @@ class Retention extends \Opencart\System\Engine\Controller {
 				throw new \RuntimeException('Occupied identifier');
 			}
 		}
+		if (!$this->referencesExist($rows)) {
+			throw new \RuntimeException('Missing store or layout');
+		}
+	}
+
+	private function referencesExist(array $rows): bool {
 		foreach (['setting' => ['store', 'store_id'], 'layout_module' => ['layout', 'layout_id']] as $source => [$table, $id]) {
 			$ids = array_unique(array_filter(array_map('intval', array_column($rows[$source] ?? [], $id))));
 			if ($ids && $this->db->query("SELECT $id FROM " . DB_PREFIX . "$table WHERE $id IN (" . implode(',', $ids) . ")")->num_rows !== count($ids)) {
-				throw new \RuntimeException('Missing store or layout');
+				return false;
 			}
 		}
+		return true;
 	}
 
 	public function after(string &$route, array &$args, &$output): void {

@@ -334,6 +334,31 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	$restored = $state('retention_fixture', 'module', 'sample')['settings'];
 	verify(count($restored) === 1 && $restored[0]['value'] === 'retained' && !$snapshots(), 'In-place restore failed');
 	echo "OK installed extension restored without reinstall\n";
+	$busy = uploadSnapshot($call, 'preview', $export)['preview'];
+	verify($busy['ticket'] === '' && $busy['changes']['modules'][0]['change'] === 'conflict', 'Occupied module id accepted');
+	$legacy = ['format' => 1, 'target' => $other, 'created' => $export['created'], 'rows' => ['setting' => [['store_id' => 0, 'code' => 'module_sample', 'key' => 'module_sample_value', 'value' => 'retained', 'serialized' => 0]]]];
+	$legacy['rows']['setting'][] = array_replace($legacy['rows']['setting'][0], ['key' => 'module_sample_demo']);
+	foreach (['store_id' => 2147483600, 'key' => 'config_secure'] as $field => $value) {
+		$bad = $legacy;
+		$bad['rows']['setting'][0][$field] = $value;
+		uploadSnapshot($call, 'preview', $bad, [], true);
+	}
+	$view = uploadSnapshot($call, 'preview', $legacy)['preview'];
+	verify(array_column($view['changes']['settings'], 'change') === ['same', 'add'], 'Incorrect legacy diff');
+	$db->query("UPDATE {$p}setting SET value='latest' WHERE code='module_sample'");
+	uploadSnapshot($call, 'import', $legacy, ['ticket' => $view['ticket']] + $ack, true);
+	verify(!$snapshots(), 'Stale preview was accepted');
+	foreach ([false, true] as $replace) {
+		$view = uploadSnapshot($call, 'preview', $legacy)['preview'];
+		verify($view['replace'] === $replace && $view['changes']['settings'][0]['change'] === 'update', 'Incorrect replacement preview');
+		uploadSnapshot($call, 'import', $legacy, ['ticket' => $view['ticket']] + $ack);
+		verify(json_decode($snapshots()[$other]['payload'], true) === $legacy['rows'], 'Incorrect replacement');
+		$legacy['rows']['setting'][0]['value'] = 'changed';
+	}
+	verify($state('retention_fixture', 'module', 'sample')['settings'][0]['value'] === 'latest', 'Live setting changed');
+	$list = array_column($call('list')['items'], null, 'target');
+	$call('purge', ['target' => $other, 'revision' => $list[$other]['revision']] + $ack);
+	echo "OK legacy diff, live changes, occupied IDs and replacement\n";
 	echo "OK manager targeted purge and exact restore with automatic installation\n";
 };
 
