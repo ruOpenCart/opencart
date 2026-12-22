@@ -7,6 +7,8 @@
   const packages = JSON.parse(document.currentScript.dataset.packages)
   list.dataset.ocnRetention = '1'
   let active = false
+  const manager = document.currentScript.dataset.manager
+  if (manager) addManager(new URL(manager.replaceAll('&amp;', '&'), document.baseURI))
 
   // Capture before OpenCart's delegated click handler, also after an AJAX list refresh.
   list.addEventListener('click', event => {
@@ -172,5 +174,236 @@
       }
     })
     modal.show()
+  }
+
+  function addManager(endpoint) {
+    const header = list.closest('.card')?.querySelector('.card-header')
+    if (!header || endpoint.origin !== location.origin) return
+    const node = (tag, classes, value) => {
+      const element = document.createElement(tag)
+      element.className = classes
+      if (value != null) element.textContent = value
+      return element
+    }
+    const button = (label, handler, style = 'outline-primary') => {
+      const control = node('button', 'btn text-wrap btn-' + style, label)
+      control.type = 'button'
+      control.addEventListener('click', handler)
+      return control
+    }
+    const trigger = button(text.button_manager, open)
+    trigger.id = 'button-ocn-retention'
+    trigger.classList.add('ms-auto', 'btn-sm')
+    trigger.setAttribute('aria-haspopup', 'dialog')
+    header.classList.add('d-flex', 'align-items-center', 'flex-wrap', 'gap-2')
+    header.append(trigger)
+
+    async function request(action, item) {
+      const body = new URLSearchParams({ action })
+      if (item) {
+        body.set('target', item.target)
+        body.set('revision', item.revision)
+      }
+      if (['export', 'restore', 'purge'].includes(action)) body.set('ocn_risk_ack', '1')
+      const response = await fetch(endpoint, {
+        method: 'POST', body, cache: 'no-store', redirect: 'error',
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+      })
+      if (action === 'export' && response.ok && /^attachment\b/i.test(response.headers.get('Content-Disposition') || '')) {
+        const file = await response.blob()
+        if (!file.size) throw new Error()
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(file)
+        link.download = item.target.replace(/[^a-z0-9_-]/gi, '-') + '-snapshot.json'
+        document.body.append(link)
+        link.click()
+        link.remove()
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+        return { success: text.text_exported }
+      }
+      const data = await response.json()
+      if (typeof data?.error === 'string' && data.error) return { error: data.error }
+      if (!response.ok || action === 'export') throw new Error()
+      return data
+    }
+
+    function open() {
+      if (active) return
+      active = true
+      const root = node('div', 'modal')
+      root.id = 'ocn-retention-manager'
+      root.tabIndex = -1
+      root.setAttribute('aria-labelledby', 'ocn-manager-title')
+      root.innerHTML = `
+        <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="ocn-manager-title"></h2>
+              <button class="btn-close" type="button" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-break" tabindex="-1"></div>
+            <div class="modal-footer"></div>
+          </div>
+        </div>`
+      const main = root.querySelector('.modal-body')
+      const footer = root.querySelector('.modal-footer')
+      const close = root.querySelector('.btn-close')
+      close.setAttribute('aria-label', text.button_close)
+      root.querySelector('h2').textContent = text.button_manager
+      document.body.append(root)
+      const modal = new bootstrap.Modal(root)
+      let busy = false
+      root.addEventListener('hide.bs.modal', event => {
+        if (busy) event.preventDefault()
+      })
+      root.addEventListener('hidden.bs.modal', () => {
+        active = false
+        modal.dispose()
+        root.remove()
+        trigger.focus()
+      })
+      modal.show()
+      showList()
+
+      function screen(...actions) {
+        main.replaceChildren()
+        footer.replaceChildren(...actions)
+        main.scrollTop = 0
+        main.focus({ preventScroll: true })
+      }
+
+      function message(value, style) {
+        const notice = node('div', 'alert alert-' + style, value)
+        notice.setAttribute('role', style === 'danger' ? 'alert' : 'status')
+        main.append(notice)
+      }
+
+      async function load(action, item) {
+        const writing = !['view', 'list'].includes(action)
+        busy = close.disabled = writing
+        screen()
+        message(writing ? text.text_pending : text.text_loading, 'info')
+        let data
+        try {
+          data = await request(action, item)
+        } catch {
+          data = null
+        } finally {
+          busy = close.disabled = false
+        }
+        if (!root.isConnected) return
+        const valid = action === 'list' ? Array.isArray(data?.items) :
+          action === 'view' ? ['settings', 'modules', 'layouts', 'history'].every(key => Array.isArray(data?.details?.[key])) :
+            typeof data?.success === 'string' && data.success
+        if (!valid) {
+          screen(button(text.button_refresh, () => showList()))
+          message(data?.error || text.error_manager_request, 'danger')
+          return
+        }
+        return data
+      }
+
+      function summary(item) {
+        const box = node('div', 'mb-2')
+        const size = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'unit', unit: 'byte' }).format(item.bytes)
+        box.append(node('h3', 'fs-6 fw-bold mb-1', item.target),
+          node('div', 'small text-body-secondary', item.created + ' · ' + size + ' · ' + (item.installed ? text.text_installed : text.text_removed)))
+        return box
+      }
+
+      function actions(item) {
+        const row = node('div', 'd-flex flex-wrap gap-2')
+        row.append(button(text.button_export, () => confirmAction(item, 'export')))
+        if (item.available) {
+          row.append(button(item.installed ? text.button_restore : text.button_install_restore, () => confirmAction(item, 'restore'), 'primary'))
+        }
+        row.append(button(text.button_purge, () => confirmAction(item, 'purge'), 'outline-danger'))
+        return row
+      }
+
+      async function showList(success) {
+        const data = await load('list')
+        if (!data) return
+        screen(button(text.button_refresh, () => showList()), button(text.button_close, () => modal.hide(), 'outline-secondary'))
+        if (success) message(success, 'success')
+        if (!data.items.length) return message(text.text_empty, 'info')
+        main.append(node('p', 'text-body-secondary', text.text_manager_help))
+        for (const item of data.items) {
+          const card = node('section', 'border rounded p-3 mb-2')
+          card.append(summary(item))
+          if (!item.available) card.append(node('p', 'text-warning-emphasis', text.text_unavailable))
+          if (!item.can_modify) card.append(node('p', 'text-body-secondary', text.text_readonly))
+          const controls = item.can_modify ? actions(item) : node('div', '')
+          controls.prepend(button(text.button_view, () => view(item), 'outline-secondary'))
+          card.append(controls)
+          main.append(card)
+        }
+      }
+
+      async function view(item) {
+        const data = await load('view', item)
+        if (!data) return
+        screen(button(text.button_back, () => showList(), 'outline-secondary'))
+        main.append(summary(item), node('p', 'text-body-secondary', text.text_snapshot_contents))
+        const columns = {
+          settings: ['store_id', 'key'], modules: ['module_id', 'name'],
+          layouts: ['layout_id', 'code', 'position', 'sort_order'], history: ['record_id', 'scope', 'category', 'created']
+        }
+        for (const [group, keys] of Object.entries(columns)) {
+          const rows = data.details[group]
+          const section = node('details', 'border rounded mb-2 p-2')
+          section.append(node('summary', 'fw-semibold', text['text_' + group] + ' (' + rows.length + ')'))
+          main.append(section)
+          if (!rows.length) {
+            section.append(node('p', 'mt-2 mb-0', text.text_no_entries))
+            continue
+          }
+          section.addEventListener('toggle', () => {
+            const wrapper = node('div', 'table-responsive mt-2')
+            wrapper.tabIndex = 0
+            const table = node('table', 'table table-sm table-striped mb-0')
+            const heading = table.createTHead().insertRow()
+            for (const key of keys) heading.append(node('th', 'text-nowrap', text['column_' + key]))
+            const body = table.createTBody()
+            for (const entry of rows) {
+              const row = body.insertRow()
+              for (const key of keys) row.insertCell().textContent = entry[key] ?? ''
+            }
+            wrapper.append(table)
+            section.append(wrapper)
+          }, { once: true })
+        }
+        if (item.can_modify) main.append(actions(item))
+      }
+
+      function confirmAction(item, action) {
+        const install = action === 'restore' && !item.installed
+        const label = install ? text.button_install_restore : text['button_' + action]
+        const proceed = button(label, async () => {
+          if (busy || !ack.checked) return
+          const result = await load(action, item)
+          if (!result) return
+          if (action === 'restore') document.getElementById('input-type').dispatchEvent(new Event('change', { bubbles: true }))
+          showList(result.success)
+        }, action === 'export' ? 'primary' : 'danger')
+        proceed.disabled = true
+        screen(button(text.button_cancel, () => showList(), 'outline-secondary'), proceed)
+        main.append(summary(item))
+        message(text.text_notice, 'warning')
+        message(text['text_' + (install ? 'install' : action) + '_risk'], 'danger')
+        main.append(node('p', '', text.text_manager_prepare))
+        const group = node('div', 'form-check')
+        const ack = node('input', 'form-check-input')
+        ack.type = 'checkbox'
+        ack.id = 'ocn-manager-ack'
+        ack.required = true
+        ack.autocomplete = 'off'
+        const caption = node('label', 'form-check-label fw-semibold', text.text_manager_ack)
+        caption.htmlFor = ack.id
+        ack.addEventListener('change', () => { proceed.disabled = !ack.checked })
+        group.append(ack, caption)
+        main.append(group)
+      }
+    }
   }
 })()
