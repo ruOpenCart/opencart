@@ -306,7 +306,15 @@
       function summary(item) {
         const box = node('div', 'mb-2')
         const size = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'unit', unit: 'byte' }).format(item.bytes)
-        box.append(node('h3', 'fs-6 fw-bold mb-1', item.target),
+        const [pkg, type, code] = item.target.split('/')
+        const anchor = [...list.querySelectorAll('a[href]')].find(link => {
+          const params = new URL(link.href).searchParams
+          return params.get('extension') === pkg && params.get('code') === code &&
+            ['extension/' + type + '.install', 'extension/' + type + '.uninstall'].includes(params.get('route'))
+        })
+        const name = anchor?.closest('tr')?.cells[0]?.textContent.trim()
+        if (name) box.append(node('h3', 'fs-6 fw-bold mb-1', name))
+        box.append(node(name ? 'div' : 'h3', name ? 'small mb-1' : 'fs-6 fw-bold mb-1', item.target),
           node('div', 'small text-body-secondary', item.created + ' · ' + size + ' · ' + (item.installed ? text.text_installed : text.text_removed)))
         return box
       }
@@ -367,7 +375,10 @@
             const body = table.createTBody()
             for (const entry of rows) {
               const row = body.insertRow()
-              for (const key of keys) row.insertCell().textContent = entry[key] ?? ''
+              for (const key of keys) {
+                const value = entry[key] ?? ''
+                row.insertCell().textContent = key === 'category' ? (text['category_' + value] || value) : value
+              }
             }
             wrapper.append(table)
             section.append(wrapper)

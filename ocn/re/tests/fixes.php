@@ -122,7 +122,7 @@ $r->set('db', $events = new class {
 });
 $retention = new Opencart\Admin\Controller\Ocn\Retention($r);
 $route = 'marketplace/extension';
-$args = [];
+$args = ['user_token' => 'fixture'];
 $all = [];
 foreach (['ui' => 'admin/view/marketplace/extension/after', 'before' => 'admin/controller/extension/*/before', 'after' => 'admin/controller/extension/*/after'] as $method => $trigger) {
 	$all[$method] = ['code' => 're_retention_' . $method, 'trigger' => $trigger, 'action' => 'ocn/retention.' . $method];
@@ -136,4 +136,36 @@ foreach (array_keys($all) as $missing) {
 $events->rows = $all;
 $retention->ui($route, $args, $html);
 check(substr_count($html, 'view/javascript/ocn/retention.js') === 1, 'Load retention prompt with all three events');
+check(str_contains($html, 'data-manager="index.php?route=extension/module.snapshots&amp;user_token=fixture"'), 'Manager endpoint');
+$route = 'extension/module.snapshots';
+$retention->before($route, $args);
+check($route === 'ocn/retention.manager', 'Manager route');
+// Read-only accounts must not download raw settings, activate an extension or purge snapshots.
+$r->set('user', new class {
+	public function hasPermission(string $mode, string $route): bool {
+		return $mode === 'access';
+	}
+});
+$r->set('response', $response = new class {
+	public string $body = '';
+	public function addHeader(string $header): void {}
+	public function setOutput(string $body): void { $this->body = $body; }
+});
+$r->set('request', $stub);
+$stub->get = ['route' => 'extension/module.snapshots'];
+$stub->server = ['REQUEST_METHOD' => 'POST'];
+foreach (['ru-ru', 'en-gb'] as $lang) {
+	$r->set('config', new class($lang) {
+		public function __construct(private string $lang) {}
+		public function get(string $key): string { return $this->lang; }
+	});
+	$_ = [];
+	require DIR_LANGUAGE . $lang . '/ocn/retention.php';
+	foreach (['export', 'restore', 'purge'] as $action) {
+		$stub->post = ['action' => $action, 'target' => 'ocn_slider/module/slider', 'ocn_risk_ack' => '1'];
+		$response->body = '';
+		$retention->manager();
+		check((json_decode($response->body, true)['error'] ?? null) === $_['error_manager_access'], "Read-only $lang $action");
+	}
+}
 echo "OK: checkout queue, shipping API, login, updater, currency, retention events\n";

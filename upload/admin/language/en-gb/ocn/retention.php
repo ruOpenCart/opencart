@@ -78,3 +78,5 @@ $_['error_snapshot_changed'] = 'The snapshot has changed or is no longer availab
 $_['error_snapshot_invalid'] = 'Unable to read the snapshot. Check its integrity and the error log.';
 $_['error_manager_confirm'] = 'Confirm that you understand the consequences, tested this operation on a test store and made an independent backup.';
 $_['error_manager_request'] = 'No valid response received. Refresh the list and check the snapshot before trying again.';
+$_['category_history'] = 'Change';
+$_['category_backup'] = 'Backup';

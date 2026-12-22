@@ -257,6 +257,18 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 	verify($before === $state('ocn_slider', 'module', 'slider'), 'Manager restored different slider data');
 	$request('extension/module.install', $sample);
 	verify(!array_filter($state('retention_fixture', 'module', 'sample')), 'Purged fixture data reappeared');
+	// A package can already be installed, e.g. after a stopped restore. Apply settings in place.
+	$payload = $db->real_escape_string(json_encode(['setting' => [[
+		'store_id' => 0, 'code' => 'module_sample', 'key' => 'module_sample_value', 'value' => 'retained', 'serialized' => 0
+	]]], JSON_THROW_ON_ERROR));
+	$db->query("INSERT INTO {$p}ocn_retention SET target='$other',payload='$payload',created=NOW()");
+	$db->query("INSERT INTO {$p}setting SET store_id=0,code='module_sample',`key`='module_sample_value',value='older',serialized=0");
+	$list = array_column($call('list')['items'], null, 'target');
+	verify($list[$other]['installed'] && $list[$other]['available'], 'Expected installed fixture');
+	$call('restore', ['target' => $other, 'revision' => $list[$other]['revision']] + $ack);
+	$restored = $state('retention_fixture', 'module', 'sample')['settings'];
+	verify(count($restored) === 1 && $restored[0]['value'] === 'retained' && !$snapshots(), 'In-place restore failed');
+	echo "OK installed extension restored without reinstall\n";
 	echo "OK manager targeted purge and exact restore with automatic installation\n";
 };
 
