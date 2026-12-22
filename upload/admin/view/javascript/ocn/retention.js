@@ -205,12 +205,15 @@
       if (upload) {
         body.set('file', item.file)
         if (action === 'import') body.set('ticket', item.ticket)
+      } else if (action === 'policy') {
+        for (const key of ['limit', 'days', 'revision']) body.set(key, item[key])
       } else if (item) {
+        if (action === 'rollback' || action === 'discardUndo') body.set('id', item.id)
         body.set('target', item.target)
         body.set('revision', item.revision)
         if (action === 'restore' && item.selection) body.set('selection', JSON.stringify(item.selection))
       }
-      if (['export', 'restore', 'purge', 'import', 'rollback', 'discardUndo'].includes(action)) body.set('ocn_risk_ack', '1')
+      if (['export', 'restore', 'purge', 'import', 'rollback', 'discardUndo', 'policy'].includes(action)) body.set('ocn_risk_ack', '1')
       const response = await fetch(endpoint, {
         method: 'POST', body, cache: 'no-store', redirect: 'error',
         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
@@ -345,20 +348,92 @@
         return counts
       }
 
+      function showPolicy(policy) {
+        const box = node('details', 'border rounded p-3 mb-3')
+        box.append(node('summary', 'fw-semibold', text.text_policy_title + ' · ' + text.text_limit + ' ' + policy.limit + ' · ' + text.text_days + ' ' + policy.days),
+          node('p', 'text-body-secondary mt-2 mb-0', text.text_policy_help))
+        main.append(box)
+        if (!policy.can_modify) return
+        const form = node('form', 'row g-2 align-items-end mt-1')
+        const field = (key, max) => {
+          const label = node('label', 'col-sm', text['text_' + key] + ' (1–' + max + ')')
+          const input = node('input', 'form-control mt-1')
+          input.type = 'number'
+          input.required = true
+          input.min = '1'
+          input.max = String(max)
+          input.value = policy[key]
+          label.append(input)
+          form.append(label)
+          return input
+        }
+        const limit = field('limit', 50)
+        const days = field('days', 365)
+        const submit = node('button', 'btn btn-outline-primary', text.button_review_policy)
+        submit.type = 'submit'
+        const actions = node('div', 'col-sm-auto')
+        actions.append(submit)
+        form.append(actions)
+        box.append(form)
+        form.addEventListener('submit', event => {
+          event.preventDefault()
+          const next = { limit: limit.value, days: days.value, revision: policy.revision }
+          screen(button(text.button_cancel, () => showList(), 'outline-secondary'))
+          main.append(node('h3', 'fs-5', text.text_policy_title))
+          for (const key of ['limit', 'days']) {
+            main.append(node('p', 'fw-semibold', text['text_' + key] + ' · ' + policy[key] + ' → ' + next[key]))
+          }
+          message(text.text_notice, 'warning')
+          message(text.text_policy_risk, 'danger')
+          acknowledge(text.button_policy, 'danger', async () => {
+            const result = await load('policy', next)
+            if (result) showList(result.success)
+          })
+        })
+      }
+
+      function pointTitle(point) {
+        return point.created + ' · #' + point.id
+      }
+
       function showUndo(points) {
         main.append(node('h3', 'fs-5 mt-3', text.text_undo_title), node('p', 'text-body-secondary', text.text_undo_help))
+        const groups = new Map()
         for (const point of points) {
+          if (!groups.has(point.target)) groups.set(point.target, [])
+          groups.get(point.target).push(point)
+        }
+        for (const [target, history] of groups) {
           const card = node('section', 'border rounded p-3 mb-2')
-          card.append(summary(point), undoSummary(point))
-          if (point.can_modify) {
-            const controls = node('div', 'd-flex flex-wrap gap-2')
-            controls.append(button(text.button_rollback, () => confirmAction(point, 'rollback')),
-              button(text.button_discardUndo, () => confirmAction(point, 'discardUndo'), 'outline-danger'))
-            card.append(controls)
-          } else {
-            card.append(node('p', 'text-body-secondary mb-0', text.text_readonly))
+          const select = node('select', 'form-select mb-2')
+          select.setAttribute('aria-label', text.text_select_point + ' · ' + target)
+          for (const point of history) {
+            const option = node('option', '', pointTitle(point))
+            option.value = point.id
+            select.append(option)
           }
+          const info = node('div', '')
+          const details = node('div', '')
+          const update = () => {
+            const index = select.selectedIndex
+            const point = history[index]
+            info.replaceChildren(summary(point))
+            details.replaceChildren(undoSummary(point))
+            if (point.can_modify) {
+              const controls = node('div', 'd-flex flex-wrap gap-2')
+              const rollback = button(text.button_rollback, () => confirmAction(point, 'rollback', null, history.slice(0, index + 1)))
+              rollback.disabled = !point.installed || !point.available
+              controls.append(rollback, button(text.button_discardUndo, () =>
+                confirmAction(point, 'discardUndo', null, history.slice(index)), 'outline-danger'))
+              details.append(controls)
+            } else {
+              details.append(node('p', 'text-body-secondary mb-0', text.text_readonly))
+            }
+          }
+          select.addEventListener('change', update)
+          card.append(info, select, details)
           main.append(card)
+          update()
         }
       }
 
@@ -368,6 +443,7 @@
         screen(button(text.button_refresh, () => showList()), button(text.button_close, () => modal.hide(), 'outline-secondary'))
         if (data.can_import) footer.prepend(button(text.button_import_json, chooseFile, 'primary'))
         if (success) message(success, 'success')
+        if (data.policy) showPolicy(data.policy)
         const points = data.undo || []
         if (!data.items.length && !points.length) return message(text.text_empty, 'info')
         if (data.items.length) main.append(node('p', 'text-body-secondary', text.text_manager_help))
@@ -571,13 +647,23 @@
         }
       }
 
-      function confirmAction(item, action, partial = null) {
+      function confirmAction(item, action, partial = null, chain = null) {
         const install = action === 'restore' && !item.installed
         const label = partial ? (install ? text.button_install_selected : text.button_selected) :
           (install ? text.button_install_restore : text['button_' + action])
         screen(button(text.button_cancel, partial ? partial.back : () => showList(), 'outline-secondary'))
         main.append(summary(item))
-        if (action === 'rollback' || action === 'discardUndo') main.append(undoSummary(item))
+        if (chain) {
+          main.append(node('p', 'fw-semibold', text.text_selected_point + ' · ' + pointTitle(item)),
+            node('h3', 'fs-6', text['text_' + action + '_steps'] + ' (' + chain.length + ')'))
+          const steps = node('ol', 'ps-4')
+          for (const point of chain) {
+            const row = node('li', 'mb-2')
+            row.append(node('div', point.id === item.id ? 'fw-bold mb-1' : 'mb-1', pointTitle(point)), undoSummary(point))
+            steps.append(row)
+          }
+          main.append(steps)
+        }
         if (partial) {
           main.append(node('p', 'fw-semibold', partial.title))
           renderDetails(partial.preview)
