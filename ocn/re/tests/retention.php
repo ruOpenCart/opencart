@@ -579,6 +579,8 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 			$rows("SELECT id, target, created, counts, SHA2(payload,256) AS digest FROM {$p}ocn_retention_undo ORDER BY id")];
 		$prior = $compareState();
 		$call('compare', $stalePoint + ['against' => 'current'], true);
+		$call('compare', $older + ['against' => $older['id']], true);
+		$call('compare', $older + ['against' => ''], true);
 		$call('compare', $older + ['against' => $otherId], true);
 		$call('compare', ['id' => $otherId] + $older + ['against' => 'current'], true);
 		$forward = $compare($older, $newest['id'])['settings'];
@@ -641,6 +643,21 @@ $manager = static function () use ($request, $db, $rows, $p, $state, $installed,
 		$item = array_column($call('list')['items'], null, 'target')[$other];
 		$call('purge', ['target' => $other, 'revision' => $item['revision']] + $ack);
 		echo "OK independent full restore history and stale policy\n";
+		// A point must also reflect untouched settings, with numeric public fields visible.
+		$db->query("INSERT INTO {$p}setting SET store_id=0,code='module_sample',`key`='module_sample_width',value='640',serialized=0");
+		$db->query("INSERT INTO {$p}ocn_retention SET target='$other',payload='" . $db->real_escape_string($source) . "',created=NOW()");
+		$step();
+		$ref = $point($other, []);
+		$db->query("UPDATE {$p}setting SET value='900' WHERE code='module_sample' AND `key`='module_sample_width'");
+		$diff = $compare($ref)['settings'];
+		$width = array_values(array_filter($diff, static fn($row) => str_contains($row['label'], 'module_sample_width')));
+		verify(count($width) === 1 && $width[0]['change'] === 'update' && $width[0]['fields'] === [
+			['name' => 'value', 'before' => '640', 'after' => '900']
+		], 'Missing change to an untouched numeric setting');
+		$call('rollback', $ref + $ack);
+		$item = array_column($call('list')['items'], null, 'target')[$other];
+		$call('purge', ['target' => $other, 'revision' => $item['revision']] + $ack);
+		echo "OK numeric field comparison for unrelated live edits\n";
 	} finally {
 		$configure((int)$initial['limit'], (int)$initial['days']);
 	}

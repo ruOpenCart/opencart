@@ -437,7 +437,7 @@
               title.scope = 'rowgroup'
               title.colSpan = 3
               title.append(node('span', 'badge me-2 text-bg-' + styles[entry.change], text['diff_' + entry.change]),
-                node('span', '', entry.label))
+                node('span', 'text-break', key === 'settings' ? text.column_store_id + ' ' + entry.label : entry.label))
               body.insertRow().append(title)
               for (const field of entry.fields) {
                 const row = body.insertRow()
@@ -477,6 +477,7 @@
           against.setAttribute('aria-label', text.text_against + ' · ' + target)
           const current = node('option', '', text.text_current)
           current.value = 'current'
+          current.disabled = !history[0].installed
           against.append(current)
           for (const option of select.options) against.append(option.cloneNode(true))
           const fields = node('div', 'row gx-2')
@@ -495,12 +496,17 @@
             const index = select.selectedIndex
             const point = history[index]
             for (const option of against.options) option.disabled = option.value === point.id
-            if (against.value === point.id) against.value = 'current'
+            if (against.value === point.id || (current.disabled && against.value === 'current')) {
+              against.value = current.disabled ? (history.find(item => item.id !== point.id)?.id ?? '') : 'current'
+            }
             info.replaceChildren(summary(point))
             details.replaceChildren(undoSummary(point))
             const controls = node('div', 'd-flex flex-wrap gap-2')
-            controls.append(button(text.button_diff, () =>
-              comparePoints(point, history.find(item => item.id === against.value)), 'primary'))
+            if (current.disabled) details.append(node('p', 'text-body-secondary', text.text_diff_offline))
+            const compare = button(text.button_diff, () =>
+              comparePoints(point, history.find(item => item.id === against.value)), 'primary')
+            compare.disabled = !against.value
+            controls.append(compare)
             details.append(controls)
             if (point.can_modify) {
               const rollback = button(text.button_rollback, () => confirmAction(point, 'rollback', null, history.slice(0, index + 1)))

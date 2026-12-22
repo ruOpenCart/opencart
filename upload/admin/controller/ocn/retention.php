@@ -2,6 +2,7 @@
 namespace Opencart\Admin\Controller\Ocn;
 
 use Opencart\System\Library\RetentionHistory;
+use Opencart\System\Library\RetentionComparison;
 
 /**
  * RE events around the stock extension list. Keep the snapshot outside setting:
@@ -69,7 +70,7 @@ class Retention extends \Opencart\System\Engine\Controller {
 
 		$attr = static fn(array $values): string => htmlspecialchars(json_encode($values, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), ENT_QUOTES, 'UTF-8');
 		$url = 'index.php?route=extension/module.snapshots&amp;user_token=' . rawurlencode((string)($data['user_token'] ?? ''));
-		$script = '<script src="view/javascript/ocn/retention.js?v=6" data-manager="' . $url . '" data-text="' . $attr($this->messages()) . '" data-packages="' . $attr($packages) . '"></script>';
+		$script = '<script src="view/javascript/ocn/retention.js?v=7" data-manager="' . $url . '" data-text="' . $attr($this->messages()) . '" data-packages="' . $attr($packages) . '"></script>';
 		$pos = strripos($output, '</body>');
 		$output = substr_replace($output, $script, $pos === false ? strlen($output) : $pos, 0);
 	}
@@ -267,18 +268,18 @@ class Retention extends \Opencart\System\Engine\Controller {
 				$this->importSnapshot($action === 'import');
 				return;
 			}
-			if (!in_array($action, ['view', 'export', 'restore', 'purge', 'rollback', 'discardUndo'], true)
+			if (!in_array($action, ['view', 'compare', 'export', 'restore', 'purge', 'rollback', 'discardUndo'], true)
 				|| !is_string($target) || !$this->validTarget($target)) {
 				$this->error('error_snapshot_invalid');
 				return;
 			}
 			[$package, $type, $code] = explode('/', $target);
 			if (!$this->user->hasPermission('access', 'extension/' . $type)
-				|| ($action !== 'view' && !$this->canChange($type))) {
+				|| (!in_array($action, ['view', 'compare'], true) && !$this->canChange($type))) {
 				$this->error('error_manager_access');
 				return;
 			}
-			if ($action !== 'view' && ($post['ocn_risk_ack'] ?? null) !== '1') {
+			if (!in_array($action, ['view', 'compare'], true) && ($post['ocn_risk_ack'] ?? null) !== '1') {
 				$this->error('error_manager_confirm');
 				return;
 			}
@@ -288,6 +289,10 @@ class Retention extends \Opencart\System\Engine\Controller {
 			$locked = (int)$this->db->query("SELECT GET_LOCK('$lock', 0) AS locked")->row['locked'] === 1;
 			if (!$locked) {
 				$this->failed();
+				return;
+			}
+			if ($action === 'compare') {
+				$this->comparePoints($target, $post);
 				return;
 			}
 			if ($action === 'rollback' || $action === 'discardUndo') {
@@ -1001,6 +1006,53 @@ class Retention extends \Opencart\System\Engine\Controller {
 		$history->prune($policy, $key);
 	}
 
+	private function comparisonState(string $target): array {
+		[$package, $type, $code] = explode('/', $target);
+		$kit = (self::PACKAGES[$package] ?? '') === "$type/$code" && $package !== 'ocn_theme_ai_simple' && $this->exists('ocn_settings_history');
+		return (new RetentionComparison($this->db))->capture($target, $kit);
+	}
+
+	private function comparePoints(string $target, array $post): void {
+		$id = $post['id'] ?? null;
+		$against = $post['against'] ?? null;
+		if (!is_string($id) || !is_string($against) || $id === $against) {
+			$this->error('error_compare');
+			return;
+		}
+		$this->db->query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
+		try {
+			$policy = (new RetentionHistory($this->db))->policy();
+			$table = DB_PREFIX . 'ocn_retention_undo';
+			$entries = $this->db->query("SELECT id, " . self::REVISION . " AS revision FROM $table WHERE target='$target' AND created > DATE_SUB(NOW(), INTERVAL " . $policy['days'] . " DAY) ORDER BY id DESC")->rows;
+			$chain = array_column($entries, 'revision', 'id');
+			$status = $this->status(...explode('/', $target));
+			if (!isset($chain[$id]) || ($post['revision'] ?? null) !== $this->historyRevision($chain, $id, $status)
+				|| ($against === 'current' ? !$status['installed'] : !isset($chain[$against]))) {
+				throw new \UnexpectedValueException();
+			}
+			$comparison = new RetentionComparison($this->db);
+			$point = $this->readPoint((int)$id);
+			$left = $comparison->fromPoint($point);
+			$partial = !isset($point['comparison']);
+			unset($point);
+			if ($against === 'current') {
+				$result = $comparison->compare($left, $partial, $this->comparisonState($target), false);
+			} else {
+				$point = $this->readPoint((int)$against);
+				$result = $comparison->compare($left, $partial, $comparison->fromPoint($point), !isset($point['comparison']));
+			}
+			$this->db->query('COMMIT');
+		} catch (\Throwable $e) {
+			$this->db->query('ROLLBACK');
+			if (!$e instanceof \UnexpectedValueException) {
+				$this->failure($e);
+			}
+			$this->error('error_compare');
+			return;
+		}
+		$this->reply(['comparison' => $result]);
+	}
+
 	private function readPoint(int $id): array {
 		$stored = $this->db->query("SELECT payload FROM " . DB_PREFIX . "ocn_retention_undo WHERE id=$id")->row;
 		return json_decode($stored['payload'], true, 32, JSON_THROW_ON_ERROR);
@@ -1124,7 +1176,7 @@ class Retention extends \Opencart\System\Engine\Controller {
 			}
 			$keys = array_map(static fn(array $row): array => [(int)$row['store_id'], $row['key']], $state->rows['setting']);
 			$before = $this->lockedSettings($state->type . '_' . $state->code, $keys);
-			$point = ['source' => $current, 'keys' => $keys, 'before' => $before, 'ids' => []];
+			$point = ['comparison' => $this->comparisonState($state->key), 'source' => $current, 'keys' => $keys, 'before' => $before, 'ids' => []];
 			foreach ($state->rows as $table => $records) {
 				$fields = explode(',', self::FIELDS[$table]);
 				foreach ($records as $row) {
