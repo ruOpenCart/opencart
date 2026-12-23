@@ -17,6 +17,8 @@ function localPackages(array $config): array {
     if (!defined('DB_PREFIX')) define('DB_PREFIX', 'oc_');
     $root = dirname(__DIR__, 2);
     $expected = array_diff((new Github())->codes(), ['re']);
+    // Backup uses its own Kit updater, including a running-job guard.
+    $expected[] = 'ocn_backup';
     $codes = array_column($config['packages'], 'code');
     if (count($expected) !== count($codes) || array_diff($expected, $codes)) fail('Список пакетов RE не совпадает с каталогом OCN Updater');
     foreach ($config['packages'] as &$package) {
@@ -26,7 +28,7 @@ function localPackages(array $config): array {
         };
         $source = 'ocn/' . $dir;
         $path = "$root/$source/$code.ocmod/install.json";
-        $zip = "$source/dist/$code.ocmod.zip";
+        $zip = $code === 'ocn_backup' ? "$source/$code.ocmod.zip" : "$source/dist/$code.ocmod.zip";
         $meta = json_decode(file_get_contents($path), true, 32, JSON_THROW_ON_ERROR);
         $version = $meta['version'];
         try {

@@ -1025,6 +1025,28 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 			$errors[] = 'после входа установлено: ' . implode(', ', $extensions) . '; ожидалось: ' . implode(', ', $wanted);
 		}
 
+		if (in_array('ocn_backup', array_column($packages, 'code'), true)) {
+			$selected = in_array('ocn_backup', $install, true);
+			$cron = $rows("SELECT CONCAT(cycle, '/', action, '/', status) FROM oc_cron WHERE code='ocn_backup'");
+			$events = $rows("SELECT action FROM oc_event WHERE code='ocn_backup_ocn_menu' AND status=1");
+			if ($cron !== ($selected ? ['minute/extension/ocn_backup/cron/backup/0'] : [])
+				|| $events !== ($selected ? ['extension/ocn_backup/kit/menu'] : [])) {
+				$errors[] = 'ocn_backup: ошибка регистрации меню или расписания';
+			}
+			$rights = json_decode(hex2bin(dbQuery($dc, "SELECT HEX(permission) FROM oc_user_group WHERE user_group_id=1", true)), true, 512, JSON_THROW_ON_ERROR);
+			foreach (['create','download','restore','delete','schedule','history'] as $right) {
+				if (in_array('extension/ocn_backup/permission/' . $right, $rights['modify'] ?? [], true) !== $selected) {
+					$errors[] = "ocn_backup: проверьте право $right";
+				}
+			}
+			if ($selected) {
+				[$status, $editor] = httpSession($jar, $base . 'admin/index.php?route=extension/ocn_backup/module/backup&user_token=' . $token);
+				if ($status !== 200 || !str_contains($editor, 'id="ocn-backup"') || !str_contains($editor, 'id="bk-risk"')
+					|| preg_match('/Fatal error:|Warning:|Deprecated:/', $editor)) {
+					$errors[] = 'ocn_backup: не открывается редактор или отсутствует предупреждение';
+				}
+			}
+		}
 		if (in_array('ocn_exchange', array_column($packages, 'code'), true)) {
 			// Check before opening the editor, which can repair an incomplete setup.
 			$selected = in_array('ocn_exchange', $install, true);

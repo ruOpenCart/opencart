@@ -376,6 +376,27 @@
 			}
 		},
 		{
+			"code": "ocn_backup",
+			"source": "ocn/backup",
+			"build": "ocn/backup/build.php",
+			"zip": "ocn/backup/ocn_backup.ocmod.zip",
+			"preinstall": true,
+			"choice": {
+				"group": "services",
+				"type": "module",
+				"code": "backup",
+				"default": false,
+				"title": {
+					"ru-ru": "Резервное копирование (OCN Backup)",
+					"en-gb": "Backups (OCN Backup)"
+				},
+				"help": {
+					"ru-ru": "Копии базы данных и файлов магазина, пробное восстановление. Расписание выключено. До обновлений настройте защищённое хранилище и обработчик копий.",
+					"en-gb": "Back up store files and databases and test recovery. Scheduling is off. Set up protected storage and a backup worker before applying updates."
+				}
+			}
+		},
+		{
 			"code": "ocn_admin",
 			"source": "ocn/admin",
 			"build": "ocn/admin/build.php",
