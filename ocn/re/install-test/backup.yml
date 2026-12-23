@@ -34,6 +34,11 @@ services:
       - ./backup/guard.ini:/usr/local/etc/php/conf.d/zz-backup.ini:ro
     command: ["sh", "-c", "trap 'exit 0' TERM INT; while :; do php /opt/re-backup/worker.php; php /opt/re-backup/schedule.php; sleep 60 & wait; done"]
     stop_grace_period: 5m
+  cloud-worker:
+    extends:
+      service: backup-worker
+    profiles: ["cloud"]
+    command: ["sh", "-c", "trap 'exit 0' TERM INT; while :; do php extension/ocn_backup/system/cloud.php worker; sleep 60 & wait; done"]
 volumes:
   backup-data:
   backup-credentials:
