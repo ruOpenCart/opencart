@@ -1,0 +1,9 @@
+docRoot $VH_ROOT/store/
+index {
+  useServer 0
+  indexFiles index.php
+}
+rewrite {
+  enable 1
+  autoLoadHtaccess 1
+}

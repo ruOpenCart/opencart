@@ -65,7 +65,7 @@ $_['entry_seo_url']          = 'Use SEO URLs';
 // Help
 $_['help_demo']              = 'Products, categories, manufacturers, banners, options and attributes to see the store at work. Without them the store starts empty.';
 $_['help_packages']          = '"Copy" puts the module files in the store, so you can install it later in "Extensions". "Install" also connects the module; some modules are installed on the first visit to the admin panel. Modules with neither box stay as archives in "Extensions > Installer". Set up the storefront modules and place them on layouts after the installation.';
-$_['help_seo_url']           = 'Readable page addresses instead of index.php?route=… The installer creates .htaccess from .htaccess.txt, which works on Apache and LiteSpeed with mod_rewrite. On nginx leave it off, set up rewriting in the server configuration and switch SEO URLs on in the store settings.';
+$_['help_seo_url']           = 'Readable page addresses instead of index.php?route=… The installer creates .htaccess from .htaccess.txt, which works on Apache and LiteSpeed with mod_rewrite. On OpenLiteSpeed, enable automatic .htaccess loading for the virtual host and perform a graceful restart after installation. On nginx leave it off, set up rewriting in the server configuration and switch SEO URLs on in the store settings.';
 
 // Error
 $_['error_db_driver']        = 'Database Driver required!';

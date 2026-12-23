@@ -1,0 +1,38 @@
+services:
+  db:
+    image: mariadb:11.4
+    tmpfs:
+      - /var/lib/mysql
+    environment:
+      MARIADB_DATABASE: storefront
+      MARIADB_USER: store
+      MARIADB_PASSWORD: ${TEST_SECRET:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    command: ["--innodb-buffer-pool-size=48M", "--skip-log-bin"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 45
+  nginx:
+    image: nginx:1.30-alpine
+    ports: ["127.0.0.1:4390:80"]
+    volumes:
+      - ./hosting.nginx:/etc/nginx/conf.d/default.conf:ro
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        apk add --no-cache php84 php84-fpm php84-mysqli php84-mbstring php84-gd php84-curl php84-zip php84-openssl php84-session php84-dom php84-simplexml php84-ctype php84-iconv php84-fileinfo php84-tokenizer php84-xml php84-intl
+        php-fpm84
+        exec nginx -g 'daemon off;'
+  ols:
+    image: litespeedtech/openlitespeed@sha256:4e3f79963d3077ad5a6c788be546532d7664dbc0ac3e1af64df89b3a00ef2799
+    ports: ["127.0.0.1:4391:8088"]
+    volumes:
+      - ./hosting.ols:/usr/local/lsws/conf/vhosts/Example/vhconf.conf:ro
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        mkdir -p /usr/local/lsws/Example/store
+        /usr/local/lsws/bin/lswsctrl start
+        exec tail -f /usr/local/lsws/logs/error.log
