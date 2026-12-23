@@ -7,6 +7,9 @@ require '/opt/ocn-guard.php';
 umask($previousMask);
 unset($previousMask);
 putenv('OCN_WRITERS_GUARDED=1');
+if (PHP_SAPI === 'cli' && is_dir('/var/lib/ocn-cloud/private/oauth')) {
+    putenv('OCN_CLOUD_AUTH_DIR=/var/lib/ocn-cloud/private/oauth');
+}
 if (is_file('/var/lib/ocn/vault/.cloud-live-yandex.json')) {
     putenv('OCN_CLOUD_MODE=live');
 }

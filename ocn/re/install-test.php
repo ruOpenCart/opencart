@@ -1034,7 +1034,11 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 				$errors[] = 'ocn_backup: ошибка регистрации меню или расписания';
 			}
 			$rights = json_decode(hex2bin(dbQuery($dc, "SELECT HEX(permission) FROM oc_user_group WHERE user_group_id=1", true)), true, 512, JSON_THROW_ON_ERROR);
-			foreach (['create','download','restore','delete','schedule','history'] as $right) {
+			$backupRights = ['create','download','restore','delete','schedule','history'];
+			if (is_file($target . '/upload/extension/ocn_backup/admin/controller/permission/cloud.php')) {
+				$backupRights[] = 'cloud';
+			}
+			foreach ($backupRights as $right) {
 				if (in_array('extension/ocn_backup/permission/' . $right, $rights['modify'] ?? [], true) !== $selected) {
 					$errors[] = "ocn_backup: проверьте право $right";
 				}

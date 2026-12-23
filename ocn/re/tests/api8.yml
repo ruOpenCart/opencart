@@ -1,0 +1,30 @@
+# Compose overlay. Only the downloader can reach the provider and the private OAuth volume.
+services:
+  pull:
+    image: ocn-php:8.6.1
+    networks: [default, outbound]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      OCN_WEBROOT: /var/www/html
+      OCN_BACKUP_DIR: /var/www/import
+      OCN_CLOUD_DIR: /var/lib/ocn-cloud/private
+      OCN_CLOUD_MODE: live
+      OCN_CLOUD_AUTH_DIR: /var/lib/ocn-cloud/private/oauth
+      OCN_DB_HOST: db
+      OCN_DB_DATABASE: trial
+      OCN_DB_USER: rehearsal
+      OCN_DB_PASSWORD: ${TRIAL_SECRET:?}
+      OCN_PREFIX: oc_
+      OCN_CORE_VERSION: 4.1.0.4
+    volumes:
+      - cloud-auth:/var/lib/ocn-cloud
+      - ../../backup/ocn_backup.ocmod:/var/www/html/extension/ocn_backup:ro
+    command: ["sh", "-ec", "install -d -m 0700 -o www-data /var/www/import && mkdir -p admin system/storage && exec sleep infinity"]
+volumes:
+  cloud-auth:
+    external: true
+    name: re-fix-4360_backup-credentials
+networks:
+  outbound: {}

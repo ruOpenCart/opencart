@@ -11,18 +11,25 @@ cmd = ['docker', 'compose', '-p', project, '-f', str(Path(__file__).with_suffix(
 
 
 def compose(*args):
-    payload = sys.stdin.buffer.readline(4096) if len(sys.argv) > 1 and args[-1] == '/input/test.php' else None
+    payload = sys.stdin.buffer.readline(4096) if len(sys.argv) == 2 and args[-1] == '/input/test.php' else None
     subprocess.run(cmd + list(args), env=env, check=True, timeout=360, input=payload)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1:
+    api = len(sys.argv) == 3 and sys.argv[1] in ('yandex', 'google', 'dropbox')
+    if api:
+        from api8 import pull
+        cmd.extend(['-f', str(Path(__file__).with_name('api8.yml'))])
+        env['TRIAL_INPUT'] = './vault6.php:/input/isolated.php:ro'
+    elif len(sys.argv) > 1:
         archive = Path(sys.argv[1]).resolve(strict=True)
         if not archive.is_file() or archive.suffix != '.ocnbk':
             raise ValueError('Encrypted archive required')
         env['TRIAL_INPUT'] = archive.as_posix() + ':/source/archive.ocnbk:ro'
     try:
         compose('up', '-d', '--pull', 'never', '--wait')
+        if api:
+            pull(cmd, env, sys.argv[1], Path(sys.argv[2]))
         compose('exec', '-T', '-u', 'www-data', 'test', 'php', '/input/test.php')
         compose('exec', '-T', '-d', '-u', 'www-data', 'test', 'php', '-S', '127.0.0.1:8020', '-t', '/var/www/trial/web')
         for path, marker in [('/', 'common-home'), ('/admin/index.php?route=common/login', 'form-login')]:

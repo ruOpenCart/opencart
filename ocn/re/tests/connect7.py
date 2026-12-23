@@ -25,13 +25,13 @@ class LocalForm(BaseHTTPRequestHandler):
         super().setup()
         self.connection.settimeout(8)
 
-    def page(self, contents):
-        self.send_response(200)
+    def page(self, contents, status=200):
+        self.send_response(status)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Cache-Control', 'no-store')
-        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Referrer-Policy', 'same-origin')
         self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-        self.send_header('Set-Cookie', 'local=' + self.server.csrf + '; HttpOnly; SameSite=Strict; Path=/')
+        self.send_header('Set-Cookie', 'ocn_backup_connect=' + self.server.csrf + '; HttpOnly; SameSite=Strict; Path=/')
         self.end_headers()
         start = """<!doctype html><html lang=ru><meta charset=utf-8><title>OCN Backup · Подключение Яндекс Диска</title>
         <style>body{background:#f3f6fb;color:#172b42;font:17px/1.5 system-ui;margin:0}
@@ -53,9 +53,9 @@ class LocalForm(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (self.path != '/' or self.headers.get('Host') != HOST or self.headers.get('Origin') != 'http://' + HOST
-                or 'local=' + self.server.csrf not in self.headers.get('Cookie', '').split('; ')
+                or 'ocn_backup_connect=' + self.server.csrf not in self.headers.get('Cookie', '').split('; ')
                 or self.headers.get_content_type() != 'application/x-www-form-urlencoded'):
-            return self.send_error(403)
+            return self.page('<p>Браузер не подтвердил источник запроса. Откройте форму заново в этом же браузере.</p><a href="/">Начать заново</a>', 403)
         try:
             length = int(self.headers['Content-Length'])
             if not 0 < length < 4096:

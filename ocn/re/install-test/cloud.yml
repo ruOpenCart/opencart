@@ -1,0 +1,14 @@
+# Optional administration of OAuth credentials. Prepare private/oauth (0700) before mounting.
+services:
+  web:
+    environment:
+      OCN_CLOUD_SETUP: "1"
+      OCN_CLOUD_DIR: /var/lib/ocn-oauth
+      OCN_CLOUD_MODE: live
+    volumes:
+      - type: volume
+        source: backup-credentials
+        target: /var/lib/ocn-oauth
+        volume:
+          nocopy: true
+          subpath: private/oauth

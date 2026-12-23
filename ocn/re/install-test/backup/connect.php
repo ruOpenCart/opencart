@@ -5,7 +5,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli' || getenv('OCN_CLOUD_DIR') !== '/var/lib/ocn-cloud/private' ||
     !\OcnBackup\Writers::active('/var/lib/ocn/vault')) exit(2);
 umask(0077);
-$dir = getenv('OCN_CLOUD_DIR');
+$dir = getenv('OCN_CLOUD_AUTH_DIR') ?: getenv('OCN_CLOUD_DIR');
 require '/var/www/html/extension/ocn_backup/system/library/cloud_http.php';
 require '/var/www/html/extension/ocn_backup/system/library/cloud_oauth.php';
 try {

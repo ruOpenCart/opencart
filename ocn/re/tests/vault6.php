@@ -22,7 +22,7 @@ if ($cloud) {
     $job = json_decode(file_get_contents('/source/vault/job.json'), true, 512, JSON_THROW_ON_ERROR);
 }
 $id = $job['id'];
-expectTrial(preg_match('/^[a-f0-9]{32}$/D', $id) && ($cloud || ($job['state'] === 'done' && $job['profile'] === 'full'
+expectTrial(preg_match('/^[a-f0-9]{32}$/D', $id) && ($cloud || ($job['source'] ?? '') === 'api' || ($job['state'] === 'done' && $job['profile'] === 'full'
     && $job['core'] === '4.1.0.4' && $job['consistency'] === 'frozen')), 'expected completed full copy');
 if (!$cloud) {
     exec("cp -R /source/vault/$id $vault/", $output, $status);
@@ -42,6 +42,7 @@ if ($cloud) {
 }
 $engine->restore($id, $job['sha256']);
 $meta = json_decode(file_get_contents("$vault/$id/manifest.json"), true);
+expectTrial($meta['profile'] === 'full' && $meta['opencart'] === '4.1.0.4' && $meta['consistency'] === 'frozen', 'full snapshot manifest');
 $count = 0;
 foreach (Files::entries("$vault/$id", $meta['files']) as $path => $entry) {
     expectTrial(hash_file('sha256', "$target/$path") === $entry['sha256'], 'file hash');
