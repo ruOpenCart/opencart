@@ -102,7 +102,16 @@ def run(server, archive):
                         raise
                     print("OpenLiteSpeed needs a reload after .htaccess creation")
                     web("/usr/local/lsws/bin/lswsctrl restart")
-                    time.sleep(3)
+                    # Old workers can still serve the previous rewrite rules during a graceful restart.
+                    deadline = time.monotonic() + 30
+                    while True:
+                        try:
+                            http("/iphone")
+                            break
+                        except urllib.error.HTTPError as retry:
+                            if retry.code != 404 or time.monotonic() >= deadline:
+                                raise
+                            time.sleep(1)
             paths = ["/iphone", "/desktops"] if enabled else ["/index.php?route=product/product&product_id=40",
                                                             "/index.php?route=product/category&path=20"]
             for path in paths:
