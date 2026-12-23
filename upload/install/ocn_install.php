@@ -224,6 +224,10 @@ function ocn_install_htaccess(string $base): bool {
  * @param array{countries: string, demo: bool, seo_url: bool, base: string, packages: array, exclude_default: string[]} $options
  */
 function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, array $options): void {
+	// Run the index DDL before the RE settings and event writes.
+	require_once DIR_SYSTEM . 'library/re_index.php';
+	(new \Opencart\System\Library\ReIndex($db, $prefix))->set(true);
+
 	// The retention controller requires all three events to be enabled.
 	foreach ([
 		['re_retention_ui', 'Show OCN data retention options', 'admin/view/marketplace/extension/after', 'ocn/retention.ui', 100],
