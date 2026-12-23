@@ -14,12 +14,20 @@ $target = '/var/www/trial';
 $vault = '/var/www/vault';
 expectTrial(PHP_SAPI === 'cli' && __DIR__ === '/input' && getenv('OCN_RESTORE_DIR') === $target
     && !is_writable('/source/vault') && count(scandir($vault)) === 2, 'isolated runtime');
-$job = json_decode(file_get_contents('/source/vault/job.json'), true, 512, JSON_THROW_ON_ERROR);
+$cloud = is_file('/source/archive.ocnbk');
+if ($cloud) {
+    $job = json_decode(fgets(STDIN), true, 16, JSON_THROW_ON_ERROR);
+    expectTrial(hash_equals($job['archive'], hash_file('sha256', '/source/archive.ocnbk')), 'download digest');
+} else {
+    $job = json_decode(file_get_contents('/source/vault/job.json'), true, 512, JSON_THROW_ON_ERROR);
+}
 $id = $job['id'];
-expectTrial(preg_match('/^[a-f0-9]{32}$/D', $id) && $job['state'] === 'done' && $job['profile'] === 'full'
-    && $job['core'] === '4.1.0.4' && $job['consistency'] === 'frozen', 'expected completed full copy');
-exec("cp -R /source/vault/$id $vault/", $output, $status);
-expectTrial(!$status, 'copy snapshot');
+expectTrial(preg_match('/^[a-f0-9]{32}$/D', $id) && ($cloud || ($job['state'] === 'done' && $job['profile'] === 'full'
+    && $job['core'] === '4.1.0.4' && $job['consistency'] === 'frozen')), 'expected completed full copy');
+if (!$cloud) {
+    exec("cp -R /source/vault/$id $vault/", $output, $status);
+    expectTrial(!$status, 'copy snapshot');
+}
 $pass = getenv('TRIAL_SECRET');
 $db = new mysqli('db', 'rehearsal', $pass, 'trial');
 $db->set_charset('utf8mb4');
@@ -27,6 +35,11 @@ $db->query("SET SESSION time_zone='+00:00', sql_mode='STRICT_ALL_TABLES,NO_AUTO_
 expectTrial(!$db->query('SHOW TABLES')->num_rows, 'empty trial');
 $version = json_decode(file_get_contents('/input/ocn_backup/install.json'), true)['version'];
 $engine = new Engine($db, $vault, $version, 'oc_', [getcwd(), getcwd().'/storage', getcwd().'/admin']);
+if ($cloud) {
+    $engine->cloudArchive($id, $job['sha256'], '/source/archive.ocnbk', base64_decode($job['key'], true), true);
+    unset($job['key']);
+    echo "Cloud archive verified and imported\n";
+}
 $engine->restore($id, $job['sha256']);
 $meta = json_decode(file_get_contents("$vault/$id/manifest.json"), true);
 $count = 0;

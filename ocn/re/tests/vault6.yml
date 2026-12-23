@@ -22,7 +22,7 @@ services:
       TRIAL_SECRET: ${TRIAL_SECRET:?}
       OCN_RESTORE_DIR: /var/www/trial
     volumes:
-      - vault:/source:ro
+      - ${TRIAL_INPUT:-vault:/source:ro}
       - ../../backup/ocn_backup.ocmod:/input/ocn_backup:ro
       - ./vault6.php:/input/test.php:ro
     command: ["sh", "-ec", "install -d -m 0700 -o www-data /var/www/trial /var/www/vault && mkdir admin storage && exec sleep infinity"]

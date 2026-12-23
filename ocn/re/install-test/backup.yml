@@ -19,16 +19,21 @@ services:
     image: ocn-php:${RE_TEST_PHP:?set RE_TEST_PHP}
     restart: unless-stopped
     user: www-data
+    environment:
+      OCN_CLOUD_MODE: live
+      OCN_CLOUD_DIR: /var/lib/ocn-cloud/private
     depends_on:
       web:
         condition: service_healthy
     volumes:
       - ${RE_TEST_DIR:?set RE_TEST_DIR}/upload:/var/www/html:ro
       - backup-data:/var/lib/ocn
+      - backup-credentials:/var/lib/ocn-cloud
       - ./backup:/opt/re-backup:ro
       - ../../backup/ocn_backup.ocmod/system/guard.php:/opt/ocn-guard.php:ro
       - ./backup/guard.ini:/usr/local/etc/php/conf.d/zz-backup.ini:ro
-    command: ["sh", "-c", "while :; do php /opt/re-backup/worker.php; sleep 60; done"]
+    command: ["sh", "-c", "trap 'exit 0' TERM INT; while :; do php /opt/re-backup/worker.php; php /opt/re-backup/schedule.php; sleep 60 & wait; done"]
     stop_grace_period: 5m
 volumes:
   backup-data:
+  backup-credentials:

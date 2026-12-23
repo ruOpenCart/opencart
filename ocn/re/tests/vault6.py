@@ -1,5 +1,6 @@
 """Rehearse the latest completed 4360 full snapshot without exposing the trial to the network."""
 import os
+import sys
 from pathlib import Path
 import secrets
 import subprocess
@@ -10,10 +11,16 @@ cmd = ['docker', 'compose', '-p', project, '-f', str(Path(__file__).with_suffix(
 
 
 def compose(*args):
-    subprocess.run(cmd + list(args), env=env, check=True, timeout=360)
+    payload = sys.stdin.buffer.readline(4096) if len(sys.argv) > 1 and args[-1] == '/input/test.php' else None
+    subprocess.run(cmd + list(args), env=env, check=True, timeout=360, input=payload)
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 1:
+        archive = Path(sys.argv[1]).resolve(strict=True)
+        if not archive.is_file() or archive.suffix != '.ocnbk':
+            raise ValueError('Encrypted archive required')
+        env['TRIAL_INPUT'] = archive.as_posix() + ':/source/archive.ocnbk:ro'
     try:
         compose('up', '-d', '--pull', 'never', '--wait')
         compose('exec', '-T', '-u', 'www-data', 'test', 'php', '/input/test.php')
