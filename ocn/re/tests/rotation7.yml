@@ -1,0 +1,54 @@
+services:
+  db:
+    image: mariadb:11.4
+    tmpfs: [/var/lib/mysql]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${RE7_SECRET:?}
+      MARIADB_DATABASE: opencart
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 50
+  shop:
+    image: ocn-php:8.1.34
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../dist/opencart-4.1.0.4.RE2-local.zip:/input/re2.zip:ro
+      - ./rotation7.php:/input/rotation7.php:ro
+    environment:
+      RE7_SECRET: ${RE7_SECRET:?}
+      OCN_BACKUP_DIR: /var/www/vault
+      OCN_WRITERS_GUARDED: '1'
+      OCN_PROBE_DIR: /var/www/autotrial
+      OCN_PROBE_USER: audit7
+      OCN_PROBE_PASSWORD: ${RE7_PROBE:?}
+    command:
+      - sh
+      - -ec
+      - |
+        unzip -q /input/re2.zip 'upload/*' -d /tmp
+        cp -a /tmp/upload/. .
+        cp config-dist.php config.php
+        cp admin/config-dist.php admin/config.php
+        php install/cli_install.php install --username admin --password "$$RE7_SECRET" --email qa@example.test \
+          --http_server http://localhost/ --language ru-ru --db_driver mysqli --db_hostname db --db_username root \
+          --db_password "$$RE7_SECRET" --db_database opencart --db_port 3306 --db_prefix oc_ \
+          --countries cis --demo 1 --seo_url 1 --install all > /tmp/setup.log
+        grep -q SUCCESS /tmp/setup.log
+        mv install /tmp/installed
+        chown -R www-data:www-data system/storage image extension
+        install -d -o www-data -g www-data -m 0700 /var/www/vault /var/www/autotrial
+        echo 'auto_prepend_file=/var/www/html/extension/ocn_backup/system/guard.php' >/usr/local/etc/php/conf.d/re7.ini
+        unset RE7_SECRET
+        exec apache2-foreground
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit((int)!@fsockopen('127.0.0.1',80));"]
+      interval: 2s
+      timeout: 5s
+      retries: 70
+networks:
+  default:
+    internal: true
