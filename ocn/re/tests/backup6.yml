@@ -1,0 +1,41 @@
+services:
+  db:
+    image: mariadb:11.4
+    tmpfs: [/var/lib/mysql]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${RE6_SECRET:?}
+      MARIADB_DATABASE: opencart
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 50
+  shop:
+    image: ocn-php:8.1.34
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../dist/opencart-4.1.0.4.RE1.zip:/input/re1.zip:ro
+      - ../dist/opencart-4.1.0.4.RE2-local.zip:/input/re2.zip:ro
+      - ./backup6.php:/input/backup6.php:ro
+    environment:
+      RE6_SECRET: ${RE6_SECRET:?}
+      OCN_BACKUP_DIR: /var/www/vault
+      OCN_WRITERS_GUARDED: '1'
+      OCN_RESTORE_DIR: /var/www/trial
+      OCN_RESTORE_DATABASE: probe
+      OCN_RESTORE_USER: trial
+      OCN_RESTORE_PASSWORD: ${RE6_PROBE:?}
+    command:
+      - sh
+      - -ec
+      - |
+        php /input/backup6.php setup
+        unset RE6_SECRET
+        exec apache2-foreground
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit((int)!@fsockopen('127.0.0.1',80));"]
+      interval: 2s
+      timeout: 5s
+      retries: 70
