@@ -4,6 +4,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli' || __DIR__ !== '/input' || getcwd() !== '/var/www/html'
 	|| getenv('OCN_BACKUP_DIR') !== '/var/www/vault' || getenv('OCN_RESTORE_DATABASE') !== 'probe') exit(2);
 
+const SAMPLE = "Тест №6 \u{1f4e6}";
 const UPDATER = 'extension/ocn_updater/other/updater';
 const BACKUP = 'extension/ocn_backup/module/backup';
 
@@ -41,7 +42,11 @@ function setup(): void {
 	$db->query("CREATE DATABASE probe CHARACTER SET utf8mb4");
 	$trial = $db->real_escape_string(getenv('OCN_RESTORE_PASSWORD'));
 	$db->query("CREATE USER 'trial'@'%' IDENTIFIED BY '$trial'");
-	$db->query("GRANT SELECT, CREATE, INSERT ON probe.* TO 'trial'@'%'");
+	$db->query("GRANT SELECT, CREATE, INSERT, UPDATE, DELETE ON probe.* TO 'trial'@'%'");
+	$db->set_charset('utf8mb4');
+	$db->query("CREATE TABLE oc_qa_encoding (code CHAR(12) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+		label VARCHAR(64) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+	$db->query("INSERT INTO oc_qa_encoding VALUES ('AbC-123.4567', '" . SAMPLE . "')");
 	check($db->query("INSERT INTO oc_order SET total=123.45,order_status_id=1,date_added=NOW(),date_modified=NOW()"), 'Order fixture');
 	$db->query("INSERT INTO oc_order_product SET order_id=" . $db->insert_id . ", product_id=40,quantity=1,name='QA Backup',total=123.45");
 	file_put_contents('image/catalog/qa-re6.png', file_get_contents('image/catalog/cart.png'));
@@ -133,7 +138,44 @@ function installPackage(string $code, string $type): void {
 	echo "$package installed\n";
 }
 
-
+function rehearse(string $target): void {
+	require_once 'extension/ocn_backup/system/library/rehearsal.php';
+	$config = [
+		'host' => 'db', 'port' => 3306, 'user' => 'trial', 'password' => getenv('OCN_RESTORE_PASSWORD'),
+		'database' => 'probe', 'prefix' => 'oc_', 'url' => 'http://127.0.0.1:4430/'
+	];
+	\OcnBackup\Rehearsal::configure($target, $config);
+	// Smoke lints admin/index.php. Additionally request the actual login form on loopback.
+	$server = proc_open([PHP_BINARY, '-d', 'auto_prepend_file=', '-S', '127.0.0.1:4430'], [
+		['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']
+	], $pipes, "$target/web", []);
+	check(is_resource($server), 'Trial server');
+	try {
+		$admin = curl_init($config['url'] . 'admin/index.php?route=common/login');
+		curl_setopt_array($admin, [CURLOPT_RETURNTRANSFER => true, CURLOPT_PROXY => '', CURLOPT_TIMEOUT => 20]);
+		for ($i = 0; $i < 50; $i++) {
+			usleep(100000);
+			check(proc_get_status($server)['running'], 'Trial server exited');
+			$body = curl_exec($admin);
+			if (curl_errno($admin) !== CURLE_COULDNT_CONNECT) {
+				break;
+			}
+		}
+		check(curl_getinfo($admin, CURLINFO_RESPONSE_CODE) === 200 && is_string($body)
+			&& dom($body)->query('//form[@id="form-login" and .//input[@name="username"] and .//input[@name="password"]]')->length === 1,
+			'Trial login form');
+		curl_setopt($admin, CURLOPT_URL, $config['url']);
+		$home = curl_exec($admin);
+		check(curl_getinfo($admin, CURLINFO_RESPONSE_CODE) === 200 && is_string($home)
+			&& str_contains($home, 'id="common-home"') && str_contains($home, '</html>'), 'Trial storefront');
+		echo "PASS recovered RE1 HTTP storefront and admin login\n";
+	} finally {
+		proc_terminate($server);
+		proc_close($server);
+	}
+	\OcnBackup\Rehearsal::smoke($target, $config);
+	echo "PASS Rehearsal::smoke\n";
+}
 
 ini_set('display_errors', '0');
 ini_set('zend.exception_ignore_args', '1');
@@ -201,6 +243,11 @@ try {
 	check($probe->query("SELECT COUNT(*) FROM oc_order_product WHERE name='QA Backup' AND total=123.45")->fetch_row()[0] === '1', 'Order');
 	check(hash_file('sha256', "$target/web/image/catalog/qa-re6.png") === hash_file('sha256', 'image/catalog/cart.png'), 'Image');
 	check(file_get_contents("$target/storage/upload/qa-re6.txt") === 'Qa document', 'Document');
+	$probe->set_charset('utf8mb4');
+	check($probe->query("SELECT code, label, COLLATION(code), CHARSET(label) FROM oc_qa_encoding")->fetch_row()
+		=== ['AbC-123.4567', SAMPLE, 'ascii_bin', 'utf8mb4'], 'Mixed ASCII and UTF-8 round trip');
+	echo "PASS ASCII CHAR COLLATE ascii_bin and utf8mb4\n";
+	rehearse($target);
 	check(str_contains(file_get_contents('system/startup.php'), '4.1.0.4.RE2'), 'Live shop changed');
 	$front = curl_init('http://localhost/');
 	curl_setopt_array($front, [CURLOPT_RETURNTRANSFER => true, CURLOPT_PROXY => '', CURLOPT_TIMEOUT => 20]);
