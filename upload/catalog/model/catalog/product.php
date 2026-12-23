@@ -97,7 +97,8 @@ class Product extends \Opencart\System\Engine\Model {
 	 * $products = $this->model_catalog_product->getProducts();
 	 */
 	public function getProducts(array $data = []): array {
-		$sql = "SELECT DISTINCT *, `pd`.`name`, `p`.`image`, " . $this->statement['discount'] . ", " . $this->statement['special'] . ", " . $this->statement['reward'] . ", " . $this->statement['review'];
+		$select = "SELECT DISTINCT *, `pd`.`name`, `p`.`image`, " . $this->statement['discount'] . ", " . $this->statement['special'] . ", " . $this->statement['reward'] . ", " . $this->statement['review'];
+		$sql = '';
 
 		if (!empty($data['filter_category_id'])) {
 			$sql .= " FROM `" . DB_PREFIX . "category_to_store` `c2s`";
@@ -209,7 +210,8 @@ class Product extends \Opencart\System\Engine\Model {
 			$sql .= " AND `p`.`manufacturer_id` = '" . (int)$data['filter_manufacturer_id'] . "'";
 		}
 
-		$sql .= " GROUP BY `p`.`product_id`";
+		$source = $sql;
+		$sql = " GROUP BY `p`.`product_id`";
 
 		$sort_data = [
 			'pd.name',
@@ -251,8 +253,25 @@ class Product extends \Opencart\System\Engine\Model {
 				$limit = 20;
 			}
 
-			$sql .= " LIMIT " . $start . "," . $limit;
+			// Restrict this to direct category joins with one row per product. Price ordering
+			// depends on the discount columns and must use the original query.
+			if (defined('OCN_RE_VERSION') && (string)$this->config->get('re_catalog_fast') !== '0'
+				&& !empty($data['filter_category_id']) && empty($data['filter_sub_category'])
+				&& empty($data['filter_search']) && empty($data['filter_tag']) && empty($data['filter_filter'])
+				&& ($data['sort'] ?? '') !== 'p.price' && $limit <= 200) {
+				// Break duplicate names deterministically in both order clauses.
+				$sql .= ", `p`.`product_id` ASC";
+
+				// Keep a single snapshot and the original SELECT * column order.
+				// The extra SELECT makes LIMIT legal inside IN on MySQL and MariaDB.
+				$page = "SELECT `p`.`product_id`" . $source . $sql . " LIMIT " . $start . "," . $limit;
+				$source .= " AND `p`.`product_id` IN (SELECT `product_id` FROM (" . $page . ") AS `re_page`)";
+			} else {
+				$sql .= " LIMIT " . $start . "," . $limit;
+			}
 		}
+
+		$sql = $select . $source . $sql;
 
 		$key = md5($sql);
 
