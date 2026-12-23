@@ -1,0 +1,35 @@
+# Only for the dedicated 4360 shop. The original vault is read-only.
+services:
+  db:
+    image: mysql:8.4.13
+    tmpfs: [/var/lib/mysql]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${TRIAL_ROOT:?}
+      MYSQL_DATABASE: trial
+      MYSQL_USER: rehearsal
+      MYSQL_PASSWORD: ${TRIAL_SECRET:?}
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 3s
+      timeout: 4s
+      retries: 45
+  test:
+    image: ocn-php:8.6.1
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TRIAL_SECRET: ${TRIAL_SECRET:?}
+      OCN_RESTORE_DIR: /var/www/trial
+    volumes:
+      - vault:/source:ro
+      - ../../backup/ocn_backup.ocmod:/input/ocn_backup:ro
+      - ./vault6.php:/input/test.php:ro
+    command: ["sh", "-ec", "install -d -m 0700 -o www-data /var/www/trial /var/www/vault && mkdir admin storage && exec sleep infinity"]
+volumes:
+  vault:
+    external: true
+    name: re-fix-4360_backup-data
+networks:
+  default:
+    internal: true

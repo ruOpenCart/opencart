@@ -1,0 +1,34 @@
+# Opt-in overlay for the permanent RE development shop only.
+x-backup: &backup
+  - backup-data:/var/lib/ocn
+  - ./backup:/opt/re-backup:ro
+  - ../../backup/ocn_backup.ocmod/system/guard.php:/opt/ocn-guard.php:ro
+  - ./backup/guard.ini:/usr/local/etc/php/conf.d/zz-backup.ini:ro
+
+services:
+  web:
+    restart: unless-stopped
+    volumes: *backup
+    command: ["sh", "-ec", "install -d -o www-data -g www-data -m 0700 /var/lib/ocn/vault && exec apache2-foreground"]
+    healthcheck:
+      test: ["CMD", "su", "-s", "/bin/sh", "www-data", "-c", "php /opt/re-backup/check.php"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  backup-worker:
+    image: ocn-php:${RE_TEST_PHP:?set RE_TEST_PHP}
+    restart: unless-stopped
+    user: www-data
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - ${RE_TEST_DIR:?set RE_TEST_DIR}/upload:/var/www/html:ro
+      - backup-data:/var/lib/ocn
+      - ./backup:/opt/re-backup:ro
+      - ../../backup/ocn_backup.ocmod/system/guard.php:/opt/ocn-guard.php:ro
+      - ./backup/guard.ini:/usr/local/etc/php/conf.d/zz-backup.ini:ro
+    command: ["sh", "-c", "while :; do php /opt/re-backup/worker.php; sleep 60; done"]
+    stop_grace_period: 5m
+volumes:
+  backup-data:
