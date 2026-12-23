@@ -14,7 +14,15 @@ class Session extends \Opencart\System\Engine\Controller {
 	 * @return void
 	 */
 	public function index(): void {
-		$session = new \Opencart\System\Library\Session($this->config->get('session_engine'), $this->registry);
+		$engine = $this->config->get('session_engine');
+
+		if (defined('OCN_RE_VERSION') && $engine === 'db' && (string)$this->config->get('re_skip_empty_sessions') !== '0'
+			&& in_array($this->request->server['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true)
+			&& !str_starts_with(strtolower((string)($this->request->get['route'] ?? '')), 'api/')) {
+			$engine = 'ReDb';
+		}
+
+		$session = new \Opencart\System\Library\Session($engine, $this->registry);
 		$this->registry->set('session', $session);
 
 		// API
