@@ -13,7 +13,7 @@ require_once __DIR__ . '/../updater/ocn_updater.ocmod/system/library/package.php
 require_once __DIR__ . '/../updater/ocn_updater.ocmod/system/library/schema.php';
 
 /** Check local artifacts separately. Never substitute these for a release download. */
-function localPackages(array $config): array {
+function localPackages(array $config, bool $prepareUpdater = false): array {
     if (!defined('DB_PREFIX')) define('DB_PREFIX', 'oc_');
     $root = dirname(__DIR__, 2);
     $expected = array_diff((new Github())->codes(), ['re']);
@@ -21,6 +21,9 @@ function localPackages(array $config): array {
     $expected[] = 'ocn_backup';
     $codes = array_column($config['packages'], 'code');
     if (count($expected) !== count($codes) || array_diff($expected, $codes)) fail('Список пакетов RE не совпадает с каталогом OCN Updater');
+    if ($prepareUpdater) {
+        $config['packages'] = array_values(array_filter($config['packages'], static fn(array $p): bool => $p['code'] === 'ocn_admin'));
+    }
     foreach ($config['packages'] as &$package) {
         $code = $package['code'];
         $dir = match ($code) {
@@ -34,6 +37,10 @@ function localPackages(array $config): array {
         try {
             $archive = new Package("$root/$zip", $code, $version);
             if ($archive->meta != $meta) throw new RuntimeException('install.json differs from source');
+            verifyEmbeddedKit(dirname($path));
+            $files = $archive->files;
+            if ($archive->xml !== '') $files['ocmod/ocn_theme_ai_simple.ocmod.xml'] = $archive->xml;
+            verifyPackageSources(dirname($path), $code, $files);
             $schema = $meta['ocn_schema'] ?? [];
             $from = $schema['from'] ?? null;
             if ($code === 'ocn_updater') {

@@ -3,7 +3,8 @@
  * Проверки собранной русской сборки. build.php вызывает их сам перед упаковкой zip.
  * Отдельно — по распакованной копии последней сборки:
  *
- * php ocn/re/check.php [каталог]   (по умолчанию ocn/re/build/staging)
+ * php ocn/re/check.php [--release|--local-ocn] [--archive] [каталог] [путь к ZIP]
+ * Для --release сравнение ZIP с проверенным каталогом обязательно.
  *
  * Что проверяется:
  *   - обязательные файлы на месте, удалённые по release.json — отсутствуют;
@@ -15,12 +16,15 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/package-control.php';
+require_once __DIR__ . '/integrity.php';
+
 if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
 	$reDir = str_replace('\\', '/', realpath(__DIR__));
 	$release = in_array('--release', $argv, true);
 	$local = in_array('--local-ocn', $argv, true);
 	if ($local && $release) fail('Локальная сборка не предназначена для выпуска');
-	$args = array_values(array_diff(array_slice($argv, 1), ['--release', '--local-ocn']));
+	$args = array_values(array_diff(array_slice($argv, 1), ['--release', '--local-ocn', '--archive']));
 	$staging = isset($args[0]) ? rtrim(str_replace('\\', '/', $args[0]), '/') : $reDir . '/build/staging' . ($local ? '-local' : '');
 
 	if (!is_dir($staging . '/upload')) {
@@ -34,6 +38,15 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
 	}
 	$version = readReVersion((string)@file_get_contents($staging . '/upload/system/startup.php'));
 	$errors = runChecks($staging, $config, $version, STDOUT, $release);
+	if ($release || in_array('--archive', $argv, true)) {
+		$archive = $args[1] ?? $reDir . '/dist/' . $config['name'] . '-' . $version . ($local ? '-local.zip' : '.zip');
+		try {
+			verifyReArchive($staging, $archive);
+			fwrite(STDOUT, "Содержимое архива совпадает с проверенным каталогом: $archive\n");
+		} catch (Throwable $error) {
+			$errors[] = $error->getMessage();
+		}
+	}
 
 	if ($errors) {
 		fail("Проверки не прошли:\n  " . implode("\n  ", $errors));
@@ -49,6 +62,9 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
 function runChecks(string $staging, array $config, string $version, $out, bool $release = false): array {
 	$upload = $staging . '/upload';
 	$errors = [];
+	if (!verifyIntegrityManifest($upload, $version)) {
+		$errors[] = 'Эталон system/ocn-integrity.json отсутствует или не совпадает с кодом сборки';
+	}
 
 	// Обязательные и удалённые файлы.
 	foreach ($config['required'] as $path) {
@@ -155,8 +171,8 @@ function runChecks(string $staging, array $config, string $version, $out, bool $
 			if (!preg_match('/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?$/D', (string)($install['version'] ?? ''))) {
 				$errors[] = $package['code'] . ': для выпуска нужна стабильная версия, сейчас ' . ($install['version'] ?? '?');
 			}
-			if ($package['code'] === 'ocn_theme_ai_simple' && !isset($package['url'])) {
-				$errors[] = 'AI Simple: для выпуска нужен опубликованный ZIP';
+			if (!isset($package['url'])) {
+				$errors[] = $package['code'] . ': для выпуска нужен опубликованный ZIP с версией и SHA-256';
 			}
 		}
 
@@ -164,6 +180,16 @@ function runChecks(string $staging, array $config, string $version, $out, bool $
 
 		if (!empty($package['preinstall'])) {
 			$errors = array_merge($errors, checkPreinstalled($upload, $package['code'], (string)($install['version'] ?? '')));
+			try {
+				$source = isset($package['build']) && !isset($package['local_hash'])
+					? dirname(__DIR__, 2) . '/' . $package['source'] . '/' . $package['code'] . '.ocmod' : null;
+				verifyInstalledFiles($upload, $package['code'], $zip, $source);
+				if ($package['code'] === 'ocn_updater' && $version === '4.1.0.4.RE2') {
+					verifyUpdaterBridge($upload);
+				}
+			} catch (Throwable $error) {
+				$errors[] = $package['code'] . ': ' . $error->getMessage();
+			}
 		}
 
 		if (isset($package['enable'])) {

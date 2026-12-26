@@ -27,6 +27,7 @@
 declare(strict_types=1);
 
 require __DIR__ . DIRECTORY_SEPARATOR . 'check.php';
+require_once __DIR__ . '/integrity.php';
 
 $reDir = str_replace('\\', '/', realpath(__DIR__));
 $root = dirname($reDir, 2);
@@ -39,10 +40,11 @@ if ($options['help']) {
 }
 
 $config = readReleaseConfig($reDir . '/release.json');
-if ($options['local-ocn']) {
-	if (!$options['allow-dirty'] || $options['no-check']) fail('--local-ocn требует --allow-dirty и включённых проверок');
+if ($options['prepare-updater'] && $options['local-ocn']) fail('Для подготовки Updater не нужен --local-ocn');
+if ($options['local-ocn'] || $options['prepare-updater']) {
+	if (!$options['allow-dirty'] || $options['no-check']) fail('Локальная сборка требует --allow-dirty и включённых проверок');
 	require_once __DIR__ . '/local-packages.php';
-	$config = localPackages($config);
+	$config = localPackages($config, $options['prepare-updater']);
 	$options['no-package-build'] = true;
 }
 
@@ -70,12 +72,12 @@ if ($dirty) {
 }
 
 $buildDir = $reDir . '/build';
-$staging = $buildDir . ($options['local-ocn'] ? '/staging-local' : '/staging');
+$staging = $buildDir . ($options['prepare-updater'] ? '/updater-base' : ($options['local-ocn'] ? '/staging-local' : '/staging'));
 $distDir = $reDir . '/dist';
 
 removeTree($staging);
 makeDir($staging . '/upload');
-makeDir($distDir);
+if (!$options['prepare-updater']) makeDir($distDir);
 
 // 1. Ядро из HEAD.
 $count = exportUpload($root, $staging . '/upload', $config['remove']);
@@ -101,6 +103,12 @@ foreach ($config['packages'] as $package) {
 		// Опубликованный архив: скачан и сверен по SHA-256.
 		$zip = downloadPackage($package, $buildDir . '/packages');
 	} else {
+		if ($package['code'] === 'ocn_updater' && !$options['no-package-build']) {
+			// The RE1 bridge replaces the core and Admin, not the other OCN packages.
+			writeIntegrityManifest($staging . '/upload', $version);
+			$manifest = $staging . '/upload/system/ocn-integrity.json';
+			writeFile($manifest, updaterIntegrity((string)file_get_contents($manifest)));
+		}
 		$zip = buildScriptPackage($root, $package, $options['no-package-build']);
 	}
 
@@ -138,6 +146,13 @@ foreach ($config['packages'] as $package) {
 // Список пакетов для шага 3 установщика и ключей --copy, --install (install/ocn_install.php).
 writeFile($staging . '/upload/install/ocn_packages.php', "<?php\n// Russian Edition: packages offered by the installer. Written by the release build.\nreturn " . var_export($choices, true) . ";\n");
 
+writeIntegrityManifest($staging . '/upload', $version);
+
+if ($options['prepare-updater']) {
+	fwrite(STDOUT, "Основа Updater (ядро HEAD и локальный Admin): $staging/upload\n");
+	exit(0);
+}
+
 // 3. Файлы в корне архива, тоже из HEAD.
 foreach ($config['files'] as $name => $source) {
 	writeFile($staging . '/' . $name, runGit($root, ['show', 'HEAD:' . $source], false));
@@ -155,7 +170,19 @@ if (!$options['no-check']) {
 
 // 5. Архив.
 $zipPath = $distDir . '/' . $config['name'] . '-' . $version . ($options['local-ocn'] ? '-local.zip' : '.zip');
-$entries = writeZipFromDir($staging, $zipPath, $commitTime);
+$temporary = $zipPath . '.' . bin2hex(random_bytes(8)) . '.zip';
+register_shutdown_function(static function () use ($temporary): void {
+	if (is_file($temporary)) unlink($temporary);
+});
+$entries = writeZipFromDir($staging, $temporary, $commitTime);
+if (!$options['no-check']) {
+	try {
+		verifyReArchive($staging, $temporary);
+	} catch (Throwable $error) {
+		fail('Проверка итогового ZIP: ' . $error->getMessage());
+	}
+}
+if (!rename($temporary, $zipPath)) fail('Не удалось заменить ' . $zipPath);
 
 fwrite(STDOUT, PHP_EOL . 'Архив: ' . $zipPath . PHP_EOL);
 fwrite(STDOUT, 'Файлов: ' . $entries . ', размер: ' . round(filesize($zipPath) / 1048576, 1) . ' МБ' . PHP_EOL);
@@ -340,6 +367,7 @@ function helpText(): string {
   --no-package-build  не запускать build.php пакетов без tree, взять готовые zip из их dist/
   --no-check          не проверять результат
   --local-ocn         только с --allow-dirty, проверить и взять ZIP всех пакетов из dist, результат в *-local.zip
+  --prepare-updater   с --allow-dirty, только ядро и локальный Admin в build/updater-base/upload
 
 Результат: ocn/re/dist/opencart-<версия>.zip, распакованная копия — ocn/re/build/staging/.
 
@@ -348,10 +376,10 @@ TXT;
 
 /**
  * @param list<string> $args
- * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool,local-ocn:bool}
+ * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool,local-ocn:bool,prepare-updater:bool}
  */
 function parseBuildOptions(array $args): array {
-	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false, 'local-ocn' => false];
+	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false, 'local-ocn' => false, 'prepare-updater' => false];
 
 	foreach ($args as $arg) {
 		$key = ltrim($arg, '-');
@@ -955,7 +983,7 @@ final class ReZipWriter {
 		$nameLength = strlen($name);
 		$local = pack('VvvvvvVVVvv', 0x04034b50, 20, $flags, $method, $this->dosTime, $this->dosDate, $crc, strlen($body), $size, $nameLength, 0);
 
-		if (fwrite($this->handle, $local . $name . $body) === false) {
+		if (fwrite($this->handle, $local . $name . $body) !== strlen($local) + $nameLength + strlen($body)) {
 			fail('Не удалось записать zip.');
 		}
 
@@ -967,7 +995,7 @@ final class ReZipWriter {
 	public function close(): void {
 		$eocd = pack('VvvvvVVv', 0x06054b50, 0, 0, $this->count, $this->count, strlen($this->central), $this->offset, 0);
 
-		if (fwrite($this->handle, $this->central . $eocd) === false) {
+		if (fwrite($this->handle, $this->central . $eocd) !== strlen($this->central) + strlen($eocd)) {
 			fail('Не удалось записать zip.');
 		}
 
