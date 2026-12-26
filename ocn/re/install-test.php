@@ -312,6 +312,11 @@ try {
 
 		foreach (['' => 'витрина', 'admin/' => 'админка'] as $path => $label) {
 			[$status, $body] = httpGet($base . $path);
+			if ($status === 0) {
+				// Cold Docker bind mounts can time out the first read. Never repeat a POST or mask an HTTP error.
+				fwrite(STDOUT, "Повтор GET: $label не вернула HTTP-ответ за первый запрос\n");
+				[$status, $body] = httpGet($base . $path);
+			}
 			$title = preg_match('#<title>([^<]*)</title>#u', $body, $match) ? trim($match[1]) : '';
 			fwrite(STDOUT, $label . ': ' . $status . ' «' . $title . '»' . PHP_EOL);
 
@@ -1093,7 +1098,9 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 					$errors[] = 'RE2: неверное состояние центра обновлений на новой установке';
 				}
 			}
-			if (!preg_match('~<footer id="footer">.*?' . preg_quote($edition, '~') . '.*?</footer>~s', $body)) {
+			[$core, $release] = explode('.RE', $edition, 2);
+			$versionLine = 'OpenCart ' . $core . ($options['language'] === 'ru-ru' ? ' · Сборка RE' : ' · Build RE') . $release;
+			if (!preg_match('~<footer id="footer">(.*?)</footer>~s', $body, $footer) || !str_contains($footer[1], $versionLine)) {
 				$errors[] = 'RE2: версия сборки не видна после входа';
 			}
 			if ($rows("SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'config_icon'") !== ['catalog/ocn-re.png']

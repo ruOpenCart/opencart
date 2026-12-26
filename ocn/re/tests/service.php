@@ -15,16 +15,17 @@ $token = bin2hex(random_bytes(16));
 $user = (int)$db->query("SELECT user_id FROM {$p}user WHERE user_group_id=1 AND status=1 LIMIT 1")->fetch_row()[0];
 $data = $db->real_escape_string(json_encode(['user_id'=>$user,'user_token'=>$token]));
 $lang = getenv('RE_LANG') === 'en-gb' ? 'en-gb' : 'ru-ru';
+$stage7 = getenv('RE_STAGE7') === '1';
 $call = static function(string $tab, array $post = [], array $query = []) use ($token, $sid, $lang): string {
 	$route = $tab === 'quick' ? 'extension/ocn_admin/other/admin.cache' : 'extension/ocn_admin/other/admin.service';
 	$url = 'http://127.0.0.1/admin/index.php?' . http_build_query(['route'=>$route, 'user_token'=>$token, 'tab'=>$tab] + $query);
 	$ch = curl_init($url);
-	curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>30, CURLOPT_COOKIE=>"OCSESSID=$sid; language=$lang"]);
+	curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>$tab === 'integrity' ? 180 : 30, CURLOPT_COOKIE=>"OCSESSID=$sid; language=$lang"]);
 	if ($post) curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
 	$html = curl_exec($ch);
 	$status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-	check($status === ($post && $tab !== 'quick' ? 303 : 200), "Unexpected HTTP status $status in $tab");
-	if (!$post) check(str_contains($html, 'id="ocn-service"') && !preg_match('/Warning:(?! ServiceFixture)|Fatal error:|Deprecated:/', $html), "Rendering $tab failed");
+	check($status === ($post && !in_array($tab,['quick','integrity'],true) ? 303 : 200), "Unexpected HTTP status $status in $tab");
+	if (!$post || $tab === 'integrity') check(str_contains($html, 'id="ocn-service"') && !preg_match('/Warning:(?! ServiceFixture)|Fatal error:|Deprecated:/', $html), "Rendering $tab failed");
 	return $html;
 };
 $file = DIR_CATALOG . 'controller/cron/re_fixture.php';
@@ -36,6 +37,26 @@ foreach ([$file,$log,$key,$thumb,$twig] as $path) check(!file_exists($path), 'Oc
 $jobs = $db->query("SELECT cron_id,status FROM {$p}cron")->fetch_all(MYSQLI_ASSOC);
 $db->query("INSERT INTO {$p}session (session_id,data,expire) VALUES ('$sid','$data',UTC_TIMESTAMP()+INTERVAL 15 MINUTE)");
 try {
+	if ($stage7) {
+		check(version_compare(PHP_VERSION, '8.1', '>='), 'PHP version');
+		if ($lang === 'ru-ru' && !$db->query("SELECT 1 FROM {$p}language WHERE code='ru-ru'")->num_rows) {
+			// An English installation starts with a single language. Add the second locale only to this temporary shop.
+			$db->query("INSERT INTO {$p}language (name,code,locale,extension,sort_order,status) VALUES ('Русский','ru-ru','ru-ru,ru','ocn_language_russian',2,1)");
+			foreach (glob(DIR_CACHE . 'cache.language.*') as $path) unlink($path);
+		}
+		$scan = $call('integrity', ['op'=>'scan']);
+		check(str_contains($scan, $lang === 'ru-ru' ? 'Обслуживание магазина' : 'Store maintenance'), "Admin locale $lang");
+		check(str_contains($scan, $lang === 'ru-ru' ? 'Проверенные файлы совпадают с эталоном.' : 'Verified files match the manifest.'), 'Clean integrity scan');
+		$reference = json_decode(file_get_contents(DIR_SYSTEM . 'ocn-integrity.json'), true, 16, JSON_THROW_ON_ERROR);
+		$files = count($reference['files']);
+		$packages = count($reference['packages']);
+		check(str_contains($scan, (string)$files) && !str_contains($scan, '<summary>'), 'Unscanned reference file or package');
+		foreach ($reference['packages'] as $code => $version) {
+			$registered = $db->query("SELECT version FROM {$p}extension_install WHERE code='" . $db->real_escape_string($code) . "'")->fetch_row()[0] ?? '';
+			check($registered === $version, 'Package registry: ' . $code);
+		}
+		echo "OK $lang clean RE2 manifest, $files files, $packages registered packages\n";
+	}
 	file_put_contents($log, "2026-12-20 10:00:00 - PHP Warning: ServiceFixture password=secretfixture\n2026-12-20 10:01:00 - PHP Notice: OtherFixture\n");
 	$html = $call('logs', [], ['log_file'=>'service-test.log','log_search'=>'ServiceFixture','log_level'=>'warning']);
 	check(str_contains($html,'ServiceFixture •••') && !str_contains($html, 'secretfixture') && !str_contains($html, 'OtherFixture'), 'Log filtering');
@@ -82,11 +103,30 @@ PHP);
 		$ids[$code] = $db->insert_id;
 	}
 	$id = $ids['re_fixture'];
-	$revision = static function() use ($id,$call): array {
+	$revision = static function(?int $job = null) use ($id,$call): array {
+		$id = $job ?? $id;
 		$html = $call('cron');
 		check(str_contains($html,'cron.php') && preg_match('/name="cron_id" value="'.$id.'">\s*<input type="hidden" name="revision" value="([a-f0-9]+)"/',$html,$m) === 1, 'Cron list');
 		return ['revision'=>$m[1],'cron_id'=>$id];
 	};
+	if ($stage7) {
+		$currencyId = (int)$db->query("SELECT cron_id FROM {$p}cron WHERE code='currency' AND action='cron/currency'")->fetch_row()[0];
+		check($currencyId > 0, 'Missing currency cron');
+		$retryOff = $lang === 'ru-ru' ? 'Выключить повторы' : 'Disable retries';
+		$retryOn = $lang === 'ru-ru' ? 'Включить повторы' : 'Enable retries';
+		$cron = $call('cron');
+		check(substr_count($cron, 'name="op" value="retry_off"') === 1 && str_contains($cron,$retryOff), 'Only one safe registered retry');
+		$disable = ['op'=>'retry_off'] + $revision($currencyId);
+		$call('cron', $disable);
+		check(str_contains($call('cron'),$retryOff), 'Retry without acknowledgement rejected');
+		$call('cron', $disable + $ack);
+		check(str_contains($call('cron'),$retryOn), 'Retry off');
+		$call('cron', ['op'=>'retry_on'] + $disable + $ack);
+		check(str_contains($call('cron'),$retryOn), 'Stale retry form rejected');
+		$call('cron', ['op'=>'retry_on'] + $revision($currencyId) + $ack);
+		check(str_contains($call('cron'),$retryOff), 'Retry on');
+		echo "OK $lang retry toggle, confirmation and stale revision\n";
+	}
 	$enabled = static fn(): bool => (bool)$db->query("SELECT status FROM {$p}cron WHERE cron_id=$id")->fetch_row()[0];
 	$ref = $revision();
 	$call('cron',['op'=>'disable']+$ref);
@@ -106,6 +146,34 @@ PHP);
 	check(!$status && count($history($id)) === 2 && !$history($id)[0]['manual'] && $history($id)[0]['state']==='success', 'Automatic run');
 	$error = $history($ids['re_fixture_error']);
 	check($error[0]['state']==='error' && !str_contains($call('cron'),'secretfixture'), 'Handler failure');
+	if ($stage7) {
+		$title = 'RE Cron · #' . $ids['re_fixture_error'];
+		$db->set_charset('utf8mb4');
+		$notification = $db->query("SELECT notification_id, text FROM {$p}notification WHERE title='$title' AND status=0");
+		check($notification->num_rows === 1, 'Native cron error in inbox');
+		$row = $notification->fetch_assoc();
+		check(!str_contains($row['text'],'secretfixture'), 'Redacted native notification');
+		$noticeId = (int)$row['notification_id'];
+		$inserted = [];
+		foreach (['OCN Backup','OCN Updater','Shop'] as $prefix) {
+			$db->query("INSERT INTO {$p}notification (title,text,status,date_added) VALUES ('$prefix · RE7Test','<b>RE7Body</b>',0,NOW())");
+			$inserted[] = $db->insert_id;
+		}
+		$filter = ['source'=>'cron','state'=>'unread','q'=>$title];
+		$inbox = $call('inbox', [], $filter);
+		check(str_contains($inbox, $lang === 'ru-ru' ? 'Центр уведомлений' : 'Notification center'), 'Localized inbox title');
+		check(preg_match('/id="nav-notification"[^>]*><a[^>]*tab=inbox/', $inbox) === 1, 'Header links to inbox');
+		check(str_contains($inbox, "<strong>$title</strong>") && !str_contains($inbox, 'RE7Body') && !str_contains($inbox,'secretfixture'), 'Cron source and query filter');
+		$backup = $call('inbox', [], ['source'=>'backup','q'=>'RE7Test']);
+		check(substr_count($backup, 'RE7Body') === 1 && !str_contains($backup, '<b>RE7Body</b>'), 'Filtered text only');
+		$mark = ['ids'=>[(string)$noticeId,(string)$inserted[0]]];
+		$call('inbox', ['op'=>'read'] + $mark, $filter);
+		check(!str_contains($call('inbox', [], $filter), "<strong>$title</strong>"), 'Read removed from unread');
+		check(str_contains($call('inbox', [], ['state'=>'read','source'=>'backup']), 'RE7Body'), 'Read multiple');
+		$call('inbox', ['op'=>'unread'] + $mark);
+		check(str_contains($call('inbox', [], $filter), "<strong>$title</strong>"), 'Mark unread');
+		echo "OK $lang bell, inbox, redaction, filtering, bulk read/unread\n";
+	}
 	$entry = $history($id);
 	$entry[0]['started'] = time()-1000;
 	$entry[0]['state'] = 'running';
@@ -114,6 +182,10 @@ PHP);
 	check(str_contains($call('cron'),$lang === 'ru-ru' ? 'Более 15 минут' : 'No result for 15 minutes'), 'Stuck job warning');
 	echo "OK $lang manual, status, stale, cron.php, errors, duration and stuck warning\n";
 } finally {
+	if (isset($noticeId)) {
+		$created = implode(',', [$noticeId, ...($inserted ?? [])]);
+		$db->query("DELETE FROM {$p}notification WHERE notification_id IN ($created)");
+	}
 	foreach ([$file,$log,$key,$thumb,$twig] as $path) if (is_file($path)) unlink($path);
 	foreach ($jobs as $job) $db->query("UPDATE {$p}cron SET status=".(int)$job['status']." WHERE cron_id=".(int)$job['cron_id']);
 	$db->query("DELETE FROM {$p}session WHERE session_id='$sid'");
