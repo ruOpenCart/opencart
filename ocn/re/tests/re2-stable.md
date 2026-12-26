@@ -11,14 +11,14 @@
 | [Admin](https://github.com/ruOpenCart/ocn-admin/releases/tag/v1.1.0) | 1.1.0 | 1.1.0 | Проверены патч RE1 и публичный ZIP |
 | [SEO](https://github.com/ruOpenCart/ocn-seo/releases/tag/v1.1.0) | 1.1.0 | 1.1.0 | Проверены публичный ZIP и переход с 1.0.0. Повторить проверку ЧПУ, H1 и метаданных на публичном архиве |
 | [Updater](https://github.com/ruOpenCart/ocn-updater/releases/tag/v1.0.0) | 1.0.0 | 1.0.0 | Репозиторий открыт, загрузка проверена без авторизации |
-| 21 расширение ниже | 1.0.0 | 1.0.1 | Выпустить 1.0.1 после приёмки каждого пакета |
+| 21 расширение ниже | 1.0.1 | 1.0.1 | [Опубликованы и закреплены](#публичные-пакеты-1-0-1) |
 
 ## Пакеты 1.0.1
 
 - Интеграции и защита — `privacy`, `currency_cbr`, `captcha_yandex`, `metrika`, `yml`, `cdek`, `pochta`, `security`.
 - Витрина — `wall`, `popular`, `slider`, `benefits`, `collections`, `footer`, `menu_builder`, `feedback`, `quick_order`, `search`, `promotions`, `filters`, `restock`.
 
-`python -B ocn/re/tests/stable21.py` проверил 21 локальный пакет на исходной RE1, PHP 8.1.34 и MariaDB 11.4. Сетевые ответы имитировались. С версий 1.0.0 и beta.2 прошли 42 предпросмотра, 42 обновления и 42 отката с проверкой файлов, ZIP, регистрации, настроек, экземпляров, макетов, событий и прав. На оригинальном OpenCart и RE пройти штатную витрину и AI Simple, RU/EN, светлое и тёмное оформление админки и узкий экран. На вкладке версии проверить предупреждения, подсказки Kit, ссылки на репозитории и статьи. Не менять теги старых выпусков.
+`python -B ocn/re/tests/stable21.py` проверил 21 локальный пакет на исходной RE1, PHP 8.1.34 и MariaDB 11.4. Сетевые ответы имитировались. С версий 1.0.0 и beta.2 прошли 42 предпросмотра, 42 обновления и 42 отката с проверкой файлов, ZIP, регистрации, настроек, экземпляров, макетов, событий и прав. Результаты проверки оригинала и RE приведены ниже. На вкладке версии проверить предупреждения, подсказки Kit, ссылки на репозитории и статьи. Не менять теги старых выпусков.
 
 ## Что проверено
 
@@ -36,7 +36,7 @@
 | Updater 1.0.0 | `7bcfce032a1773f5c346e01d7c7cf6c3fe26b177d5f776bc006c1461b2eb734d` |
 | [AI Simple 1.1.0](https://github.com/ruOpenCart/theme-ai-simple/releases/tag/v1.1.0) | `426e6b1637c15ca86fce3f66f813624634609c14e66c8a4f0e8d49da1654ed8f` |
 
-Все четыре ZIP побайтно совпадают с вложениями локальной RE2 `2a27cfb99a2c2348ada90bd41aead1c786f7faf92186c38946b8c6f5733ce49f`. Теперь все четыре ZIP доступны публично и закреплены в release.json. Для проверки следующих 21 локальных пакетов используйте `--local-ocn`.
+Все четыре ZIP побайтно совпадают с вложениями локальной RE2 `2a27cfb99a2c2348ada90bd41aead1c786f7faf92186c38946b8c6f5733ce49f`. Теперь все четыре ZIP доступны публично и закреплены в release.json. При проверке следующих 21 пакетов использовался режим `--local-ocn`.
 
 - `stable-upgrade.py` на PHP 8.1 и MariaDB 11.4 проверяет на RE1 через HTTP архивы Admin, SEO и темы 1.0.0 → 1.1.0 → 1.0.0. Ответы каталога и GitHub имитируются. Проверены файлы, регистрация, XML, редакторы, витрина и настройки. При откате Admin удаляется обработчик отсутствующего контроллера бокового меню. Остальные события и прежние настройки сохраняются. Три новые настройки меню остаются в БД.
 - При изменении XML в общем центре отключите модификатор AI Simple и обновите кеш модификаций перед обновлением или откатом. Затем верните прежнее состояние и снова обновите кеш. При активном XML обе операции блокируются.
@@ -61,7 +61,7 @@
 
 ## Локальная RE2 с 21 кандидатом
 
-Архив с SHA-256 `c2193c0c8a8c82404c33d96363b1edda8d7090bbe3a062e7cbe51d36e700af4f` содержит 5992 файла. Вложенные архивы всех 21 кандидатов совпали с dist/1.0.1 каждого модуля. Для Admin, SEO, Updater, Backup, Exchange и AI Simple подтверждены опубликованные SHA-256. Локальный русский язык RE13 ещё требует сверки с выпуском. Публичная конфигурация оставляет 21 пакет на версии 1.0.0 до отдельной публикации.
+Архив с SHA-256 `c2193c0c8a8c82404c33d96363b1edda8d7090bbe3a062e7cbe51d36e700af4f` содержит 5992 файла. Вложенные архивы всех 21 кандидатов совпали с dist/1.0.1 каждого модуля. Для Admin, SEO, Updater, Backup, Exchange и AI Simple подтверждены опубликованные SHA-256. Локальный русский язык RE13 ещё требует сверки с выпуском. После публикации публичная конфигурация переведена на 1.0.1.
 
 После сборки выполните `pwsh -NoProfile -File ocn/re/tests/service7.ps1 -Stable21` на свободных портах 4396 и 4397. На PHP 8.1.34 и MariaDB 11.4 прошли чистая установка, проверка 28 регистраций и 4009 файлов, тесты уведомлений, прав, кеша и cron. В HTML 21 редактора на двух языках проверены предупреждения, номера модуля и Kit, подсказки, адреса GitHub и статей, атрибуты безопасности и доступные подписи ссылок. Эта проверка не выполняет сохранение форм и визуальную проверку всех экранов.
 
@@ -73,6 +73,34 @@
 - `pwsh -NoProfile -File ocn/re/tests/accept21-re.ps1` использует локальный архив RE2 со штатной витриной на порту 4420. Ключ `-AI` выбирает AI Simple на порту 4422. Вторая локаль добавляется через админку. На двух чистых установках RE2 прошли 84 проверки форм и 24 проверки страниц. С AI Simple включён модификатор темы и обновлён кеш модификаций. Диагностика PHP в журнале не обнаружена.
 - Для каждого языка проверяются открытие, сохранение, результат в БД и повторное открытие. На витрине проверяются главная с семью экземплярами, категория, товар, поиск, корзина и контакты. Проверка локальных параметров интеграций не включает отправку запросов в боевые службы.
 - В браузере на RE2 со светлой и тёмной админкой проверены 21 вкладка версии EN, версия 1.0.1, Kit 0.2.0 и ширина страницы. На экране 390 пикселей нет горизонтального переполнения страницы. Вкладка версии показывает имя пакета из install.json, поэтому, например, в английском редакторе YML у строки пакета русское название.
+
+## Публичные пакеты 1.0.1
+
+[Публикация каталога](https://github.com/ruOpenCart/opencart.name/actions/runs/51950671918) прошла успешно. Все 21 тега совпали с проверенными коммитами. Анонимно скачанные ZIP и файлы SHA-256 побайтно совпали с проверенными экземплярами. В release.json закреплены URL и суммы. [Общий каталог](https://opencart.name/updates/v1.json) и локальная сборка c2193c0 содержат те же 27 опубликованных компонентов, включая AI Simple 1.1.0.
+
+| Модуль | Выпуск | Установочный архив | SHA-256 |
+| --- | --- | --- | --- |
+| OCN: Benefits | [1.0.1](https://github.com/ruOpenCart/ocn-benefits/releases/tag/v1.0.1) | [ocn_benefits.ocmod.zip](https://github.com/ruOpenCart/ocn-benefits/releases/download/v1.0.1/ocn_benefits.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-benefits/releases/download/v1.0.1/ocn_benefits.ocmod.zip.sha256) |
+| OCN: Yandex SmartCaptcha | [1.0.1](https://github.com/ruOpenCart/ocn-captcha-yandex/releases/tag/v1.0.1) | [ocn_captcha_yandex.ocmod.zip](https://github.com/ruOpenCart/ocn-captcha-yandex/releases/download/v1.0.1/ocn_captcha_yandex.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-captcha-yandex/releases/download/v1.0.1/ocn_captcha_yandex.ocmod.zip.sha256) |
+| OCN: Доставка СДЭК | [1.0.1](https://github.com/ruOpenCart/ocn-cdek/releases/tag/v1.0.1) | [ocn_cdek.ocmod.zip](https://github.com/ruOpenCart/ocn-cdek/releases/download/v1.0.1/ocn_cdek.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-cdek/releases/download/v1.0.1/ocn_cdek.ocmod.zip.sha256) |
+| OCN: Product Collections | [1.0.1](https://github.com/ruOpenCart/ocn-collections/releases/tag/v1.0.1) | [ocn_collections.ocmod.zip](https://github.com/ruOpenCart/ocn-collections/releases/download/v1.0.1/ocn_collections.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-collections/releases/download/v1.0.1/ocn_collections.ocmod.zip.sha256) |
+| OCN: Курсы ЦБ РФ | [1.0.1](https://github.com/ruOpenCart/ocn-currency-cbr/releases/tag/v1.0.1) | [ocn_currency_cbr.ocmod.zip](https://github.com/ruOpenCart/ocn-currency-cbr/releases/download/v1.0.1/ocn_currency_cbr.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-currency-cbr/releases/download/v1.0.1/ocn_currency_cbr.ocmod.zip.sha256) |
+| OCN: Reviews and Questions | [1.0.1](https://github.com/ruOpenCart/ocn-feedback/releases/tag/v1.0.1) | [ocn_feedback.ocmod.zip](https://github.com/ruOpenCart/ocn-feedback/releases/download/v1.0.1/ocn_feedback.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-feedback/releases/download/v1.0.1/ocn_feedback.ocmod.zip.sha256) |
+| OCN: Advanced Filters | [1.0.1](https://github.com/ruOpenCart/ocn-filters/releases/tag/v1.0.1) | [ocn_filters.ocmod.zip](https://github.com/ruOpenCart/ocn-filters/releases/download/v1.0.1/ocn_filters.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-filters/releases/download/v1.0.1/ocn_filters.ocmod.zip.sha256) |
+| OCN: Footer | [1.0.1](https://github.com/ruOpenCart/ocn-footer/releases/tag/v1.0.1) | [ocn_footer.ocmod.zip](https://github.com/ruOpenCart/ocn-footer/releases/download/v1.0.1/ocn_footer.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-footer/releases/download/v1.0.1/ocn_footer.ocmod.zip.sha256) |
+| OCN: Menu Builder | [1.0.1](https://github.com/ruOpenCart/ocn-menu-builder/releases/tag/v1.0.1) | [ocn_menu_builder.ocmod.zip](https://github.com/ruOpenCart/ocn-menu-builder/releases/download/v1.0.1/ocn_menu_builder.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-menu-builder/releases/download/v1.0.1/ocn_menu_builder.ocmod.zip.sha256) |
+| OCN: Яндекс Метрика | [1.0.1](https://github.com/ruOpenCart/ocn-metrika/releases/tag/v1.0.1) | [ocn_metrika.ocmod.zip](https://github.com/ruOpenCart/ocn-metrika/releases/download/v1.0.1/ocn_metrika.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-metrika/releases/download/v1.0.1/ocn_metrika.ocmod.zip.sha256) |
+| OCN: Почта России | [1.0.1](https://github.com/ruOpenCart/ocn-pochta/releases/tag/v1.0.1) | [ocn_pochta.ocmod.zip](https://github.com/ruOpenCart/ocn-pochta/releases/download/v1.0.1/ocn_pochta.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-pochta/releases/download/v1.0.1/ocn_pochta.ocmod.zip.sha256) |
+| OCN: Popular Categories | [1.0.1](https://github.com/ruOpenCart/ocn-popular/releases/tag/v1.0.1) | [ocn_popular.ocmod.zip](https://github.com/ruOpenCart/ocn-popular/releases/download/v1.0.1/ocn_popular.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-popular/releases/download/v1.0.1/ocn_popular.ocmod.zip.sha256) |
+| OCN: Приватность | [1.0.1](https://github.com/ruOpenCart/ocn-privacy/releases/tag/v1.0.1) | [ocn_privacy.ocmod.zip](https://github.com/ruOpenCart/ocn-privacy/releases/download/v1.0.1/ocn_privacy.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-privacy/releases/download/v1.0.1/ocn_privacy.ocmod.zip.sha256) |
+| OCN: Promotions | [1.0.1](https://github.com/ruOpenCart/ocn-promotions/releases/tag/v1.0.1) | [ocn_promotions.ocmod.zip](https://github.com/ruOpenCart/ocn-promotions/releases/download/v1.0.1/ocn_promotions.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-promotions/releases/download/v1.0.1/ocn_promotions.ocmod.zip.sha256) |
+| OCN: Quick Order | [1.0.1](https://github.com/ruOpenCart/ocn-quick-order/releases/tag/v1.0.1) | [ocn_quick_order.ocmod.zip](https://github.com/ruOpenCart/ocn-quick-order/releases/download/v1.0.1/ocn_quick_order.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-quick-order/releases/download/v1.0.1/ocn_quick_order.ocmod.zip.sha256) |
+| OCN: Back in Stock | [1.0.1](https://github.com/ruOpenCart/ocn-restock/releases/tag/v1.0.1) | [ocn_restock.ocmod.zip](https://github.com/ruOpenCart/ocn-restock/releases/download/v1.0.1/ocn_restock.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-restock/releases/download/v1.0.1/ocn_restock.ocmod.zip.sha256) |
+| OCN: Search | [1.0.1](https://github.com/ruOpenCart/ocn-search/releases/tag/v1.0.1) | [ocn_search.ocmod.zip](https://github.com/ruOpenCart/ocn-search/releases/download/v1.0.1/ocn_search.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-search/releases/download/v1.0.1/ocn_search.ocmod.zip.sha256) |
+| OCN: Security | [1.0.1](https://github.com/ruOpenCart/ocn-security/releases/tag/v1.0.1) | [ocn_security.ocmod.zip](https://github.com/ruOpenCart/ocn-security/releases/download/v1.0.1/ocn_security.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-security/releases/download/v1.0.1/ocn_security.ocmod.zip.sha256) |
+| OCN: Slider | [1.0.1](https://github.com/ruOpenCart/ocn-slider/releases/tag/v1.0.1) | [ocn_slider.ocmod.zip](https://github.com/ruOpenCart/ocn-slider/releases/download/v1.0.1/ocn_slider.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-slider/releases/download/v1.0.1/ocn_slider.ocmod.zip.sha256) |
+| OCN: Category Wall | [1.0.1](https://github.com/ruOpenCart/ocn-wall/releases/tag/v1.0.1) | [ocn_wall.ocmod.zip](https://github.com/ruOpenCart/ocn-wall/releases/download/v1.0.1/ocn_wall.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-wall/releases/download/v1.0.1/ocn_wall.ocmod.zip.sha256) |
+| OCN: YML для Яндекс Маркета и Директа | [1.0.1](https://github.com/ruOpenCart/ocn-yml/releases/tag/v1.0.1) | [ocn_yml.ocmod.zip](https://github.com/ruOpenCart/ocn-yml/releases/download/v1.0.1/ocn_yml.ocmod.zip) | [Сумма](https://github.com/ruOpenCart/ocn-yml/releases/download/v1.0.1/ocn_yml.ocmod.zip.sha256) |
 
 ## Контроль перед сборкой
 
