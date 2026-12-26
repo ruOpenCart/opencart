@@ -21,6 +21,15 @@ class Test extends \Opencart\System\Engine\Controller {
 	public function payment(): void {
 		$this->session->data['payment_method'] = ['name' => 'QA', 'code' => 'cod.cod'];
 	}
+	public function cron(): void {
+		$out = [];
+		try {
+			$this->load->controller('cron/subscription', 0, 'subscription', '', '', '');
+		} catch (\Throwable $e) {
+			$out['error'] = get_class($e) . ': ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine();
+		}
+		$this->response->setOutput(json_encode($out));
+	}
 	public function ip(): void {
 		$this->response->setOutput(oc_get_ip());
 	}
