@@ -377,9 +377,9 @@
 		},
 		{
 			"code": "ocn_backup",
-			"source": "ocn/backup",
-			"build": "ocn/backup/build.php",
-			"zip": "ocn/backup/ocn_backup.ocmod.zip",
+			"url": "https://github.com/ruOpenCart/ocn-backup/releases/download/v1.1.0/ocn_backup.ocmod.zip",
+			"version": "1.1.0",
+			"sha256": "3972d063cea784acdd463702ee5b8ace45c92fa9bb90b4cf71c74cfd19bdf859",
 			"preinstall": true,
 			"choice": {
 				"group": "services",
