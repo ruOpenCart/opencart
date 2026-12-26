@@ -28,7 +28,9 @@ function setup(): void {
 	rename('install', '/tmp/installed');
 	exec('chown -R www-data:www-data /var/www/html', $ignored, $result);
 	check($result === 0, 'Owner');
-	file_put_contents('/usr/local/etc/php/conf.d/fixture.ini', "auto_prepend_file=/input/transport.php\n");
+	if (!defined('OCN_TEST_LIBRARY')) {
+		file_put_contents('/usr/local/etc/php/conf.d/fixture.ini', "auto_prepend_file=/input/transport.php\n");
+	}
 }
 
 function dom(string $html): DOMXPath {
@@ -176,6 +178,7 @@ function perform(string $code, string $action): void {
 
 ini_set('display_errors', '0');
 ini_set('zend.exception_ignore_args', '1');
+if (defined('OCN_TEST_LIBRARY')) return;
 try {
 	if (($argv[1] ?? '') === 'setup') {
 		setup();
