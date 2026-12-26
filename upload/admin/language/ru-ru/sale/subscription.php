@@ -15,9 +15,9 @@ $_['text_product_add']           = 'Добавление товара';
 $_['text_model'] 			     = 'Модель';
 $_['text_subscription']          = 'Подписка';
 $_['text_remaining']             = 'Осталось';
-$_['text_subscription_trial']    = '%s каждые %d %s для %d платеж(а)(ей) тогда ';
-$_['text_subscription_duration'] = '%s каждые %d %s для %d платеж(а)(ей)';
-$_['text_subscription_cancel']   = '%s каждые %d %s до отмены';
+$_['text_subscription_trial']    = '%s за период (%d × %s), платежей — %d. Затем ';
+$_['text_subscription_duration'] = '%s за период (%d × %s), платежей — %d';
+$_['text_subscription_cancel']   = '%s за период (%d × %s) до отмены';
 $_['text_day']                   = 'День';
 $_['text_week']                  = 'Неделя';
 $_['text_semi_month']            = 'Полмесяца';
@@ -28,7 +28,7 @@ $_['text_payment']               = 'Пожалуйста, выберите пр�
 $_['text_shipping_method']       = 'Способ доставки';
 $_['text_shipping']              = 'Пожалуйста, выберите предпочтительный способ доставки для этой подписки.';
 $_['text_history']               = 'История';
-$_['text_history_add']           = 'Добавление истории';
+$_['text_history_add']           = 'Новая запись в истории';
 $_['text_log']                   = 'Логи';
 
 // Column
