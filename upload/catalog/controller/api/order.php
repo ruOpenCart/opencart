@@ -545,7 +545,8 @@ class Order extends \Opencart\System\Engine\Controller {
 
 				$order_data['products'][] = [
 					'subscription' => $subscription_data,
-					'tax'          => $this->tax->getTax($product['price'], $product['tax_class_id'])
+					// A fixed rate applies once per line, so save the line tax divided by quantity
+					'tax'          => $this->tax->getTax($product['price'] * $product['quantity'], $product['tax_class_id']) / $product['quantity']
 				] + $product;
 
 				$points += $product['reward'];

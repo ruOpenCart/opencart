@@ -312,7 +312,8 @@ class Subscription extends \Opencart\System\Engine\Controller {
 					foreach ($products as $product) {
 						$order_data['products'][] = [
 							'subscription' => [],
-							'tax'          => $store->tax->getTax($price, $product['tax_class_id'])
+							// A fixed rate applies once per line, so save the line tax divided by quantity
+							'tax'          => $store->tax->getTax($product['price'] * $product['quantity'], $product['tax_class_id']) / $product['quantity']
 						] + $product;
 					}
 
