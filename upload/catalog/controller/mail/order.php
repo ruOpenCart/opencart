@@ -300,21 +300,21 @@ class Order extends \Opencart\System\Engine\Controller {
 				if ($subscription_info['trial_status']) {
 					$trial_price = $this->currency->format($subscription_info['trial_price'] + ($this->config->get('config_tax') ? $subscription_info['trial_tax'] : 0), $order_info['currency_code'], $order_info['currency_value']);
 					$trial_cycle = $subscription_info['trial_cycle'];
-					$trial_frequency = $this->language->get('text_' . $subscription_info['trial_frequency']);
+					$trial_frequency = $this->language->get('mail_text_' . $subscription_info['trial_frequency']);
 					$trial_duration = $subscription_info['trial_duration'];
 
-					$description .= sprintf($this->language->get('text_subscription_trial'), $trial_price, $trial_cycle, $trial_frequency, $trial_duration);
+					$description .= sprintf($this->language->get('mail_text_subscription_trial'), $trial_price, $trial_cycle, $trial_frequency, $trial_duration);
 				}
 
 				$price = $this->currency->format($subscription_info['price'] + ($this->config->get('config_tax') ? $subscription_info['tax'] : 0), $order_info['currency_code'], $order_info['currency_value']);
 				$cycle = $subscription_info['cycle'];
-				$frequency = $this->language->get('text_' . $subscription_info['frequency']);
+				$frequency = $this->language->get('mail_text_' . $subscription_info['frequency']);
 				$duration = $subscription_info['duration'];
 
 				if ($duration) {
-					$description .= sprintf($this->language->get('text_subscription_duration'), $price, $cycle, $frequency, $duration);
+					$description .= sprintf($this->language->get('mail_text_subscription_duration'), $price, $cycle, $frequency, $duration);
 				} else {
-					$description .= sprintf($this->language->get('text_subscription_cancel'), $price, $cycle, $frequency);
+					$description .= sprintf($this->language->get('mail_text_subscription_cancel'), $price, $cycle, $frequency);
 				}
 			}
 
@@ -515,6 +515,9 @@ class Order extends \Opencart\System\Engine\Controller {
 		if ($order_info && !$order_info['order_status_id'] && $order_status_id && in_array('order', (array)$this->config->get('config_mail_alert'))) {
 			$this->load->language('mail/order_alert');
 
+			// The alert language file has no subscription phrases, so take them from the customer mail in the alert language.
+			$this->load->language('mail/order_add', 'alert');
+
 			$subject = html_entity_decode(sprintf($this->language->get('text_subject'), $this->config->get('config_name'), $order_info['order_id']), ENT_QUOTES, 'UTF-8');
 
 			$data['order_id'] = $order_info['order_id'];
@@ -564,21 +567,21 @@ class Order extends \Opencart\System\Engine\Controller {
 					if ($subscription_info['trial_status']) {
 						$trial_price = $this->currency->format($subscription_info['trial_price'] + ($this->config->get('config_tax') ? $subscription_info['trial_tax'] : 0), $this->session->data['currency']);
 						$trial_cycle = $subscription_info['trial_cycle'];
-						$trial_frequency = $this->language->get('text_' . $subscription_info['trial_frequency']);
+						$trial_frequency = $this->language->get('alert_text_' . $subscription_info['trial_frequency']);
 						$trial_duration = $subscription_info['trial_duration'];
 
-						$description .= sprintf($this->language->get('text_subscription_trial'), $trial_price, $trial_cycle, $trial_frequency, $trial_duration);
+						$description .= sprintf($this->language->get('alert_text_subscription_trial'), $trial_price, $trial_cycle, $trial_frequency, $trial_duration);
 					}
 
 					$price = $this->currency->format($subscription_info['price'] + ($this->config->get('config_tax') ? $subscription_info['tax'] : 0), $this->session->data['currency']);
 					$cycle = $subscription_info['cycle'];
-					$frequency = $this->language->get('text_' . $subscription_info['frequency']);
+					$frequency = $this->language->get('alert_text_' . $subscription_info['frequency']);
 					$duration = $subscription_info['duration'];
 
 					if ($duration) {
-						$description .= sprintf($this->language->get('text_subscription_duration'), $price, $cycle, $frequency, $duration);
+						$description .= sprintf($this->language->get('alert_text_subscription_duration'), $price, $cycle, $frequency, $duration);
 					} else {
-						$description .= sprintf($this->language->get('text_subscription_cancel'), $price, $cycle, $frequency);
+						$description .= sprintf($this->language->get('alert_text_subscription_cancel'), $price, $cycle, $frequency);
 					}
 				}
 
