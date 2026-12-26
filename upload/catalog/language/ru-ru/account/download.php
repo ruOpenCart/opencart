@@ -3,9 +3,9 @@
 $_['heading_title']      = 'Загрузки';
 
 // Text
-$_['text_account']       = 'Аккаунт';
+$_['text_account']       = 'Личный кабинет';
 $_['text_downloads']     = 'Загрузки';
-$_['text_no_results']    = 'У вас не было заказов с файлами для скачивания!';
+$_['text_no_results']    = 'Пока нет файлов для скачивания.';
 
 // Column
 $_['column_order_id']    = 'Номер заказа';
