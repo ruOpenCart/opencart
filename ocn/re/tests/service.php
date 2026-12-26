@@ -167,6 +167,21 @@ PHP);
 		$backup = $call('inbox', [], ['source'=>'backup','q'=>'RE7Test']);
 		check(substr_count($backup, 'RE7Body') === 1 && !str_contains($backup, '<b>RE7Body</b>'), 'Filtered text only');
 		$mark = ['ids'=>[(string)$noticeId,(string)$inserted[0]]];
+		// Disposable installation only. Check the POST independently of hidden controls.
+		$original = $db->query("SELECT permission FROM {$p}user_group WHERE user_group_id=1")->fetch_row()[0];
+		$permissions = json_decode($original, true, 512, JSON_THROW_ON_ERROR);
+		$permissions['modify'] = array_values(array_diff($permissions['modify'], ['tool/notification']));
+		$setPermissions = $db->prepare("UPDATE {$p}user_group SET permission=? WHERE user_group_id=1");
+		try {
+			$setPermissions->execute([json_encode($permissions, JSON_THROW_ON_ERROR)]);
+			$limited = $call('inbox', [], $filter);
+			check(str_contains($limited, "<strong>$title</strong>") && !preg_match('/<input\b[^>]*name="ids\[\]"/i', $limited), 'Read-only inbox');
+			$call('inbox', ['op'=>'read'] + $mark, $filter);
+			check((int)$db->query("SELECT status FROM {$p}notification WHERE notification_id=$noticeId")->fetch_row()[0] === 0, 'Read-only POST refused');
+		} finally {
+			$setPermissions->execute([$original]);
+		}
+		echo "OK $lang read-only permissions\n";
 		$call('inbox', ['op'=>'read'] + $mark, $filter);
 		check(!str_contains($call('inbox', [], $filter), "<strong>$title</strong>"), 'Read removed from unread');
 		check(str_contains($call('inbox', [], ['state'=>'read','source'=>'backup']), 'RE7Body'), 'Read multiple');
