@@ -20,9 +20,23 @@ class Fixes extends \Opencart\System\Engine\Controller {
 
 	public function footer(string &$route, array &$data): void {
 		// The stock controller supplies an empty string outside an authenticated session.
-		if (defined('OCN_RE_VERSION') && !empty($data['text_version']) && !str_contains($data['text_version'], OCN_RE_VERSION)) {
-			$data['text_version'] = str_replace(VERSION, OCN_RE_VERSION, $data['text_version']);
+		if (!defined('OCN_RE_VERSION') || empty($data['text_version']) || isset($data['ocn_versions'])) return;
+		$data['ocn_versions'] = true;
+		$ru = $this->config->get('config_language_admin') === 'ru-ru';
+		$edition = str_starts_with(OCN_RE_VERSION, VERSION . '.') ? substr(OCN_RE_VERSION, strlen(VERSION) + 1) : OCN_RE_VERSION;
+		$line = 'OpenCart ' . VERSION . ($ru ? ' · Сборка ' : ' · Build ') . $edition;
+		if (defined('DIR_EXTENSION')) {
+			$file = DIR_EXTENSION . 'ocn_language_russian/install.json';
+			if (is_readable($file) && is_file($file) && filesize($file) <= 65536) {
+				$meta = json_decode((string)file_get_contents($file), true);
+				if (($meta['code'] ?? '') === 'ocn_language_russian' && is_string($meta['version'] ?? null)
+					&& preg_match('/^\d+\.\d+\.\d+\.\d+\.RE\d+$/D', $meta['version'])) {
+					$line .= ($ru ? ' · Перевод ' : ' · Russian translation ') . $meta['version'];
+				}
+			}
 		}
+		$data['text_version'] = str_replace(['Версия ' . VERSION, 'Version ' . VERSION, 'Version: ' . VERSION], $line, $data['text_version']);
+		if (!str_contains($data['text_version'], $line)) $data['text_version'] .= ' · ' . $line;
 	}
 
 	public function agent(string &$route, array &$args): void {

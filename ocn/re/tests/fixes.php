@@ -25,7 +25,8 @@ $stub = new class {
 	public function language(string $route): void {}
 	public function model(string $route): void {}
 	public string $theme = 'basic';
-	public function get(string $key): string { return $key === 'config_theme' ? $this->theme : $key; }
+	public string $locale = 'en-gb';
+	public function get(string $key): string { if ($key === 'config_language_admin') return $this->locale; return $key === 'config_theme' ? $this->theme : $key; }
 	public function hasShipping(): bool { return true; }
 	public function calculate(float $price): float { return $price; }
 	public function format(float $price): string { return (string)$price; }
@@ -89,10 +90,11 @@ $admin->featured($route, $items);
 check($items === ['extensions' => ['demo'], 'promotions' => []], 'keep regular marketplace results');
 $route = 'common/footer';
 foreach (['', 'Версия ', 'Version '] as $label) {
+	$stub->locale = $label === 'Версия ' ? 'ru-ru' : 'en-gb';
 	$footer = ['text_version' => $label ? $label . VERSION . ' · PHP 8.1' : ''];
 	$admin->footer($route, $footer);
 	$admin->footer($route, $footer);
-	check($footer['text_version'] === ($label ? $label . OCN_RE_VERSION . ' · PHP 8.1' : ''), 'admin version or visibility');
+	check($footer['text_version'] === ($label ? 'OpenCart ' . VERSION . ($label === 'Версия ' ? ' · Сборка ' : ' · Build ') . 'RE2 · PHP 8.1' : ''), 'admin version or visibility');
 }
 $route = 'common/login.login';
 $admin->agent($route, $args);
