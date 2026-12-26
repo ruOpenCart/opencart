@@ -3,7 +3,7 @@
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli' || getenv('RE_SERVICE_TEST') !== '1') exit(2);
 require 'admin/config.php';
-if (HTTP_SERVER !== 'http://localhost:4386/admin/' || HTTP_CATALOG !== 'http://localhost:4386/') exit(2);
+if (!in_array(HTTP_CATALOG, ['http://localhost:4386/','http://localhost:4396/'], true) || HTTP_SERVER !== HTTP_CATALOG . 'admin/') exit(2);
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $db = new mysqli(DB_HOSTNAME, DB_USERNAME, DB_PASSWORD, DB_DATABASE, (int)DB_PORT);
 $p = DB_PREFIX;
