@@ -888,18 +888,21 @@ class Order extends \Opencart\System\Engine\Model {
 				// Add subscription
 				$this->load->model('checkout/subscription');
 
-				foreach ($order_subscriptions as $key => $order_subscription) {
+				while ($order_subscriptions) {
+					$order_subscription = reset($order_subscriptions);
+
 					$subscription_product_data = [];
 
-					foreach ($order_subscriptions as $subscription) {
+					// Products on the same plan share one subscription
+					foreach ($order_subscriptions as $key => $subscription) {
 						if ($subscription['subscription_plan_id'] == $order_subscription['subscription_plan_id']) {
 							$subscription_product_data[] = [
-								'option'      => $this->model_checkout_order->getOptions($order_id, $order_subscription['order_product_id']),
-								'trial_price' => $order_subscription['trial_price'],
-								'trial_tax'   => $order_subscription['trial_tax'],
-								'price'       => $order_subscription['price'],
-								'tax'         => $order_subscription['tax']
-							] + $order_subscription;
+								'option'      => $this->model_checkout_order->getOptions($order_id, $subscription['order_product_id']),
+								'trial_price' => $subscription['trial_price'],
+								'trial_tax'   => $subscription['trial_tax'],
+								'price'       => $subscription['price'],
+								'tax'         => $subscription['tax']
+							] + $subscription;
 
 							unset($order_subscriptions[$key]);
 						}
