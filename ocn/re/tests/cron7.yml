@@ -1,0 +1,27 @@
+services:
+  db:
+    image: ${RE_CRON7_DB}
+    environment:
+      MYSQL_DATABASE: re_schedule_fixture
+      MYSQL_USER: fixture
+      MYSQL_PASSWORD: ${RE_CRON7_PASS}
+      MYSQL_ROOT_PASSWORD: ${RE_CRON7_ROOT}
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "if command -v mariadb >/dev/null; then client=mariadb; else client=mysql; fi; MYSQL_PWD=$$MYSQL_PASSWORD $$client -h 127.0.0.1 -u fixture re_schedule_fixture -e 'SELECT 1'"]
+      interval: 2s
+      timeout: 5s
+      retries: 45
+  test:
+    image: ${RE_CRON7_PHP}
+    environment:
+      RE_CRON7_PASS: ${RE_CRON7_PASS}
+    volumes:
+      - ./cron7.php:/test.php:ro
+      - ../../../upload/system/library:/library:ro
+      - ../../../upload/system/engine/registry.php:/registry.php:ro
+    command: ["php","/test.php"]
+networks:
+  default:
+    internal: true
