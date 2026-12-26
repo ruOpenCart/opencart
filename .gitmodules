@@ -112,7 +112,7 @@
 	branch = main
 [submodule "ocn/backup"]
 	path = ocn/backup
-	url = ./ocn/backup
+	url = https://github.com/ruOpenCart/ocn-backup.git
 	branch = main
 [submodule "ocn/docs"]
 	path = ocn/docs
