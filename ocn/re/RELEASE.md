@@ -17,7 +17,7 @@
 
 ## Сборка
 
-Для локальной проверки RE2 с OCN Admin 1.1.0-beta.9 и OCN Updater 1.0.0-beta.22 положите официальный ZIP RE1 в ocn/re/dist. Сначала зафиксируйте ядро и подготовьте ZIP Admin. При изменении ядра или Admin пересоберите патч, так как он содержит эталон проверяемых файлов.
+Для локальной проверки RE2 с OCN Admin 1.1.0, SEO 1.1.0 и OCN Updater 1.0.0 положите официальный ZIP RE1 в ocn/re/dist. Сначала зафиксируйте ядро и подготовьте ZIP Admin. При изменении ядра или Admin пересоберите патч, так как он содержит эталон проверяемых файлов.
 
 ```sh
 php -d extension=zip ocn/re/build.php --prepare-updater --allow-dirty
@@ -25,6 +25,8 @@ php -d extension=zip ocn/updater/build.php ocn/re/dist/opencart-4.1.0.4.RE1.zip 
 php -d extension=zip ocn/re/build.php --allow-dirty --local-ocn
 php -d extension=zip ocn/re/check.php --local-ocn --archive
 ```
+
+Если версия локальной темы совпадает с закреплённой, режим `--local-ocn` использует опубликованный ZIP по SHA-256 из release.json. Для отдельной проверки local-packages.php заранее положите его в `ocn/re/build/packages/ocn_theme_ai_simple.ocmod.zip`. При сверке исходников допускается разница CRLF/LF в PHP, Twig, CSS и XML. Вложенный ZIP проверяется побайтно.
 
 Не распространяйте локальный ZIP. Для релиза повторите чистую установку и переход с откатом на окончательных пакетах.
 

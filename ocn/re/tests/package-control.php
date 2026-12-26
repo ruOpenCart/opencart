@@ -31,6 +31,14 @@ try {
     foreach ($files as $name => $data) file_put_contents("$source/$name", $data);
     verifyPackageSources($source, 'ocn_language_russian', ['install.json'=>"$meta\n"] + $files);
     echo "PASS matching sources\n";
+    $theme = $files + ['system/library/licenses/LICENSE'=>'license','system/library/licenses/LICENSE.ru.txt'=>'license'];
+    foreach (['LICENSE', 'LICENSE.ru.txt'] as $license) file_put_contents(dirname($source) . "/$license", 'license');
+    $theme['language.php'] = str_replace("\n", "\r\n", $files['language.php']);
+    verifyPackageSources($source, 'ocn_theme_ai_simple', $theme, true);
+    rejectChange('unverified theme EOL', fn() => verifyPackageSources($source, 'ocn_theme_ai_simple', $theme));
+    $theme['language.php'] .= 'changed';
+    rejectChange('published theme code', fn() => verifyPackageSources($source, 'ocn_theme_ai_simple', $theme, true));
+    echo "PASS published theme line endings\n";
     rejectChange('unchanged version with stale code', fn() => verifyPackageSources($source, 'ocn_language_russian', ['language.php'=>'stale'] + $files));
     rejectChange('missing file', fn() => verifyPackageSources($source, 'ocn_language_russian', ['install.json'=>$meta]));
     rejectChange('extra file', fn() => verifyPackageSources($source, 'ocn_language_russian', ['other.php'=>'extra'] + $files));
@@ -59,6 +67,10 @@ try {
     if (json_decode(updaterIntegrity(json_encode($full)), true) !== $manifest) throw new LogicException('Recursive patch');
     echo "PASS bridge manifest excludes unrelated packages\n";
 } finally {
+    foreach (['LICENSE', 'LICENSE.ru.txt'] as $license) {
+        $path = dirname($source) . "/$license";
+        if (is_file($path)) unlink($path);
+    }
     foreach (array_keys($files) as $name) unlink("$source/$name");
     foreach (glob("$dir/*.zip") as $zip) unlink($zip);
     foreach ([$source, dirname($source), "$dir/upload", $dir] as $path) rmdir($path);

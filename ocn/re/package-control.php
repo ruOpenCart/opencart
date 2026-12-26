@@ -12,7 +12,7 @@ function verifyEmbeddedKit(string $source): void {
 }
 
 /** Check both directions. Metadata equality alone cannot detect a stale stand-alone ZIP. */
-function verifyPackageSources(string $source, string $code, array $files): void {
+function verifyPackageSources(string $source, string $code, array $files, bool $publishedTheme = false): void {
     $expected = [];
     $items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS));
     foreach ($items as $item) {
@@ -43,6 +43,10 @@ function verifyPackageSources(string $source, string $code, array $files): void 
         if ($name === 'install.json') {
             $src = json_decode($src, true, 32, JSON_THROW_ON_ERROR);
             $actual = json_decode($actual, true, 32, JSON_THROW_ON_ERROR);
+        } elseif ($publishedTheme && $code === 'ocn_theme_ai_simple' && preg_match('/\.(php|twig|css|xml)$/D', $name)) {
+            // The pinned GitHub archive and a Windows checkout may differ in line endings.
+            $src = str_replace("\r\n", "\n", $src);
+            $actual = str_replace("\r\n", "\n", $actual);
         } elseif ($code === 'ocn_updater' && !str_starts_with($name, 'system/library/licenses/')) {
             $src = str_replace("\r\n", "\n", $src);
         }

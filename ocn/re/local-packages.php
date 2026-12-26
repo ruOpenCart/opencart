@@ -34,13 +34,21 @@ function localPackages(array $config, bool $prepareUpdater = false): array {
         $zip = $code === 'ocn_backup' ? "$source/$code.ocmod.zip" : "$source/dist/$code.ocmod.zip";
         $meta = json_decode(file_get_contents($path), true, 32, JSON_THROW_ON_ERROR);
         $version = $meta['version'];
+        $publishedTheme = $code === 'ocn_theme_ai_simple' && isset($package['url']) && $version === $package['version'];
+        if ($publishedTheme) {
+            $zip = "ocn/re/build/packages/$code.ocmod.zip";
+            if (function_exists('downloadPackage')) downloadPackage($package, dirname("$root/$zip"));
+            if (!is_file("$root/$zip") || hash_file('sha256', "$root/$zip") !== $package['sha256']) {
+                fail("Поместите проверенный ZIP {$package['url']} в $zip");
+            }
+        }
         try {
             $archive = new Package("$root/$zip", $code, $version);
             if ($archive->meta != $meta) throw new RuntimeException('install.json differs from source');
             verifyEmbeddedKit(dirname($path));
             $files = $archive->files;
             if ($archive->xml !== '') $files['ocmod/ocn_theme_ai_simple.ocmod.xml'] = $archive->xml;
-            verifyPackageSources(dirname($path), $code, $files);
+            verifyPackageSources(dirname($path), $code, $files, $publishedTheme);
             $schema = $meta['ocn_schema'] ?? [];
             $from = $schema['from'] ?? null;
             if ($code === 'ocn_updater') {
