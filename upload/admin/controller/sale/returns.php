@@ -641,12 +641,18 @@ class Returns extends \Opencart\System\Engine\Controller {
 		$post_info = $this->request->post + $required;
 
 		// Order
-		$this->load->model('sale/order');
+		$order_info = [];
 
-		$order_info = $this->model_sale_order->getOrder($post_info['order_id']);
+		$order_id = filter_var($post_info['order_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+		if ($order_id) {
+			$this->load->model('sale/order');
+
+			$order_info = $this->model_sale_order->getOrder($order_id);
+		}
 
 		if (!$order_info) {
-			$json['error']['order'] = $this->language->get('error_order');
+			$json['error']['order_id'] = $this->language->get('error_order');
 		}
 
 		if ($post_info['customer_id']) {
