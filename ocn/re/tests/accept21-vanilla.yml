@@ -1,0 +1,46 @@
+services:
+  db:
+    image: mariadb:11.4
+    tmpfs: [/var/lib/mysql]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${RE6_SECRET:?}
+      MARIADB_DATABASE: opencart
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 50
+  shop:
+    image: ocn-php:8.1.34
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ${OCN_VANILLA_FIXTURES:?}:/fixtures:ro
+      - ./stable-upgrade.php:/input/test.php:ro
+      - ./accept21-vanilla.php:/input/vanilla.php:ro
+    environment:
+      RE6_SECRET: ${RE6_SECRET:?}
+      STABLE_TEST: '1'
+    command:
+      - sh
+      - -ec
+      - |
+        unzip -q /fixtures/core.zip "upload/*" -d /tmp
+        cp -a /tmp/upload/. .
+        touch config.php admin/config.php
+        php install/cli_install.php install --username admin --password "$$RE6_SECRET" --email qa@example.test --http_server http://localhost/ --language en-gb --db_driver mysqli --db_hostname db --db_username root --db_password "$$RE6_SECRET" --db_database opencart --db_port 3306 --db_prefix oc_ >/tmp/install.log
+        grep -q SUCCESS /tmp/install.log
+        mv install /tmp/installed
+        chown -R www-data:www-data /var/www/html
+        unset RE6_SECRET
+        exec apache2-foreground
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit((int)!@fsockopen('127.0.0.1',80));"]
+      interval: 2s
+      timeout: 5s
+      retries: 70
+
+networks:
+  default:
+    internal: true
