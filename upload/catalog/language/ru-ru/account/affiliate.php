@@ -3,7 +3,7 @@
 $_['heading_title']             = 'Ваша партнерская информация';
 
 // Text
-$_['text_account']              = 'Аккаунт';
+$_['text_account']              = 'Личный кабинет';
 $_['text_affiliate']            = 'Партнер';
 $_['text_my_affiliate']         = 'Мой аккаунт партнера';
 $_['text_payment']              = 'Информация об оплате';
