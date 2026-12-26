@@ -77,9 +77,9 @@
 		},
 		{
 			"code": "ocn_seo",
-			"url": "https://github.com/ruOpenCart/ocn-seo/releases/download/v1.0.0/ocn_seo.ocmod.zip",
-			"version": "1.0.0",
-			"sha256": "ccc68c125a2c256f1d3ea680ddbb3272c7730feb3755e25373292a5408a2ed2d",
+			"url": "https://github.com/ruOpenCart/ocn-seo/releases/download/v1.1.0/ocn_seo.ocmod.zip",
+			"version": "1.1.0",
+			"sha256": "974d8b24e772594304e063049084987b63290244613188aed737470f2d536412",
 			"preinstall": true,
 			"enable": {
 				"type": "other",
@@ -398,9 +398,9 @@
 		},
 		{
 			"code": "ocn_admin",
-			"source": "ocn/admin",
-			"build": "ocn/admin/build.php",
-			"zip": "ocn/admin/dist/ocn_admin.ocmod.zip",
+			"url": "https://github.com/ruOpenCart/ocn-admin/releases/download/v1.1.0/ocn_admin.ocmod.zip",
+			"version": "1.1.0",
+			"sha256": "b996dd23171ab22587e222d6b41391b21fe26887231a90d31d03bd5c7a58c4c0",
 			"preinstall": true,
 			"choice": {
 				"group": "core",
@@ -419,9 +419,9 @@
 		},
 		{
 			"code": "ocn_updater",
-			"source": "ocn/updater",
-			"build": "ocn/updater/build.php",
-			"zip": "ocn/updater/dist/ocn_updater.ocmod.zip",
+			"url": "https://github.com/ruOpenCart/ocn-updater/releases/download/v1.0.0/ocn_updater.ocmod.zip",
+			"version": "1.0.0",
+			"sha256": "7bcfce032a1773f5c346e01d7c7cf6c3fe26b177d5f776bc006c1461b2eb734d",
 			"preinstall": true,
 			"choice": {
 				"group": "core",
