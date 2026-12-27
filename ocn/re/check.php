@@ -184,8 +184,8 @@ function runChecks(string $staging, array $config, string $version, $out, bool $
 				$source = isset($package['build']) && !isset($package['local_hash'])
 					? dirname(__DIR__, 2) . '/' . $package['source'] . '/' . $package['code'] . '.ocmod' : null;
 				verifyInstalledFiles($upload, $package['code'], $zip, $source);
-				if ($package['code'] === 'ocn_updater' && $version === '4.1.0.4.RE2') {
-					verifyUpdaterBridge($upload);
+				if ($package['code'] === 'ocn_updater') {
+					verifyUpdaterBridge($upload, $version);
 				}
 			} catch (Throwable $error) {
 				$errors[] = $package['code'] . ': ' . $error->getMessage();

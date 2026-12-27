@@ -8,6 +8,8 @@ namespace Opencart\Catalog\Model\Tool;
  * @package Opencart\Catalog\Model\Tool
  */
 class Image extends \Opencart\System\Engine\Model {
+	private bool $varies = false;
+
 	/**
 	 * Resize
 	 *
@@ -67,6 +69,25 @@ class Image extends \Opencart\System\Engine\Model {
 				$image->save(DIR_IMAGE . $image_new);
 			} else {
 				copy(DIR_IMAGE . $image_old, DIR_IMAGE . $image_new);
+			}
+		}
+
+		// Keep CLI, feeds and clients without explicit codec support on the original URL.
+		if (defined('OCN_RE_VERSION') && $this->config->get('other_admin_status')) {
+			$format = (string)$this->config->get('other_admin_thumbnail_format');
+			if (in_array($format, ['webp', 'avif'], true)) {
+				if (!$this->varies) {
+					$this->response->addHeader('Vary: Accept');
+					$this->varies = true;
+				}
+				$accept = (string)($this->request->server['HTTP_ACCEPT'] ?? '');
+				if (preg_match('~(?:^|,)\s*image/' . $format . '\s*(?:;\s*q=(?:1(?:\.0{0,3})?|0\.(?=[0-9]{0,2}[1-9])[0-9]{1,3})\s*)?(?:,|$)~i', $accept)) {
+					$path = \Opencart\System\Library\ReThumbnail::convert(
+						DIR_IMAGE . $image_old, DIR_IMAGE . $image_new, $format,
+						(int)$this->config->get('other_admin_thumbnail_quality')
+					);
+					$image_new = substr($path, strlen(DIR_IMAGE));
+				}
 			}
 		}
 

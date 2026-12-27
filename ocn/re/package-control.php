@@ -29,7 +29,7 @@ function verifyPackageSources(string $source, string $code, array $files, bool $
     }
     if ($code === 'ocn_updater') {
         // Exact contents depend on the committed core and the staged Admin ZIP (checked later).
-        foreach (['system/library/re_index.php', 'system/library/patch.php'] as $name) {
+        foreach (['system/library/re_index.php', 'system/library/patch.php', 'system/library/patch3.php'] as $name) {
             if (empty($files[$name])) throw new RuntimeException("Нет файла перехода: $name");
             unset($files[$name]);
         }
@@ -71,7 +71,21 @@ function updaterIntegrity(string $json): string {
 }
 
 /** Reconstruct the reviewed patch as data. Never include PHP from an archive. */
-function verifyUpdaterBridge(string $upload): void {
+function verifyUpdaterBridge(string $upload, string $version): void {
+    if ($version === '4.1.0.4.RE3') {
+        require_once __DIR__.'/../updater/re3.php';
+        $library = "$upload/extension/ocn_updater/system/library";
+        $manifest = json_decode(file_get_contents("$upload/system/ocn-integrity.json"), true, 16, JSON_THROW_ON_ERROR);
+        $fresh = ($manifest['packages']['ocn_admin'] ?? null) === '1.2.0';
+        $patch = Re3Bridge::generate(__DIR__.'/dist/opencart-4.1.0.4.RE2.zip', $upload, $fresh);
+        if (!is_file("$library/patch3.php") || file_get_contents("$library/patch3.php") !== "<?php\nreturn ".var_export($patch,true).";\n"
+            || hash_file('sha256', "$library/patch.php") !== Re3Bridge::LEGACY
+            || file_get_contents("$library/re_index.php") !== file_get_contents("$upload/system/library/re_index.php")) {
+            throw new RuntimeException('RE3 requires the matching Updater with RE1 and RE2 recovery');
+        }
+        return;
+    }
+    if ($version !== '4.1.0.4.RE2') throw new RuntimeException("Unknown transition to $version");
     $baseline = __DIR__ . '/dist/opencart-4.1.0.4.RE1.zip';
     if (!is_file($baseline) || hash_file('sha256', $baseline) !== '7eff40765a1a3a764a9a9fb0a8d4402f7fda778d5a847164c0f035cc1c9ff5fb') {
         throw new RuntimeException('Для проверки перехода нужен исходный ZIP RE1 в ocn/re/dist');
@@ -175,4 +189,26 @@ function verifyReArchive(string $staging, string $archive): void {
         }
     }
     if ($expected) throw new RuntimeException('Пропущен файл в ZIP: ' . array_key_first($expected));
+}
+
+/** The prepared ZIP and sidecar are in the same directory as their destinations. */
+function replaceReArchive(string $temporary, string $zipPath): string {
+	$digest = hash_file('sha256', $temporary);
+	$checksum = $zipPath . '.sha256';
+	$line = $digest . '  ' . basename($zipPath) . "\n";
+
+	if (!$digest || file_put_contents($temporary . '.sha256', $line) !== strlen($line)) {
+		throw new RuntimeException('Не удалось подготовить SHA-256 архива');
+	}
+
+	if (!rename($temporary, $zipPath)) {
+		throw new RuntimeException('Не удалось заменить ' . $zipPath);
+	}
+
+	if (!rename($temporary . '.sha256', $checksum)) {
+		if (is_file($checksum)) unlink($checksum);
+		throw new RuntimeException('Не удалось заменить ' . $checksum);
+	}
+
+	return $digest;
 }

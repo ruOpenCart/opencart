@@ -53,6 +53,25 @@ final class ReScheduler {
 	// Only the reviewed ECB and CBR providers replace absolute rates. Never
 	// replay arbitrary extension actions, paid API calls, mail or subscriptions.
 	private function policy(array $job): array {
+		$job['cycles'] = match ([$job['code'], $job['action']]) {
+			['currency', 'cron/currency'] => ['hour', 'day', 'week', 'month'],
+			['ocn_updater_daily', 'extension/ocn_updater/cron/updater'] => ['hour', 'day', 'week'],
+			default => []
+		};
+		$job['previous_cycle'] = '';
+		if (!in_array($job['cycle'], $job['cycles'], true)) {
+			$job['cycles'] = [];
+		} else {
+			$id = (int)$job['cron_id'];
+			$setting = $this->db->query("SELECT `value` FROM " . DB_PREFIX . "setting
+				WHERE store_id=0 AND code='re_cron' AND `key`='re_cron_cycle_$id'")->row;
+			$job['cycle_revision'] = $setting['value'] ?? '';
+			$prior = json_decode($job['cycle_revision'], true);
+			if (($prior['target'] ?? '') === $job['cycle'] && ($prior['action'] ?? '') === $job['action']
+				&& ($prior['created'] ?? '') === $job['date_added'] && in_array($prior['from'] ?? '', $job['cycles'], true)) {
+				$job['previous_cycle'] = $prior['from'];
+			}
+		}
 		$job['retry_allowed'] = $job['retry_enabled'] = false;
 		if ($job['action'] !== 'cron/currency' || $job['code'] !== 'currency' || $job['cycle'] === 'minute') {
 			return $job;
@@ -80,14 +99,64 @@ final class ReScheduler {
 			&& ($run['provider'] ?? '') === $job['retry_provider'] ? $at : 0;
 	}
 
-	private function notify(int $id, bool $interrupted = false): void {
+	private function preview(array $job): array {
+		$upcoming = [];
+		foreach ($job['cycles'] as $cycle) {
+			$at = max(time(), $this->next(['cycle' => $cycle, 'status' => 1] + $job));
+			for ($i = 0; $i < 3; $i++) {
+				$upcoming[$cycle][] = date('d.m.Y H:i:s', $at);
+				$at = strtotime('+1 ' . $cycle, $at);
+			}
+		}
+		return $upcoming;
+	}
+
+	/** The previous cycle is a single-use undo. Only registered pairs can be edited. */
+	public function interval(int $id, string $revision, ?string $cycle): void {
+		$this->prepare();
+		$this->locked($id, $revision, function(array $job, string $history) use ($id, $cycle): bool {
+			$target = $cycle ?? $job['previous_cycle'];
+			if (!in_array($target, $job['cycles'], true) || $target === $job['cycle']) {
+				throw new \RuntimeException('unsupported');
+			}
+			$value = $this->db->escape(json_encode([
+				'action' => $job['action'], 'created' => $job['date_added'], 'target' => $target,
+				'from' => $cycle === null ? '' : $job['cycle'], 'nonce' => bin2hex(random_bytes(8))
+			], JSON_THROW_ON_ERROR));
+			$settings = DB_PREFIX . 'setting';
+			$this->db->query('START TRANSACTION');
+			try {
+				$this->db->query("UPDATE " . DB_PREFIX . "cron SET cycle='$target' WHERE cron_id=$id AND cycle='" . $job['cycle'] . "'");
+				if (!$this->db->countAffected()) throw new \RuntimeException('stale');
+				$this->db->query("DELETE FROM $settings WHERE store_id=0 AND code='re_cron' AND `key`='re_cron_cycle_$id'");
+				$this->db->query("INSERT INTO $settings SET store_id=0,code='re_cron',`key`='re_cron_cycle_$id',`value`='$value',serialized=0");
+				$this->cancel($id, $history);
+				$this->db->query('COMMIT');
+			} catch (\Throwable $e) {
+				$this->db->query('ROLLBACK');
+				throw $e;
+			}
+			return true;
+		});
+	}
+
+	private function notify(int $id, string $reason = 'error'): void {
 		try {
 			$ru = str_starts_with((string)$this->registry->get('config')->get('config_language_admin'), 'ru');
 			$title = "RE Cron · #$id";
-			$text = $ru
-				? ($interrupted ? 'Выполнение прервано.' : 'Ошибка выполнения задания.') . ' Проверьте журнал планировщика и результат операции перед ручным запуском.'
-				: ($interrupted ? 'The job was interrupted.' : 'The job failed.') . ' Check the scheduler log and the operation result before running it manually.';
 			$table = DB_PREFIX . 'notification';
+			if ($reason === 'success') {
+				$text = $ru ? 'Работа восстановлена. Последний запуск завершён успешно.' : 'Recovered. The last run succeeded.';
+				$this->db->query("UPDATE $table SET text='$text',date_added=NOW() WHERE title='$title' AND status=0");
+				return;
+			}
+			$text = match ($reason) {
+				'stuck' => $ru ? 'Более 15 минут без результата. Процесс ещё активен.' : 'Still active after 15 minutes.',
+				'interrupted' => $ru ? 'Выполнение прервано.' : 'The job was interrupted.',
+				default => $ru ? 'Ошибка выполнения задания.' : 'The job failed.'
+			};
+			$text .= $ru ? ' Проверьте результат операции перед повтором.' : 'Check the result before retrying.';
+			$this->db->query("UPDATE $table SET text='$text',date_added=NOW() WHERE status=0 AND title='$title' AND text<>'$text'");
 			$this->db->query("INSERT INTO $table (title,text,status,date_added) SELECT '$title','" . $this->db->escape($text) . "',0,NOW() FROM DUAL
 				WHERE NOT EXISTS (SELECT 1 FROM $table WHERE status=0 AND title='$title')");
 		} catch (\Throwable) {
@@ -135,7 +204,8 @@ final class ReScheduler {
 				'revision' => $this->revision($job, $payloads[$job['cron_id']] ?? '[]'), 'next' => $retry ?: $this->next($job),
 				'retry_at' => $retry, 'retry_attempt' => $retry ? (int)$row['attempt'] + 1 : 0,
 				'last' => $row['started'] ?? 0, 'duration' => $row['duration'] ?? null,
-				'state' => $row['state'] ?? 'idle'
+				'state' => $row['state'] ?? 'idle', 'error' => $row['error'] ?? '',
+				'upcoming' => $this->preview($job)
 			];
 		}
 		return compact('jobs', 'runs', 'heartbeat');
@@ -152,7 +222,9 @@ final class ReScheduler {
 					$this->dispatch((int)$job['cron_id'], $job['revision'], false);
 				} catch (\Throwable $e) {
 					// A concurrent manual run or a configuration change supersedes this tick.
-					if (!in_array($e->getMessage(), ['busy', 'disabled', 'stale'], true)) {
+					if ($e->getMessage() === 'busy' && $job['state'] === 'stuck') {
+						$this->notify((int)$job['cron_id'], 'stuck');
+					} elseif (!in_array($e->getMessage(), ['busy', 'disabled', 'stale'], true)) {
 						$id = (int)$job['cron_id'];
 						$this->registry->get('log')->write("RE cron #$id: dispatch error");
 						$this->notify($id);
@@ -236,6 +308,9 @@ final class ReScheduler {
 				throw new \RuntimeException('disabled');
 			}
 			$route = $job['action'];
+			if ($manual && $route === 'extension/ocn_backup/cron/backup') {
+				throw new \RuntimeException('unsupported');
+			}
 			$runs = json_decode($history, true, 8, JSON_THROW_ON_ERROR);
 			if (!is_array($runs) || !array_is_list($runs)) {
 				throw new \RuntimeException('history');
@@ -245,7 +320,11 @@ final class ReScheduler {
 				$runs[0]['state'] = 'error';
 				$runs[0]['error'] = 'Interrupted';
 				$this->save($id, $runs);
-				$this->notify($id, true);
+				$this->notify($id, 'interrupted');
+				if (!$manual) {
+					$this->db->query("UPDATE " . DB_PREFIX . "cron SET date_modified=NOW() WHERE cron_id=$id");
+					return false;
+				}
 			}
 			$attempt = 0;
 			if (!$manual && (!$this->next($job) || $this->next($job) > time())) {
@@ -294,6 +373,9 @@ final class ReScheduler {
 				$runs[0]['retry_at'] = time() + self::BACKOFF[$attempt];
 			}
 			$this->save($id, $runs);
+			if ($ok && (($runs[1]['state'] ?? '') === 'error' || $runs[0]['duration'] >= self::STUCK * 1000)) {
+				$this->notify($id, 'success');
+			}
 			if (!$ok) {
 				$this->registry->get('log')->write("RE cron #$id: " . $runs[0]['error']);
 				$this->notify($id);

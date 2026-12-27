@@ -253,11 +253,13 @@ class Product extends \Opencart\System\Engine\Model {
 				$limit = 20;
 			}
 
-			// Restrict this to direct category joins with one row per product. Price ordering
-			// depends on the discount columns and must use the original query.
+			// GROUP BY in the ID subquery also collapses multiple matching product codes.
+			// Keep price ordering on the full query because it uses computed discounts.
+			$text = !empty($data['filter_search']) || !empty($data['filter_tag']);
+			$category = !empty($data['filter_category_id']);
 			if (defined('OCN_RE_VERSION') && (string)$this->config->get('re_catalog_fast') !== '0'
-				&& !empty($data['filter_category_id']) && empty($data['filter_sub_category'])
-				&& empty($data['filter_search']) && empty($data['filter_tag']) && empty($data['filter_filter'])
+				&& (($category && !$text && empty($data['filter_sub_category'])) || (!$category && $text))
+				&& empty($data['filter_filter'])
 				&& ($data['sort'] ?? '') !== 'p.price' && $limit <= 200) {
 				// Break duplicate names deterministically in both order clauses.
 				$sql .= ", `p`.`product_id` ASC";

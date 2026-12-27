@@ -433,13 +433,14 @@ try {
 				$errors[] = 'регистрация ответила ' . $status . ', галочка согласия ' . ($consent ? 'есть' : 'нет') . ', ожидалось ' . ($expected ? 'есть' : 'нет');
 			}
 
-			// Баннер cookie: на русской установке включён страницей 7 и с текстом ocn_privacy.
+			// Баннер cookie: на русской установке включён страницей 7 и с кнопкой «Только необходимые».
 			$banner = str_contains($body, 'id="cookie"') && str_contains($body, 'cookie.confirm');
 			$text = str_contains($body, 'Только необходимые');
 
-			// Без ocn_privacy остаётся штатный баннер ядра.
-			if (($expected && !$banner) || $text !== $expected) {
-				$errors[] = 'баннер cookie ' . ($banner ? 'есть' : 'нет') . ($text ? ' с текстом ocn_privacy' : '') . ', ожидалось ' . ($expected ? 'есть с текстом ocn_privacy' : 'нет');
+			// AI Simple supplies the same button text independently of OCN Privacy.
+			$themeNotice = $options['language'] === 'ru-ru' && in_array('ocn_theme_ai_simple', $chosen, true) && str_contains($body, 'class="ocn-cookie"');
+			if ((($expected || $themeNotice) && !$banner) || $text !== ($expected || $themeNotice)) {
+				$errors[] = 'баннер cookie ' . ($banner ? 'есть' : 'нет') . ($text ? ' с кнопкой «Только необходимые»' : '') . ', ожидалось ' . (($expected || $themeNotice) ? 'есть с кнопкой «Только необходимые»' : 'нет');
 			}
 
 			if (in_array('ocn_seo', $chosen, true)) {
@@ -1100,31 +1101,31 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 		}
 
 		$edition = readReVersion((string)file_get_contents($target . '/upload/system/startup.php'));
-		if ($edition === '4.1.0.4.RE2') {
+		if (in_array($edition, ['4.1.0.4.RE2','4.1.0.4.RE3'], true)) {
 			if (in_array('ocn_updater', $install, true)) {
 				[$status, $center] = httpSession($jar, $base . 'admin/index.php?route=extension/ocn_updater/other/updater&user_token=' . $token);
 				if ($status !== 200 || !str_contains($center, 'id="updater-state"') || !str_contains($center, 'id="updater-checks"')
 					|| str_contains($center, 'id="confirm-apply"') || str_contains($center, 'id="confirm-rollback"')) {
-					$errors[] = 'RE2: неверное состояние центра обновлений на новой установке';
+					$errors[] = $edition . ': неверное состояние центра обновлений на новой установке';
 				}
 			}
 			[$core, $release] = explode('.RE', $edition, 2);
 			$versionLine = 'OpenCart ' . $core . ($options['language'] === 'ru-ru' ? ' · Сборка RE' : ' · Build RE') . $release;
 			if (!preg_match('~<footer id="footer">(.*?)</footer>~s', $body, $footer) || !str_contains($footer[1], $versionLine)) {
-				$errors[] = 'RE2: версия сборки не видна после входа';
+				$errors[] = $edition . ': версия сборки не видна после входа';
 			}
 			if ($rows("SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'config_icon'") !== ['catalog/ocn-re.png']
 				|| !is_file($target . '/upload/image/catalog/ocn-re.png')) {
-				$errors[] = 'RE2: неверная иконка по умолчанию';
+				$errors[] = $edition . ': неверная иконка по умолчанию';
 			}
 			if ($rows("SELECT action FROM oc_event WHERE code = 're_no_promotion' AND `trigger` = 'admin/controller/marketplace/promotion/before' AND status = 1") !== ['ocn/fixes.promotion']) {
-				$errors[] = 'RE2: неверная регистрация re_no_promotion';
+				$errors[] = $edition . ': неверная регистрация re_no_promotion';
 			}
 			if ($rows("SELECT action FROM oc_event WHERE code = 're_no_featured' AND `trigger` = 'admin/view/marketplace/marketplace_list/before' AND status = 1") !== ['ocn/fixes.featured']) {
-				$errors[] = 'RE2: неверная регистрация re_no_featured';
+				$errors[] = $edition . ': неверная регистрация re_no_featured';
 			}
 			if ($rows("SELECT action FROM oc_event WHERE code = 're_footer_version' AND status = 1") !== ['ocn/fixes.footer']) {
-				$errors[] = 'RE2: событие версии отсутствует или дублируется';
+				$errors[] = $edition . ': событие версии отсутствует или дублируется';
 			}
 		}
 
@@ -1134,7 +1135,7 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 				|| $rows("SELECT value FROM oc_setting WHERE store_id = 0 AND `key` = 'other_admin_menu_grouped'") !== ['1']
 				|| $rows("SELECT action FROM oc_event WHERE code = 'ocn_admin_sidebar' AND status = 1") !== ['extension/ocn_admin/event/sidebar']
 			)) {
-				$errors[] = 'RE2: проверьте компактное меню OCN и регистрацию события';
+				$errors[] = $edition . ': проверьте компактное меню OCN и регистрацию события';
 			}
 			$keys = $rows("SELECT `key` FROM oc_setting WHERE store_id = 0 AND code = 'other_admin' AND value = '1'");
 			$triggers = $rows("SELECT `trigger` FROM oc_event WHERE action = 'extension/ocn_admin/event/catalog' AND status = 1");

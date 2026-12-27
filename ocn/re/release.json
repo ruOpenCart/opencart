@@ -357,9 +357,9 @@
 		},
 		{
 			"code": "ocn_exchange",
-			"url": "https://github.com/ruOpenCart/ocn-exchange/releases/download/v1.2.0/ocn_exchange.ocmod.zip",
-			"version": "1.2.0",
-			"sha256": "7cea331b2f1e25cfac0a5a5cffbde1fb598a3513e317cce8839a5266cfada356",
+			"url": "https://github.com/ruOpenCart/ocn-exchange/releases/download/v1.5.0/ocn_exchange.ocmod.zip",
+			"version": "1.5.0",
+			"sha256": "58903b5e39e4a779d859c8e625f80ebfcca8b7bf7fe0b467130f1d1bfee8e489",
 			"preinstall": true,
 			"choice": {
 				"group": "services",
@@ -378,9 +378,9 @@
 		},
 		{
 			"code": "ocn_backup",
-			"url": "https://github.com/ruOpenCart/ocn-backup/releases/download/v1.2.0/ocn_backup.ocmod.zip",
-			"version": "1.2.0",
-			"sha256": "f0a0304d147db0f9a34eb9b199c67c0309f416af027cd110ab9bbbbf50b48a84",
+			"url": "https://github.com/ruOpenCart/ocn-backup/releases/download/v1.4.1/ocn_backup.ocmod.zip",
+			"version": "1.4.1",
+			"sha256": "3f5a4bc37c628ad4e7763d096d2a29aa359b242b2d0943db245a92911cd3f794",
 			"preinstall": true,
 			"choice": {
 				"group": "services",
@@ -399,9 +399,9 @@
 		},
 		{
 			"code": "ocn_admin",
-			"url": "https://github.com/ruOpenCart/ocn-admin/releases/download/v1.1.0/ocn_admin.ocmod.zip",
-			"version": "1.1.0",
-			"sha256": "b996dd23171ab22587e222d6b41391b21fe26887231a90d31d03bd5c7a58c4c0",
+			"url": "https://github.com/ruOpenCart/ocn-admin/releases/download/v1.2.0/ocn_admin.ocmod.zip",
+			"version": "1.2.0",
+			"sha256": "f8becd9e31d8e717de72bde60652ce31791818bc035bcbec7b7c17d7a2a2b52c",
 			"preinstall": true,
 			"choice": {
 				"group": "core",
@@ -420,9 +420,9 @@
 		},
 		{
 			"code": "ocn_updater",
-			"url": "https://github.com/ruOpenCart/ocn-updater/releases/download/v1.0.2/ocn_updater.ocmod.zip",
-			"version": "1.0.2",
-			"sha256": "04577218d70745fc18c86f0b9952e89a2f8c1011324f8d69a2f0050b00dc5668",
+			"url": "https://github.com/ruOpenCart/ocn-updater/releases/download/v1.1.1/ocn_updater.ocmod.zip",
+			"version": "1.1.1",
+			"sha256": "25225d3305be8cc67559998b103a27e247ab91a5a857614c5e019f97285ccaf1",
 			"preinstall": true,
 			"choice": {
 				"group": "core",
@@ -434,8 +434,8 @@
 					"en-gb": "Update Center"
 				},
 				"help": {
-					"ru-ru": "Переход с RE1 на RE2, проверка GitHub, обновление и откат отдельных пакетов OCN.",
-					"en-gb": "Offline RE1 to RE2 migration, GitHub checks, individual OCN package updates and rollback."
+					"ru-ru": "Переход с RE1 через RE2 на RE3, проверка версий, обновление и откат пакетов OCN.",
+					"en-gb": "Upgrade RE1 through RE2 to RE3, check versions, update and roll back OCN packages."
 				}
 			}
 		},
@@ -601,9 +601,9 @@
 		},
 		{
 			"code": "ocn_quick_order",
-			"url": "https://github.com/ruOpenCart/ocn-quick-order/releases/download/v1.0.2/ocn_quick_order.ocmod.zip",
-			"version": "1.0.2",
-			"sha256": "fbca99157aa0ecaa584afa06d76f03132e5cb892878151ef30eaaded63d6ee07",
+			"url": "https://github.com/ruOpenCart/ocn-quick-order/releases/download/v1.6.0/ocn_quick_order.ocmod.zip",
+			"version": "1.6.0",
+			"sha256": "7c3f4827c29f30d90684159f8cce9fbcaea98cfe3d6f3da44ab0bb929bc7a3d6",
 			"preinstall": true,
 			"choice": {
 				"group": "storefront",
@@ -701,9 +701,9 @@
 		},
 		{
 			"code": "ocn_theme_ai_simple",
-			"url": "https://github.com/ruOpenCart/theme-ai-simple/releases/download/v1.2.0/ocn_theme_ai_simple.ocmod.zip",
-			"version": "1.2.0",
-			"sha256": "1af41ecc8cc0ba44f416fa8850c1973b440b96a2b0a3ef8db4218fe4bd3113cf",
+			"url": "https://github.com/ruOpenCart/theme-ai-simple/releases/download/v1.3.1/ocn_theme_ai_simple.ocmod.zip",
+			"version": "1.3.1",
+			"sha256": "971a86fb45d8eff2b497a4a1ce839773261bc20aab8fa9a839654652002e4a3c",
 			"preinstall": true,
 			"enable": {
 				"type": "theme",

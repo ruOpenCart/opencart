@@ -40,11 +40,35 @@ if ($options['help']) {
 }
 
 $config = readReleaseConfig($reDir . '/release.json');
+if ($options['preview-updater']) {
+    if (!$options['allow-dirty'] || $options['no-check'] || $options['local-ocn'] || $options['prepare-updater']) {
+        fail('Use --preview-updater with --allow-dirty and checks enabled');
+    }
+    foreach ($config['packages'] as &$item) {
+        if ($item['code'] !== 'ocn_updater') continue;
+        unset($item['url'], $item['sha256'], $item['version']);
+        $item['source'] = 'ocn/updater';
+        $item['zip'] = 'ocn/updater/dist/ocn_updater.ocmod.zip';
+        if (!is_file($root . '/' . $item['zip'])) fail('Build the Updater ZIP first');
+        $item['local_hash'] = hash_file('sha256', $root . '/' . $item['zip']);
+    }
+    unset($item);
+    $options['no-package-build'] = true;
+}
 if ($options['prepare-updater'] && $options['local-ocn']) fail('Для подготовки Updater не нужен --local-ocn');
 if ($options['local-ocn'] || $options['prepare-updater']) {
 	if (!$options['allow-dirty'] || $options['no-check']) fail('Локальная сборка требует --allow-dirty и включённых проверок');
 	require_once __DIR__ . '/local-packages.php';
-	$config = localPackages($config, $options['prepare-updater']);
+	if ($options['prepare-updater']) {
+        $config['packages'] = array_values(array_filter($config['packages'], static fn($p) => $p['code'] === 'ocn_admin'));
+        if (count($config['packages']) !== 1) fail('Missing Admin');
+        // The RE2 bridge preserves its original Admin, independently of fresh installs.
+        $config['packages'][0]['version'] = '1.1.0';
+        $config['packages'][0]['url'] = 'https://github.com/ruOpenCart/ocn-admin/releases/download/v1.1.0/ocn_admin.ocmod.zip';
+        $config['packages'][0]['sha256'] = 'b996dd23171ab22587e222d6b41391b21fe26887231a90d31d03bd5c7a58c4c0';
+    } else {
+        $config = localPackages($config);
+    }
 	$options['no-package-build'] = true;
 }
 
@@ -72,7 +96,7 @@ if ($dirty) {
 }
 
 $buildDir = $reDir . '/build';
-$staging = $buildDir . ($options['prepare-updater'] ? '/updater-base' : ($options['local-ocn'] ? '/staging-local' : '/staging'));
+$staging = $buildDir . ($options['prepare-updater'] ? '/updater-base' : ($options['preview-updater'] ? '/staging-preview' : ($options['local-ocn'] ? '/staging-local' : '/staging')));
 $distDir = $reDir . '/dist';
 
 removeTree($staging);
@@ -149,7 +173,7 @@ writeFile($staging . '/upload/install/ocn_packages.php', "<?php\n// Russian Edit
 writeIntegrityManifest($staging . '/upload', $version);
 
 if ($options['prepare-updater']) {
-	fwrite(STDOUT, "Основа Updater (ядро HEAD и локальный Admin): $staging/upload\n");
+	fwrite(STDOUT, "Основа Updater (ядро HEAD и Admin 1.1.0 из RE2): $staging/upload\n");
 	exit(0);
 }
 
@@ -169,10 +193,11 @@ if (!$options['no-check']) {
 }
 
 // 5. Архив.
-$zipPath = $distDir . '/' . $config['name'] . '-' . $version . ($options['local-ocn'] ? '-local.zip' : '.zip');
+$zipPath = $distDir . '/' . $config['name'] . '-' . $version . ($options['preview-updater'] ? '-preview.zip' : ($options['local-ocn'] ? '-local.zip' : '.zip'));
 $temporary = $zipPath . '.' . bin2hex(random_bytes(8)) . '.zip';
 register_shutdown_function(static function () use ($temporary): void {
 	if (is_file($temporary)) unlink($temporary);
+	if (is_file($temporary . '.sha256')) unlink($temporary . '.sha256');
 });
 $entries = writeZipFromDir($staging, $temporary, $commitTime);
 if (!$options['no-check']) {
@@ -182,11 +207,15 @@ if (!$options['no-check']) {
 		fail('Проверка итогового ZIP: ' . $error->getMessage());
 	}
 }
-if (!rename($temporary, $zipPath)) fail('Не удалось заменить ' . $zipPath);
+try {
+	$digest = replaceReArchive($temporary, $zipPath);
+} catch (Throwable $error) {
+	fail($error->getMessage());
+}
 
 fwrite(STDOUT, PHP_EOL . 'Архив: ' . $zipPath . PHP_EOL);
 fwrite(STDOUT, 'Файлов: ' . $entries . ', размер: ' . round(filesize($zipPath) / 1048576, 1) . ' МБ' . PHP_EOL);
-fwrite(STDOUT, 'SHA-256: ' . hash_file('sha256', $zipPath) . PHP_EOL);
+fwrite(STDOUT, 'SHA-256: ' . $digest . PHP_EOL);
 
 if ($dirty) {
 	fwrite(STDOUT, 'Тестовая сборка. До выпуска устраните расхождения:' . PHP_EOL . '  ' . implode(PHP_EOL . '  ', $dirty) . PHP_EOL);
@@ -367,7 +396,8 @@ function helpText(): string {
   --no-package-build  не запускать build.php пакетов без tree, взять готовые zip из их dist/
   --no-check          не проверять результат
   --local-ocn         только с --allow-dirty, проверить и взять ZIP всех пакетов из dist, результат в *-local.zip
-  --prepare-updater   с --allow-dirty, только ядро и локальный Admin в build/updater-base/upload
+  --preview-updater   с --allow-dirty, заменить только Updater локальным ZIP для проверки перехода
+  --prepare-updater   с --allow-dirty, только ядро и Admin из release.json в build/updater-base/upload
 
 Результат: ocn/re/dist/opencart-<версия>.zip, распакованная копия — ocn/re/build/staging/.
 
@@ -376,10 +406,10 @@ TXT;
 
 /**
  * @param list<string> $args
- * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool,local-ocn:bool,prepare-updater:bool}
+ * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool,local-ocn:bool,prepare-updater:bool,preview-updater:bool}
  */
 function parseBuildOptions(array $args): array {
-	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false, 'local-ocn' => false, 'prepare-updater' => false];
+	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false, 'local-ocn' => false, 'prepare-updater' => false, 'preview-updater' => false];
 
 	foreach ($args as $arg) {
 		$key = ltrim($arg, '-');
