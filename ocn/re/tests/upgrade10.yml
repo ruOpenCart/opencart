@@ -1,0 +1,46 @@
+services:
+  db:
+    image: ${RE10_DB:?}
+    tmpfs: [/var/lib/mysql]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${RE6_SECRET:?}
+      MYSQL_DATABASE: opencart
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent 2>/dev/null || healthcheck.sh --connect --innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 50
+  shop:
+    image: ${RE10_PHP:?}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../dist/opencart-4.1.0.4.RE1.zip:/input/re1.zip:ro
+      - ../dist/opencart-4.1.0.4.RE2.zip:/input/re2.zip:ro
+      - ../build/packages/ocn_updater.ocmod.zip:/input/ocn_updater.ocmod.zip:ro
+      - ../build/packages/ocn_seo.ocmod.zip:/input/ocn_seo.ocmod.zip:ro
+      - ../build/packages/ocn_exchange.ocmod.zip:/input/exchange-1.2.0.zip:ro
+      - ../../exchange/dist/1.0.1/ocn_exchange.ocmod.zip:/input/exchange-1.0.1.zip:ro
+      - ../../exchange/dist/1.1.0/ocn_exchange.ocmod.zip:/input/exchange-1.1.0.zip:ro
+      - ./stable-upgrade.php:/input/library.php:ro
+      - ./upgrade10-transport.php:/input/transport.php:ro
+      - ./upgrade10.php:/input/test.php:ro
+    environment:
+      RE6_SECRET: ${RE6_SECRET:?}
+      STABLE_TEST: '1'
+    command:
+      - sh
+      - -ec
+      - |
+        php /input/test.php setup
+        unset RE6_SECRET
+        exec apache2-foreground
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit((int)!@fsockopen('127.0.0.1',80));"]
+      interval: 2s
+      timeout: 5s
+      retries: 70
+networks:
+  default:
+    internal: true
