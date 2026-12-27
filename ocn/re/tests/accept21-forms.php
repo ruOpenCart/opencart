@@ -75,18 +75,19 @@ try {
     $languages = array_column($db->query("SELECT language_id FROM {$p}language")->fetch_all(),0);
     $category = (int)$db->query("SELECT category_id FROM {$p}category WHERE status=1 ORDER BY category_id LIMIT 1")->fetch_row()[0];
     [$product,$image] = $db->query("SELECT product_id,image FROM {$p}product WHERE product_id=43 AND status=1 AND image<>''")->fetch_row();
-    $rows = $db->query("SELECT extension,type,code FROM {$p}extension WHERE extension IN
-        (SELECT code FROM {$p}extension_install WHERE version='1.0.1')")->fetch_all(MYSQLI_ASSOC);
+    $rows = $db->query("SELECT e.extension,e.type,e.code,i.version FROM {$p}extension e
+        JOIN {$p}extension_install i ON i.code=e.extension
+        WHERE e.extension <> 'ocn_updater' AND i.version IN ('1.0.1','1.0.2')")->fetch_all(MYSQLI_ASSOC);
     check(count($rows) === 21,'Expected 21 packages, got ' . count($rows));
     $failed = [];
-    foreach ($rows as ['extension'=>$code, 'type'=>$type, 'code'=>$name]) {
+    foreach ($rows as ['extension'=>$code, 'type'=>$type, 'code'=>$name, 'version'=>$version]) {
         $route = "extension/$code/$type/$name";
         $multi = in_array($name,['wall','popular','slider','benefits','collections','footer','promotions'],true);
         $module = $multi ? (int)($db->query("SELECT module_id FROM {$p}module WHERE name IN ('Accept21-$name-ru-ru','Accept21-$name-en-gb') LIMIT 1")->fetch_row()[0] ?? 0) : 0;
         foreach (['ru-ru'=>'Автор не несёт никакой ответственности','en-gb'=>'The author accepts no liability whatsoever'] as $lang=>$risk) {
             try {
                 $html = httpEditor($route,$lang,$module);
-                check(str_contains($html,$risk) && str_contains($html,'OCN Kit') && str_contains($html,'1.0.1'), 'Locale or version');
+                check(str_contains($html,$risk) && str_contains($html,'OCN Kit') && str_contains($html,$version), 'Locale or version');
                 $post = fields($html);
                 $post['close'] = '0';
                 if ($multi) {

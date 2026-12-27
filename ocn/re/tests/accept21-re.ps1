@@ -1,12 +1,12 @@
 #Requires -Version 7.4
 # Isolated RE2 acceptance. With -InspectSeconds, place inspection-finished in the printed project to finish early.
-param([switch]$AI, [ValidateRange(0,3600)][int]$InspectSeconds=0)
+param([switch]$AI, [switch]$CheckLogs, [ValidateRange(0,3600)][int]$InspectSeconds=0,
+    [string]$Archive='ocn/re/dist/opencart-4.1.0.4.RE2-local.zip')
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $project = 're-accept21-' + [guid]::NewGuid().ToString('N').Substring(0,10)
 $label = "label=com.docker.compose.project=$project"
-$archive = 'ocn/re/dist/opencart-4.1.0.4.RE2-local.zip'
 $port = if ($AI) {4422} else {4420}
 $dc = @('compose','-p',$project,'-f','ocn/re/install-test/compose.yml')
 Push-Location "$PSScriptRoot/../../.."
@@ -36,6 +36,9 @@ try {
         foreach ($test in 'accept21-forms','accept21-front') {
             docker cp "ocn/re/tests/$test.php" "${project}-web-1:/tmp/$test.php"
             docker exec --user www-data -e APP_PORT=$port -e AI_SIMPLE=$([int]$AI.IsPresent) "$project-web-1" php "/tmp/$test.php"
+        }
+        if ($CheckLogs) {
+            node ocn/re/tests/diagnostics.cjs $port
         }
     } finally {
         docker @dc down -v
