@@ -1,0 +1,12 @@
+services:
+  db:
+    extends: {file: hosting.yml, service: db}
+    mem_limit: 384m
+  nginx:
+    extends: {file: hosting.yml, service: nginx}
+    mem_limit: 384m
+    ports: !override ["127.0.0.1:4460:80"]
+  ols:
+    extends: {file: hosting.yml, service: ols}
+    mem_limit: 512m
+    ports: !override ["127.0.0.1:4461:8088"]
