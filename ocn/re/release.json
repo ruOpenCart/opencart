@@ -420,9 +420,9 @@
 		},
 		{
 			"code": "ocn_updater",
-			"url": "https://github.com/ruOpenCart/ocn-updater/releases/download/v1.0.1/ocn_updater.ocmod.zip",
-			"version": "1.0.1",
-			"sha256": "f6984093089455d19e2cddf0d78dfc37d1a0b72f5d979ec4307c8622b29e8ae8",
+			"url": "https://github.com/ruOpenCart/ocn-updater/releases/download/v1.0.2/ocn_updater.ocmod.zip",
+			"version": "1.0.2",
+			"sha256": "04577218d70745fc18c86f0b9952e89a2f8c1011324f8d69a2f0050b00dc5668",
 			"preinstall": true,
 			"choice": {
 				"group": "core",

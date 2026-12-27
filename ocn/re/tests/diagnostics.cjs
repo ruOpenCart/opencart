@@ -44,7 +44,7 @@ async function inspect() {
         assert(!text.includes(token) && !/localhost|127\.0\.0\.1|user_token|\/var\//.test(text))
         const report = JSON.parse(text)
         assert.equal(report.versions.re, '4.1.0.4.RE2')
-        assert.equal(report.versions.updater, '1.0.1')
+        assert.equal(report.versions.updater, require('../release.json').packages.find(p => p.code === 'ocn_updater').version)
         assert.equal(report.versions.kit, '0.2.0')
         for (const rows of [report.history, report.errors]) assert(Array.isArray(rows) && rows.length <= 50)
         assert(await section.evaluate(el => el.scrollWidth <= el.clientWidth + 2), 'Monitoring panel overflow')
