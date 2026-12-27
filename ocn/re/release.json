@@ -378,9 +378,9 @@
 		},
 		{
 			"code": "ocn_backup",
-			"url": "https://github.com/ruOpenCart/ocn-backup/releases/download/v1.1.0/ocn_backup.ocmod.zip",
-			"version": "1.1.0",
-			"sha256": "3972d063cea784acdd463702ee5b8ace45c92fa9bb90b4cf71c74cfd19bdf859",
+			"url": "https://github.com/ruOpenCart/ocn-backup/releases/download/v1.2.0/ocn_backup.ocmod.zip",
+			"version": "1.2.0",
+			"sha256": "f0a0304d147db0f9a34eb9b199c67c0309f416af027cd110ab9bbbbf50b48a84",
 			"preinstall": true,
 			"choice": {
 				"group": "services",
@@ -701,9 +701,9 @@
 		},
 		{
 			"code": "ocn_theme_ai_simple",
-			"url": "https://github.com/ruOpenCart/theme-ai-simple/releases/download/v1.1.0/ocn_theme_ai_simple.ocmod.zip",
-			"version": "1.1.0",
-			"sha256": "426e6b1637c15ca86fce3f66f813624634609c14e66c8a4f0e8d49da1654ed8f",
+			"url": "https://github.com/ruOpenCart/theme-ai-simple/releases/download/v1.2.0/ocn_theme_ai_simple.ocmod.zip",
+			"version": "1.2.0",
+			"sha256": "1af41ecc8cc0ba44f416fa8850c1973b440b96a2b0a3ef8db4218fe4bd3113cf",
 			"preinstall": true,
 			"enable": {
 				"type": "theme",
