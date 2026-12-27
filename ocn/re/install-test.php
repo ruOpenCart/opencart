@@ -347,7 +347,7 @@ try {
 				$errors[] = 'тема магазина не basic';
 			}
 		} else {
-			$chosen = checkChoice($dc, $target, $base, $jar, $options, $errors);
+			$chosen = checkChoice($dc, $target, $base, $jar, $options, $errors, $installed);
 			$sql = "SELECT code, extension, status FROM oc_language;"
 				. " SELECT `key`, value FROM oc_setting WHERE `key` IN ('config_language_catalog','config_language_admin','config_country_id','config_zone_id','config_currency','config_timezone','config_seo_url');"
 				. " SELECT i.code, i.version, i.status, COUNT(p.path) AS paths FROM oc_extension_install i LEFT JOIN oc_extension_path p ON p.extension_install_id = i.extension_install_id GROUP BY i.extension_install_id;"
@@ -893,8 +893,9 @@ function installPackage(string $base, string $jar, string $token, array $dc, arr
  * @param list<string> $dc
  * @param list<string> $errors
  * @return list<string> коды установленных пакетов
+ * @param list<array{code:string,types:list<string>}> $extra Установлены явно через --package или --theme-zip.
  */
-function checkChoice(array $dc, string $target, string $base, string $jar, array $options, array &$errors): array {
+function checkChoice(array $dc, string $target, string $base, string $jar, array $options, array &$errors, array $extra): array {
 	$packages = require $target . '/upload/install/ocn_packages.php';
 	$codes = array_column($packages, 'code');
 	$list = static fn(string $value, array $default): array => match ($value) {
@@ -1023,6 +1024,15 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 			}
 		}
 
+		foreach ($extra as $package) {
+			if (!str_starts_with($package['code'], 'ocn_')) continue;
+			foreach ($package['types'] as $route) {
+				if (!str_starts_with($route, 'language/')) {
+					$wanted[] = $package['code'] . '/' . $route;
+				}
+			}
+		}
+		$wanted = array_unique($wanted);
 		sort($extensions);
 		sort($wanted);
 
