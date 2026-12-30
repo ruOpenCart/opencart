@@ -9,6 +9,8 @@ namespace Opencart\Catalog\Model\Tool;
  */
 class Image extends \Opencart\System\Engine\Model {
 	private bool $varies = false;
+	private static array $pending = [];
+	private static bool $rendering = false;
 
 	/**
 	 * Resize
@@ -35,6 +37,24 @@ class Image extends \Opencart\System\Engine\Model {
 		$image_new = 'cache/' . oc_substr($filename, 0, oc_strrpos($filename, '.')) . '-' . (int)$width . 'x' . (int)$height . '.' . $extension;
 
 		if (!is_file(DIR_IMAGE . $image_new) || (filemtime(DIR_IMAGE . $image_old) > filemtime(DIR_IMAGE . $image_new))) {
+			if (!self::$rendering && $this->config->get('re_tools_defer') && str_starts_with($image_old, 'catalog/') && !str_contains($image_old, '..') && in_array(strtolower($extension), ['jpg', 'jpeg', 'png', 'webp', 'gif'], true) && count(self::$pending) < 12) {
+				if (!self::$pending) {
+					register_shutdown_function(function (): void {
+						self::$rendering = true;
+						foreach (self::$pending as $args) {
+							try {
+								$this->resize(...$args);
+							} catch (\Throwable $e) {
+								$this->log->write('RE deferred thumbnail failed');
+							}
+						}
+					});
+				}
+
+				self::$pending[$image_new] = [$filename, $width, $height, $default];
+				return $this->config->get('config_url') . 'image/' . implode('/', array_map('rawurlencode', explode('/', $image_old)));
+			}
+
 			$info = getimagesize(DIR_IMAGE . $image_old);
 
 			if ($info === false) {

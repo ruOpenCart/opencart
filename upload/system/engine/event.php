@@ -69,7 +69,13 @@ class Event {
 	public function trigger(string $event, array $args = []) {
 		foreach ($this->data as $value) {
 			if (preg_match('/^' . str_replace(['\*', '\?'], ['.*', '.'], preg_quote($value['trigger'], '/')) . '/', $event)) {
+				$db = $this->registry->get('db');
+				$start = $db instanceof \Opencart\System\Library\DB && $db->profiling() ? hrtime(true) : 0;
 				$value['action']->execute($this->registry, $args);
+
+				if ($start) {
+					$db->profile('Event ' . $value['action']->getId(), $start);
+				}
 			}
 		}
 

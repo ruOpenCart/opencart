@@ -1638,7 +1638,10 @@ INSERT INTO `oc_information` (`information_id`, `sort_order`, `status`)
 VALUES (1, 3, 1),
        (2, 1, 1),
        (3, 4, 1),
-       (4, 2, 1);
+       (4, 2, 1),
+       (5, 5, 1),
+       (6, 6, 1),
+       (7, 7, 1);
 
 -----------------------------------------------------------
 
@@ -1648,9 +1651,12 @@ VALUES (1, 3, 1),
 
 INSERT INTO `oc_information_description` (`information_id`, `language_id`, `title`, `description`, `meta_title`, `meta_description`, `meta_keyword`)
 VALUES (1, 1, 'About Us', '&lt;p&gt;\r\n	About Us&lt;/p&gt;\r\n', 'About Us', '', ''),
-       (2, 1, 'Terms &amp; Conditions', '&lt;p&gt;\r\n	Terms &amp;amp; Conditions&lt;/p&gt;\r\n', 'Terms &amp; Conditions', '', ''),
-       (3, 1, 'Privacy Policy', '&lt;p&gt;\r\n	Privacy Policy&lt;/p&gt;\r\n', 'Privacy Policy', '', ''),
-       (4, 1, 'Delivery Information', '&lt;p&gt;\r\n	Delivery Information&lt;/p&gt;\r\n', 'Delivery Information', '', '');
+       (2, 1, 'User Agreement', '&lt;p&gt;&lt;em&gt;Template. Replace placeholders and have the text reviewed by a lawyer before publication. Remove this note.&lt;/em&gt;&lt;/p&gt;&lt;p&gt;Effective [publication date].&lt;/p&gt;&lt;h3&gt;1. General terms&lt;/h3&gt;&lt;p&gt;This agreement governs your use of [website], operated by [seller], tax ID [INN], registration number [OGRN/OGRNIP]. By using the site you accept these terms. The Public Offer governs purchases and the Privacy Policy governs personal data.&lt;/p&gt;&lt;h3&gt;2. Account&lt;/h3&gt;&lt;p&gt;You may register to order goods. Provide accurate details, keep your password safe and take responsibility for activity on your account. Contact [email] to delete your account.&lt;/p&gt;&lt;h3&gt;3. Using the site&lt;/h3&gt;&lt;p&gt;You may browse the catalogue, place orders, submit reviews and contact us. Do not disrupt the site, try to access other accounts or post material that violates the law or third-party rights.&lt;/p&gt;&lt;h3&gt;4. Reviews&lt;/h3&gt;&lt;p&gt;We check reviews before publication and may reject or remove offensive, promotional or irrelevant content and external links. By submitting a review you allow us to publish it on the site with the name you provide, without payment.&lt;/p&gt;&lt;h3&gt;5. Intellectual property&lt;/h3&gt;&lt;p&gt;We own or have permission to use the text, images and design. Obtain permission from the rights holder before copying them.&lt;/p&gt;&lt;h3&gt;6. Responsibility&lt;/h3&gt;&lt;p&gt;We aim to keep the site available but cannot guarantee uninterrupted service. Product information is for reference. The Public Offer sets out the terms of purchase.&lt;/p&gt;&lt;h3&gt;7. Changes&lt;/h3&gt;&lt;p&gt;We may amend this agreement. Changes apply from publication. Contact [email] with questions.&lt;/p&gt;', 'User Agreement', '', ''),
+       (3, 1, 'Privacy Policy', '&lt;p&gt;&lt;em&gt;Template. Replace placeholders and have the text reviewed by a lawyer before publication. Remove this note.&lt;/em&gt;&lt;/p&gt;&lt;p&gt;Effective [publication date].&lt;/p&gt;&lt;h3&gt;1. General terms&lt;/h3&gt;&lt;p&gt;This policy describes how [website] processes and protects personal data under Russian Federal Law No. 152-FZ of 27 July 2006. The operator is [seller], tax ID [INN], registration number [OGRN/OGRNIP], [address], [email], [phone]. We publish the policy on the site and may update it with effect from publication.&lt;/p&gt;&lt;h3&gt;2. Personal data&lt;/h3&gt;&lt;p&gt;We process data provided by customers and visitors. This includes names, email addresses, phone numbers, delivery addresses, orders, enquiries, IP addresses, browser details and cookies. We do not process special categories or biometric data.&lt;/p&gt;&lt;h3&gt;3. Purposes and grounds&lt;/h3&gt;&lt;p&gt;With consent, we use names, email and phone numbers for registration, names, email and message text to answer enquiries, the supplied name to publish reviews, and IP addresses, browser details and cookies to run the site and analyse visits. We use contact, delivery and order details to process orders, payments, deliveries, returns and status messages under the contract and with consent.&lt;/p&gt;&lt;h3&gt;4. Processing and retention&lt;/h3&gt;&lt;p&gt;Processing may be automated or manual. It includes collection, recording, organisation, accumulation, storage, correction, retrieval, use, transfer, access, blocking, deletion and destruction. We use databases in Russia to record, organise, accumulate, store, update and retrieve data of Russian citizens. For orders we share data with delivery and payment providers [list]. Cross-border transfers [none or specify countries].&lt;/p&gt;&lt;p&gt;We retain data until the purpose is fulfilled, consent is withdrawn or the statutory or contractual retention period ends, up to [period]. We then destroy or anonymise the data within 30 days and document the action.&lt;/p&gt;&lt;h3&gt;5. Cookies&lt;/h3&gt;&lt;p&gt;The cart and sign-in require cookies. Analytics [providers] requires visitor consent. Blocking cookies in your browser can disable features. See Cookie Policy for details and durations.&lt;/p&gt;&lt;h3&gt;6. Your rights&lt;/h3&gt;&lt;p&gt;You may request information, correction, blocking or destruction of incomplete, outdated, inaccurate, unlawfully obtained or unnecessary data and withdraw consent. Contact [email] or [postal address]. You may complain to Roskomnadzor or a court.&lt;/p&gt;&lt;h3&gt;7. Security&lt;/h3&gt;&lt;p&gt;We take organisational and technical measures to prevent unauthorised access, loss, alteration or disclosure. Contact [email] about personal data.&lt;/p&gt;', 'Privacy Policy', '', ''),
+       (4, 1, 'Delivery and Payment', '&lt;p&gt;Delivery and Payment&lt;/p&gt;', 'Delivery and Payment', '', ''),
+       (5, 1, 'Consent to Personal Data Processing', '&lt;p&gt;&lt;em&gt;Template. Replace placeholders and have the text reviewed by a lawyer before publication. Remove this note.&lt;/em&gt;&lt;/p&gt;&lt;p&gt;By checking the consent box at [website], I freely consent in my own interest to processing by [seller], tax ID [INN], registration number [OGRN/OGRNIP], [address].&lt;/p&gt;&lt;h3&gt;1. Purposes&lt;/h3&gt;&lt;p&gt;Registration and account management, order processing, payment, delivery, returns, status updates, responses to enquiries and publication of product reviews with my supplied name.&lt;/p&gt;&lt;h3&gt;2. Data&lt;/h3&gt;&lt;p&gt;First and last names, email address, telephone number, delivery address, order and enquiry details, IP address and browser information on form submission.&lt;/p&gt;&lt;h3&gt;3. Processing&lt;/h3&gt;&lt;p&gt;Manual and automated collection, recording, organisation, accumulation, storage, correction, retrieval, use, transfer, access, blocking, deletion and destruction. For fulfilment my data may be shared with delivery and payment providers [list or link]. Data is stored and processed in databases in Russia.&lt;/p&gt;&lt;h3&gt;4. Duration and withdrawal&lt;/h3&gt;&lt;p&gt;Consent lasts until the purposes are fulfilled or I withdraw it, up to [period] from the date of consent. I may withdraw it in writing at [postal address] or [email]. The operator will stop processing and destroy data within the time limits in Article 21 of Federal Law No. 152-FZ of 27 July 2006 unless otherwise provided by law. The Privacy Policy on this site explains processing in detail.&lt;/p&gt;', 'Consent to Personal Data Processing', '', ''),
+       (6, 1, 'Public Offer', '&lt;p&gt;&lt;em&gt;Template. Replace placeholders and have the text reviewed by a lawyer before publication. Remove this note.&lt;/em&gt;&lt;/p&gt;&lt;p&gt;Effective [publication date].&lt;/p&gt;&lt;h3&gt;1. General terms&lt;/h3&gt;&lt;p&gt;[seller], tax ID [INN], registration number [OGRN/OGRNIP], [address], offers individuals a distance retail sale agreement for personal use. The agreement is governed by the Russian Civil Code, the Russian Consumer Protection Law and the retail rules approved by Government Resolution No. 2463 of 31 December 2020.&lt;/p&gt;&lt;h3&gt;2. Acceptance&lt;/h3&gt;&lt;p&gt;You accept this offer by placing an order at [website] and ticking the agreement box. The contract takes effect when you receive confirmation by email or phone.&lt;/p&gt;&lt;h3&gt;3. Goods and prices&lt;/h3&gt;&lt;p&gt;See the product page for details, availability and price in roubles [VAT included or exempt]. We may change prices before you order. The price of an order already placed stays the same.&lt;/p&gt;&lt;h3&gt;4. Payment&lt;/h3&gt;&lt;p&gt;Choose from [payment methods] at checkout. Online payments generate an electronic receipt.&lt;/p&gt;&lt;h3&gt;5. Delivery&lt;/h3&gt;&lt;p&gt;See Delivery and Payment and checkout for options, times and costs. Risk of accidental loss passes on handover to you or your designated recipient.&lt;/p&gt;&lt;h3&gt;6. Returns and exchanges&lt;/h3&gt;&lt;p&gt;You may refuse goods of satisfactory quality before handover or within seven days afterwards. If written return instructions and deadlines were not provided at delivery, the period is three months from handover. Keep the goods in saleable condition with their properties intact and retain proof of purchase. Statutory exclusions and individually made goods usable only by you are excluded.&lt;/p&gt;&lt;p&gt;We refund returned goods within ten days of the request, less our return delivery costs. Claims about defective goods follow the Consumer Protection Law. Use the return form or email [email].&lt;/p&gt;&lt;h3&gt;7. Personal data&lt;/h3&gt;&lt;p&gt;We process your data to fulfil the contract under the Privacy Policy published on this site.&lt;/p&gt;&lt;h3&gt;8. Seller&lt;/h3&gt;&lt;p&gt;[seller], tax ID [INN], registration number [OGRN/OGRNIP], [address], [email], [phone].&lt;/p&gt;', 'Public Offer', '', ''),
+       (7, 1, 'Cookie Policy', '&lt;p&gt;&lt;em&gt;Template. Replace placeholders and have the text reviewed by a lawyer before publication. Remove this note.&lt;/em&gt;&lt;/p&gt;&lt;p&gt;Cookies are small files saved by your browser when you use [website].&lt;/p&gt;&lt;h3&gt;Essential cookies&lt;/h3&gt;&lt;p&gt;The cart, sign-in and checkout use OCSESSID (one day). Currency selection uses currency (30 days). The policy cookie stores your choice for one year. The tracking cookie records affiliate referrals until you close the browser.&lt;/p&gt;&lt;h3&gt;Analytics&lt;/h3&gt;&lt;p&gt;Analytics services [providers] load only if you accept all cookies. They set cookies lasting up to one year and receive visit details. Choosing essential cookies only disables analytics.&lt;/p&gt;&lt;h3&gt;Changing your choice&lt;/h3&gt;&lt;p&gt;&lt;a href=&quot;index.php?route=extension/ocn_privacy/other/cookie.reset&quot;&gt;Change cookie preferences&lt;/a&gt; to reopen the banner. You can delete or block cookies in your browser, but the cart and sign-in may stop working. See the Privacy Policy for details.&lt;/p&gt;', 'Cookie Policy', '', '');
 
 -----------------------------------------------------------
 
@@ -1662,7 +1668,10 @@ INSERT INTO `oc_information_to_store` (`information_id`, `store_id`)
 VALUES (1, 0),
        (2, 0),
        (3, 0),
-       (4, 0);
+       (4, 0),
+       (5, 0),
+       (6, 0),
+       (7, 0);
 
 -----------------------------------------------------------
 
@@ -1899,7 +1908,9 @@ VALUES (2, 1, 'Processing'),
        (1, 1, 'Pending'),
        (16, 1, 'Voided'),
        (15, 1, 'Processed'),
-       (14, 1, 'Expired');
+       (14, 1, 'Expired'),
+       (17, 1, 'Paid'),
+       (18, 1, 'Delivered');
 
 -----------------------------------------------------------
 
@@ -2558,6 +2569,9 @@ VALUES (0, 1, 'product_id', '47', 'hp-lp3065', 1),
        (0, 1, 'information_id', '2', 'terms', 0),
        (0, 1, 'information_id', '4', 'delivery', 0),
        (0, 1, 'information_id', '3', 'privacy', 0),
+       (0, 1, 'information_id', '5', 'consent', 0),
+       (0, 1, 'information_id', '6', 'offer', 0),
+       (0, 1, 'information_id', '7', 'cookies', 0),
        (0, 1, 'language', 'en-gb', 'en-gb', -2),
        (0, 1, 'route', 'information/information.info', 'info', 0),
        (0, 1, 'route', 'information/information', 'information', -1),
@@ -2566,7 +2580,21 @@ VALUES (0, 1, 'product_id', '47', 'hp-lp3065', 1),
        (0, 1, 'route', 'product/manufacturer', 'brands', -1),
        (0, 1, 'route', 'product/manufacturer.info', 'brand', -2),
        (0, 1, 'route', 'cms/blog', 'blog', -1),
-       (0, 1, 'route', 'cms/blog.info', 'article', -1);
+       (0, 1, 'route', 'cms/blog.info', 'article', -1),
+       (0, 1, 'route', 'checkout/cart', 'cart', -1),
+       (0, 1, 'route', 'checkout/checkout', 'checkout', -1),
+       (0, 1, 'route', 'checkout/success', 'checkout-success', -1),
+       (0, 1, 'route', 'account/login', 'login', -1),
+       (0, 1, 'route', 'account/register', 'register', -1),
+       (0, 1, 'route', 'account/account', 'account', -1),
+       (0, 1, 'route', 'account/forgotten', 'forgotten', -1),
+       (0, 1, 'route', 'account/wishlist', 'wishlist', -1),
+       (0, 1, 'route', 'account/order', 'orders', -1),
+       (0, 1, 'route', 'product/search', 'search', -1),
+       (0, 1, 'route', 'product/special', 'specials', -1),
+       (0, 1, 'route', 'product/compare', 'compare', -1),
+       (0, 1, 'route', 'information/contact', 'contact', -1),
+       (0, 1, 'route', 'information/sitemap', 'sitemap', -1);
 
 -----------------------------------------------------------
 

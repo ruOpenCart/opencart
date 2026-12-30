@@ -66,6 +66,10 @@ class Step3 extends \Opencart\System\Engine\Controller {
 
 		// Russian Edition: countries and demo data
 		$data['text_store'] = $this->language->get('text_store');
+		foreach (['entry_region', 'text_region_auto', 'help_region', 'entry_primary_language', 'entry_bilingual', 'help_bilingual'] as $key) {
+			$data[$key] = $this->language->get($key);
+		}
+
 		$data['entry_countries'] = $this->language->get('entry_countries');
 		$data['entry_demo'] = $this->language->get('entry_demo');
 		$data['help_demo'] = $this->language->get('help_demo');
@@ -139,6 +143,11 @@ class Step3 extends \Opencart\System\Engine\Controller {
 		$this->load->language('install/step_3');
 
 		$json = [];
+		require_once DIR_APPLICATION . 'ocn_install.php';
+
+		if (!ocn_install_valid_languages($this->request->post, $this->config->get('language_code'))) {
+			$json['error']['warning'] = $this->language->get('error_store_language');
+		}
 
 		if (!$this->request->post['db_hostname']) {
 			$json['error']['db_hostname'] = $this->language->get('error_db_hostname');

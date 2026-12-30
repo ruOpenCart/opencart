@@ -91,7 +91,9 @@ class Install extends \Opencart\System\Engine\Model {
 		}
 		*/
 		// Data
-		$lines = file(DIR_APPLICATION . 'opencart-' . $this->config->get('language_code') . '.sql', FILE_IGNORE_NEW_LINES);
+		require_once DIR_APPLICATION . 'ocn_install.php';
+		$primary = $data['primary_language'] ?? $this->config->get('language_code');
+		$lines = file(DIR_APPLICATION . 'opencart-' . $primary . '.sql', FILE_IGNORE_NEW_LINES);
 
 		if ($lines) {
 			$sql = '';
@@ -124,8 +126,8 @@ class Install extends \Opencart\System\Engine\Model {
 		$db->query("DELETE FROM `" . $data['db_prefix'] . "user` WHERE `user_id` = '1'");
 		$db->query("INSERT INTO `" . $data['db_prefix'] . "user` SET `user_id` = '1', `user_group_id` = '1', `username` = '" . $db->escape($data['username']) . "', `password` = '" . $db->escape(password_hash(html_entity_decode($data['password'], ENT_QUOTES, 'UTF-8'), PASSWORD_DEFAULT)) . "', `firstname` = 'John', `lastname` = 'Doe', `email` = '" . $db->escape($data['email']) . "', `status` = '1', `date_added` = NOW()");
 
-		$db->query("UPDATE `" . $data['db_prefix'] . "setting` SET `code` = 'config', `key` = 'config_language_catalog', `value` = '" . $db->escape($this->config->get('language_code')) . "' WHERE `key` = 'config_language_catalog'");
-		$db->query("UPDATE `" . $data['db_prefix'] . "setting` SET `code` = 'config', `key` = 'config_language_admin', `value` = '" . $db->escape($this->config->get('language_code')) . "' WHERE `key` = 'config_language_admin'");
+		$db->query("UPDATE `" . $data['db_prefix'] . "setting` SET `code` = 'config', `key` = 'config_language_catalog', `value` = '" . $db->escape($primary) . "' WHERE `key` = 'config_language_catalog'");
+		$db->query("UPDATE `" . $data['db_prefix'] . "setting` SET `code` = 'config', `key` = 'config_language_admin', `value` = '" . $db->escape($primary) . "' WHERE `key` = 'config_language_admin'");
 
 		$db->query("UPDATE `" . $data['db_prefix'] . "setting` SET `code` = 'config', `key` = 'config_email', `value` = '" . $db->escape($data['email']) . "' WHERE `key` = 'config_email'");
 
@@ -139,9 +141,7 @@ class Install extends \Opencart\System\Engine\Model {
 		// Set the current years prefix
 		$db->query("UPDATE `" . $data['db_prefix'] . "setting` SET `value` = 'INV-" . date('Y') . "-00' WHERE `key` = 'config_invoice_prefix'");
 
-		// Russian Edition: countries and demo data
-		require_once(DIR_APPLICATION . 'ocn_install.php');
-
-		ocn_install_apply($db, $data['db_prefix'], ocn_install_options($data, $this->config->get('language_code'), HTTP_OPENCART));
+		// Russian Edition: languages, countries and demo data
+		ocn_install_apply($db, $data['db_prefix'], ocn_install_options($data, $primary, HTTP_OPENCART));
 	}
 }

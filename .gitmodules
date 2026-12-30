@@ -154,3 +154,12 @@
 	path = ocn/timer
 	url = https://github.com/ruOpenCart/ocn-timer.git
 	branch = main
+[submodule "ocn/trash"]
+	path = ocn/trash
+	url = https://github.com/ruOpenCart/ocn-trash.git
+[submodule "ocn/activity"]
+	path = ocn/activity
+	url = https://github.com/ruOpenCart/ocn-activity.git
+[submodule "ocn/translate"]
+	path = ocn/translate
+	url = https://github.com/ruOpenCart/ocn-translate.git

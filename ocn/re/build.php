@@ -45,11 +45,11 @@ if ($options['preview-updater']) {
         fail('Use --preview-updater with --allow-dirty and checks enabled');
     }
     foreach ($config['packages'] as &$item) {
-        if ($item['code'] !== 'ocn_updater') continue;
+        if (!in_array($item['code'], ['ocn_admin','ocn_seo','ocn_updater'], true)) continue;
         unset($item['url'], $item['sha256'], $item['version']);
-        $item['source'] = 'ocn/updater';
-        $item['zip'] = 'ocn/updater/dist/ocn_updater.ocmod.zip';
-        if (!is_file($root . '/' . $item['zip'])) fail('Build the Updater ZIP first');
+        $item['source'] = 'ocn/' . substr($item['code'], 4);
+        $item['zip'] = $item['source'].'/dist/'.($item['code']==='ocn_updater' ? '1.3.0/' : '').$item['code'].'.ocmod.zip';
+        if (!is_file($root . '/' . $item['zip'])) fail('Missing preview package: ' . $item['zip']);
         $item['local_hash'] = hash_file('sha256', $root . '/' . $item['zip']);
     }
     unset($item);

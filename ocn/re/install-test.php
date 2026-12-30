@@ -2,7 +2,7 @@
 /**
  * Чистая установка в Docker и проверка, что магазин открывается.
  *
- * php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--countries=cis|ru|all] [--no-demo]
+ * php ocn/re/install-test.php [архив.zip] [--language=ru-ru] [--bilingual] [--countries=cis|ru|all] [--no-demo]
  *                             [--no-seo-url] [--port=4140] [--name=ocn-stand-<порт>] [--keep] [--web]
  *                             [--vanilla [--core=4.1.0.4]] [--package=<пакет>.ocmod.zip]...
  *                             [--theme-zip=<тема>.ocmod.zip --theme-code=<код>] [--enable]
@@ -71,6 +71,8 @@ $options = [
 foreach (array_slice($argv, 1) as $arg) {
 	if ($arg === '--keep') {
 		$options['keep'] = true;
+	} elseif ($arg === '--bilingual') {
+		$options['bilingual'] = true;
 	} elseif ($arg === '--web') {
 		$options['web'] = true;
 	} elseif ($arg === '--vanilla') {
@@ -278,6 +280,7 @@ $installed = [];
 try {
 	// Ядро RE принимает ещё страны, демо-данные и ЧПУ; апстримный установщик лишние ключи не читает.
 	$extra = $options['vanilla'] ? '' : ' --countries ' . $countries . ' --demo ' . ($options['demo'] ? '1' : '0') . ' --seo_url ' . ($options['seo_url'] ? '1' : '0')
+		. (!empty($options['bilingual']) ? ' --bilingual 1' : '')
 		. ($options['copy'] === '' ? '' : ' --copy ' . $options['copy']) . ($options['install'] === '' ? '' : ' --install ' . $options['install'])
 		. ($options['exclude_default'] === '' ? '' : ' --exclude_default ' . $options['exclude_default']);
 
@@ -1101,7 +1104,7 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 		}
 
 		$edition = readReVersion((string)file_get_contents($target . '/upload/system/startup.php'));
-		if (in_array($edition, ['4.1.0.4.RE2','4.1.0.4.RE3','4.1.0.4.RE4'], true)) {
+		if (in_array($edition, ['4.1.0.4.RE2','4.1.0.4.RE3','4.1.0.4.RE4','4.1.0.4.RE5'], true)) {
 			if (in_array('ocn_updater', $install, true)) {
 				[$status, $center] = httpSession($jar, $base . 'admin/index.php?route=extension/ocn_updater/other/updater&user_token=' . $token);
 				if ($status !== 200 || !str_contains($center, 'id="updater-state"') || !str_contains($center, 'id="updater-checks"')

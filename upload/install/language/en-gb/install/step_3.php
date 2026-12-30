@@ -1,4 +1,11 @@
 <?php
+$_['entry_region'] = 'Store region';
+$_['text_region_auto'] = 'Use default language settings';
+$_['help_region'] = 'The selected region is enabled in addition to the country list. Demo prices are not converted. Review prices, taxes, exchange rates and delivery methods before taking orders.';
+$_['entry_primary_language'] = 'Default storefront and admin language';
+$_['entry_bilingual'] = 'Install both languages (English and Russian)';
+$_['help_bilingual'] = 'Leave off to install only the default language. With both languages enabled, demo content and consent pages include translations. Replace the templates in both languages before launch.';
+$_['error_store_language'] = 'Check the store language selection.';
 // Heading
 $_['heading_title']          = 'Configuration';
 

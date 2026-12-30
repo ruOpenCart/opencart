@@ -8,7 +8,7 @@ if (version_compare(PHP_VERSION, '8.1', '<')) {
 }
 
 // Russian Edition build (ruOpenCart). Modules may check defined('OCN_RE_VERSION').
-define('OCN_RE_VERSION', '4.1.0.4.RE4');
+define('OCN_RE_VERSION', '4.1.0.4.RE5');
 
 if (!ini_get('date.timezone')) {
 	date_default_timezone_set('UTC');

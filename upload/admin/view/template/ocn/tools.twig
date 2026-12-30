@@ -1,0 +1,83 @@
+{{ header }}{{ column_left }}
+<div id="content">
+ <div class="page-header"><div class="container-fluid"><h1>{{ heading_title }}</h1></div></div>
+ <div class="container-fluid" id="re-tools">
+ {% if failed %}<div class="alert alert-danger">{{ error_action }}</div>{% endif %}
+ <div class="row g-3">
+ <div class="col-lg-6"><section class="card card-body">
+ <h2 class="h5">{{ text_cache }}</h2>
+ {% for group in groups %}
+ <form method="post" action="{{ action }}" class="d-flex align-items-center gap-2 border-bottom py-1">
+ <span class="me-auto">{{ group.name|e }} · {{ group.count }} · {{ group.kb }} KB</span>
+ {% if modify %}<input type="hidden" name="group" value="{{ group.name|e }}"><button class="btn btn-outline-danger btn-sm" name="op" value="clear">{{ text_clear }}</button>{% endif %}
+ </form>{% else %}—{% endfor %}
+ {% if modify %}
+ <form method="post" action="{{ action }}" id="re-jobs" class="mt-3">
+ <label><input type="checkbox" name="defer" value="1" {% if defer %}checked{% endif %}> {{ text_defer }}</label>
+ <button name="op" value="defer" class="btn btn-primary btn-sm">{{ button_save }}</button>
+ <p class="form-text">{{ help_images }}</p>
+ <button type="button" class="btn btn-outline-primary" id="re-images">{{ text_images }}</button>
+ <button type="button" class="btn btn-outline-primary" id="re-warm">{{ text_warm }}</button>
+ <button type="button" class="btn btn-outline-secondary" id="re-stop" disabled>{{ text_stop }}</button>
+ <output class="d-block mt-2" aria-live="polite"></output>
+ </form>{% endif %}</section>
+ <section class="card card-body mt-3"><h2 class="h5">Cron</h2>
+ {% for item in cron %}<div class="d-flex justify-content-between"><span>{{ item.code|e }} · {{ item.cycle|e }}</span><time>{{ item.date_modified|e }}</time></div>{% endfor %}</section>
+ </div>
+ <div class="col-lg-6"><section class="card card-body">
+ <h2 class="h5">{{ text_developer }}</h2><p>{{ help_profiler }}</p>
+ {% if modify %}<form method="post" action="{{ action }}"><button class="btn btn-primary" name="op" value="{{ active ? 'stop' : 'profile' }}">{{ active ? text_stop : text_start }}</button></form>{% endif %}
+ {% for name, rows in profiles %}<h3 class="h6 mt-3">{{ name|e }}</h3>
+ <table class="table table-sm"><thead><tr><th>SQL / Event</th><th>×</th><th>ms</th></tr></thead><tbody>
+ {% for label, stats in rows %}<tr><td class="text-break">{{ label|e }}</td><td>{{ stats[0] }}</td><td>{{ (stats[1] / 1000000)|round(2) }}</td></tr>{% endfor %}
+ </tbody></table>{% endfor %}</section>
+ {% if modify %}<section class="card card-body mt-3">
+ <h2 class="h5">{{ text_domain }}</h2><p>{{ help_domain }}</p>
+ <form method="post" action="{{ action }}">
+ <p>{{ store|e }}</p>
+ <input class="form-control mb-3" name="target" type="url" placeholder="https://example.com/" aria-label="{{ text_domain }}" required value="{{ target|e }}" {% if changes %}readonly{% endif %}>
+ {% if changes %}{% for table,stat in changes %}<p>{{ table }} · {{ stat.total }}</p>{% endfor %}
+ <label class="alert alert-warning"><input required type="checkbox" name="confirm" value="1"> {{ text_confirm }}</label>
+ <button class="btn btn-danger" name="op" value="move">{{ text_apply }}</button><a href="{{ action }}" class="btn btn-light">{{ button_cancel }}</a>
+ {% else %}<button class="btn btn-outline-primary" name="op" value="preview">{{ text_preview }}</button>{% endif %}
+ </form></section>{% endif %}</div>
+ </div>
+ <p class="text-muted mt-3">{{ text_notice }}</p></div>
+</div>
+{% if modify %}
+<script>
+(() => {
+ const f=document.getElementById('re-jobs'), stop=f.querySelector('#re-stop'), out=f.querySelector('output');
+ const jobs=f.querySelectorAll('#re-warm,#re-images');
+ let cancel=false;
+ stop.onclick=()=>{cancel=true};
+ for (const b of jobs) b.onclick=async()=>{
+  jobs.forEach(j=>j.disabled=true);stop.disabled=false;cancel=false;
+  try {
+   if (b.id==='re-images') {
+    let cursor=0;
+    while (!cancel) {
+     const response=await fetch(f.action,{method:'POST',body:new URLSearchParams({op:'images',cursor})});
+     const data=await response.json();
+     if (!data.done && !(data.cursor>cursor)) throw Error();
+     cursor=data.cursor;out.value='ID '+cursor;
+     if (data.done) break;
+    }
+   } else {
+    const root=new URL('{{ store|escape("js") }}');
+    if (root.origin!==location.origin) throw Error();
+    for (const [i,path] of ['','product/special','product/manufacturer','information/sitemap'].entries()){
+     if(cancel)break;
+     const url=new URL('index.php',root);if(path)url.searchParams.set('route',path);
+     const response=await fetch(url,{mode:'same-origin',credentials:'omit',referrerPolicy:'no-referrer'});
+     if(!response.ok)throw Error();out.value=(i+1)+'/4';
+    }
+   }
+   out.value+=(cancel?' ⏸':' ✓');
+  } catch {out.value='{{ error_action|escape("js") }}'}
+  finally {jobs.forEach(j=>j.disabled=false);stop.disabled=true}
+ };
+})();
+</script>
+{% endif %}
+{{ footer }}

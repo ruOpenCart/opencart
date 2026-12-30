@@ -11,6 +11,8 @@
 //                               --password    password
 //                               --http_server http://localhost/opencart/
 //                               --language    ru-ru
+//                               --region      auto, ru, de or us
+//                               --bilingual   1 (install ru-ru and en-gb, using --language as the default)
 //                               --db_driver   mysqli
 //                               --db_hostname localhost
 //                               --db_username root
@@ -208,6 +210,10 @@ class CliInstall extends \Opencart\System\Engine\Controller {
 
 		// Russian Edition: OCN packages to copy and install
 		require_once(DIR_APPLICATION . 'ocn_install.php');
+
+		if (isset($option['primary_language']) || !ocn_install_valid_languages($option, $option['language'])) {
+			return "ERROR: Use --language ru-ru or en-gb with optional --bilingual 1 and --region auto|ru|de|us.\n";
+		}
 
 		if (isset($option['exclude_default'])) {
 			$excluded = array_map('trim', explode(',', $option['exclude_default']));

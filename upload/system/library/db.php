@@ -15,6 +15,36 @@ namespace Opencart\System\Library;
  * @package Opencart\System\Library
  */
 class DB {
+	private bool $profiling = false;
+	private array $timings = [];
+
+	public function profile(string $name, int $start): void {
+		if (!$this->profiling || count($this->timings) > 300) {
+			return;
+		}
+
+		$this->timings[$name] ??= [0, 0];
+		$this->timings[$name][0]++;
+		$this->timings[$name][1] += hrtime(true) - $start;
+	}
+
+	public function profiling(): bool {
+		return $this->profiling;
+	}
+
+	private function startProfile(): void {
+		if (!defined('DIR_CACHE') || !is_file(DIR_CACHE . 're5.timer') || filemtime(DIR_CACHE . 're5.timer') < time() - 300) {
+			return;
+		}
+
+		$this->profiling = true;
+		register_shutdown_function(function (): void {
+			uasort($this->timings, static fn($a, $b) => $b[1] <=> $a[1]);
+			$file = DIR_CACHE . 're5.profile.' . (defined('DIR_CATALOG') ? 'admin' : 'catalog');
+			file_put_contents($file, json_encode(array_slice($this->timings, 0, 40)), LOCK_EX);
+		});
+	}
+
 	/**
 	 * @var object
 	 */
@@ -37,6 +67,7 @@ class DB {
 		$class = 'Opencart\System\Library\DB\\' . $adaptor;
 
 		if (class_exists($class)) {
+			$this->startProfile();
 			$this->adaptor = new $class($hostname, $username, $password, $database, $port, $ssl_key, $ssl_cert, $ssl_ca);
 		} else {
 			throw new \Exception('Error: Could not load database adaptor ' . $adaptor . '!');
@@ -51,7 +82,19 @@ class DB {
 	 * @return mixed
 	 */
 	public function query(string $sql) {
-		return $this->adaptor->query($sql);
+		if (!$this->profiling) {
+			return $this->adaptor->query($sql);
+		}
+
+		$start = hrtime(true);
+		try {
+			return $this->adaptor->query($sql);
+		} finally {
+			// Store only the verb and table. Never store query parameters.
+			preg_match('/^\s*(SELECT|INSERT|UPDATE|DELETE|REPLACE)\b/i', $sql, $op);
+			preg_match('/\b(?:FROM|INTO|UPDATE)\s+`?([a-z0-9_]{1,64})`?/i', $sql, $table);
+			$this->profile('SQL ' . strtoupper($op[1] ?? 'other') . ' ' . ($table[1] ?? ''), $start);
+		}
 	}
 
 	/**

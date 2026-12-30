@@ -1,0 +1,19 @@
+<?php
+$_['text_notice'] = 'You use this software at your own risk. The author accepts no liability whatsoever.';
+$_['text_confirm'] = 'I tested this on a staging store, saved an independent copy of files and database and understand the risk of data loss.';
+$_['error_action'] = 'Action failed. Check permissions, parameters and current data.';
+$_['text_preview'] = 'Preview';
+$_['text_apply'] = 'Apply';
+$_['heading_title'] = 'RE tools';
+$_['text_cache'] = 'File cache';
+$_['text_clear'] = 'Clear';
+$_['text_defer'] = 'Defer thumbnail generation';
+$_['help_images'] = 'The first view uses original images. Up to 12 thumbnails are generated at request shutdown. Keep the page open to rebuild main images in batches of 10 products.';
+$_['text_images'] = 'Rebuild thumbnails';
+$_['text_warm'] = 'Warm cache';
+$_['text_stop'] = 'Stop';
+$_['text_developer'] = 'Developer profiler';
+$_['help_profiler'] = 'Latest storefront and admin request. Counts and total time exclude SQL parameters. Recording across requests stops after 5 minutes.';
+$_['text_start'] = 'Enable for 5 minutes';
+$_['text_domain'] = 'Move to a new URL';
+$_['help_domain'] = 'Replaces exact URLs including the trailing slash in product, category, information and article descriptions and store URLs across all languages and stores. Move files and database, edit both config.php files, DNS and TLS separately. Old links may stop working.';

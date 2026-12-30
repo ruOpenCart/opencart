@@ -53,7 +53,7 @@ const OCN_INSTALL_DEMO_TABLES = [
  * @param array<string, mixed> $input
  * @param string               $http_server store URL, used for RewriteBase in .htaccess
  *
- * @return array{countries: string, demo: bool, seo_url: bool, base: string, packages: array<string, array{copy: bool, install: bool}>, exclude_default: string[]}
+ * @return array{primary: string, bilingual: bool, countries: string, demo: bool, seo_url: bool, base: string, packages: array<string, array{copy: bool, install: bool}>, exclude_default: string[]}
  */
 function ocn_install_options(array $input, string $language, string $http_server): array {
 	$countries = (string)($input['countries'] ?? '');
@@ -74,6 +74,9 @@ function ocn_install_options(array $input, string $language, string $http_server
 	}
 
 	return [
+		'primary'   => $language,
+		'region'    => $input['region'] ?? 'auto',
+		'bilingual' => ($input['bilingual'] ?? '0') === '1',
 		'countries' => $countries,
 		'demo'      => !isset($input['demo']) || (string)$input['demo'] !== '0',
 		'seo_url'   => isset($input['seo_url']) && (string)$input['seo_url'] === '1',
@@ -221,9 +224,14 @@ function ocn_install_htaccess(string $base): bool {
 }
 
 /**
- * @param array{countries: string, demo: bool, seo_url: bool, base: string, packages: array, exclude_default: string[]} $options
+ * @param array{primary: string, bilingual: bool, countries: string, demo: bool, seo_url: bool, base: string, packages: array, exclude_default: string[]} $options
  */
 function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, array $options): void {
+	if (!empty($options['bilingual'])) {
+		require_once __DIR__ . '/ocn_languages.php';
+		ocn_install_second_language($db, $prefix, $options['primary']);
+	}
+
 	// Run the index DDL before the RE settings and event writes.
 	require_once DIR_SYSTEM . 'library/re_index.php';
 	(new \Opencart\System\Library\ReIndex($db, $prefix))->set(true);
@@ -294,6 +302,36 @@ function ocn_install_apply(\Opencart\System\Library\DB $db, string $prefix, arra
 		$db->query("UPDATE `" . $prefix . "setting` SET `value` = '176' WHERE `store_id` = '0' AND `key` = 'config_country_id'");
 		$db->query("UPDATE `" . $prefix . "setting` SET `value` = '" . (int)($zone->row['zone_id'] ?? 0) . "' WHERE `store_id` = '0' AND `key` = 'config_zone_id'");
 	}
+
+	// Region is independent of the selected UI language. Keep demo prices nominal.
+	$profiles = [
+		'ru' => ['RU', 'RUB', 'Europe/Moscow', 1],
+		'de' => ['DE', 'EUR', 'Europe/Berlin', 1],
+		'us' => ['US', 'USD', 'America/New_York', 3]
+	];
+	if (isset($profiles[$options['region'] ?? 'auto'])) {
+		[$iso, $currency, $timezone, $unit] = $profiles[$options['region']];
+		$country = (int)$db->query("SELECT country_id FROM `{$prefix}country` WHERE iso_code_2='$iso'")->row['country_id'];
+		$rate = (float)$db->query("SELECT value FROM `{$prefix}currency` WHERE code='$currency'")->row['value'];
+		if (!$country || $rate <= 0) throw new \RuntimeException('Invalid regional seed');
+		$db->query("UPDATE `{$prefix}country` SET status=1 WHERE country_id=$country");
+		$db->query("UPDATE `{$prefix}currency` SET value=value/$rate, status=IF(code='$currency',1,0)");
+		$settings = [
+			'config_country_id'=>$country, 'config_zone_id'=>0, 'config_currency'=>$currency,
+			'config_timezone'=>$timezone, 'config_weight_class_id'=>$unit, 'config_length_class_id'=>$unit
+		];
+		foreach ($settings as $key=>$value) {
+			$db->query("UPDATE `{$prefix}setting` SET value='$value' WHERE `key`='$key' AND store_id=0");
+		}
+	}
+
+	// The maintenance panel is restricted to administrators on fresh installs.
+	$group = $db->query("SELECT permission FROM `{$prefix}user_group` WHERE user_group_id = 1")->row;
+	$rights = json_decode($group['permission'], true, 512, JSON_THROW_ON_ERROR);
+	foreach (['access', 'modify'] as $scope) {
+		$rights[$scope][] = 'ocn/tools';
+	}
+	$db->query("UPDATE `{$prefix}user_group` SET permission = '" . $db->escape(json_encode($rights, JSON_THROW_ON_ERROR)) . "' WHERE user_group_id = 1");
 
 	// Demo catalogue
 	if (!$options['demo']) {
@@ -451,4 +489,14 @@ function ocn_install_package_remove(\Opencart\System\Library\DB $db, string $pre
 	$db->query("DELETE FROM `" . $prefix . "extension_path` WHERE `extension_install_id` = '" . $extension_install_id . "'");
 	$db->query("DELETE FROM `" . $prefix . "modification` WHERE `extension_install_id` = '" . $extension_install_id . "'");
 	$db->query("UPDATE `" . $prefix . "extension_install` SET `status` = '0' WHERE `extension_install_id` = '" . $extension_install_id . "'");
+}
+
+function ocn_install_valid_languages(array $input, string $default): bool {
+	$primary = $input['primary_language'] ?? $default;
+
+	return in_array($primary, ['ru-ru', 'en-gb'], true)
+		&& in_array($input['region'] ?? 'auto', ['auto','de','ru','us'], true)
+		&& in_array($input['bilingual'] ?? '0', ['0', '1'], true)
+		&& is_file(__DIR__ . '/opencart-' . $primary . '.sql')
+		&& (empty($input['bilingual']) || is_file(__DIR__ . '/opencart-' . ($primary === 'ru-ru' ? 'en-gb' : 'ru-ru') . '.sql'));
 }

@@ -725,6 +725,15 @@ class ColumnLeft extends \Opencart\System\Engine\Controller {
 			// Tools
 			$maintenance = [];
 
+			if ($this->user->hasPermission('access', 'ocn/tools')) {
+				$this->load->language('ocn/tools', 're_tools');
+				$maintenance[] = [
+					'name'     => $this->language->get('re_tools_heading_title'),
+					'href'     => $this->url->link('ocn/tools', 'user_token=' . $this->session->data['user_token']),
+					'children' => []
+				];
+			}
+
 			if ($this->user->hasPermission('access', 'tool/upgrade')) {
 				$maintenance[] = [
 					'name'     => $this->language->get('text_upgrade'),

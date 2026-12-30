@@ -127,6 +127,32 @@
       <div class="row">
         <div class="col-12 md:col-8">
           <div class="mb-4">
+            <label for="input-primary-language" class="form-label">{{ entry_primary_language }}</label>
+            <select name="primary_language" id="input-primary-language" class="form-control">
+              <option value="ru-ru"{% if language == 'ru-ru' %} selected{% endif %}>Русский</option>
+              <option value="en-gb"{% if language == 'en-gb' %} selected{% endif %}>English</option>
+            </select>
+          </div>
+          <div class="ocn-switch-field mb-4">
+            <span class="switch switch-lg">
+              <input type="checkbox" name="bilingual" id="input-bilingual" value="1" role="switch" aria-describedby="help-bilingual"/>
+            </span>
+            <div>
+              <label for="input-bilingual" class="form-label">{{ entry_bilingual }}</label>
+              <div id="help-bilingual" class="form-text">{{ help_bilingual }}</div>
+            </div>
+          </div>
+          <div class="mb-4">
+            <label for="input-region" class="form-label">{{ entry_region }}</label>
+            <select name="region" id="input-region" class="form-control" aria-describedby="help-region">
+              <option value="auto">{{ text_region_auto }}</option>
+              <option value="ru">Россия · RUB · Europe/Moscow · cm/kg</option>
+              <option value="de">Deutschland · EUR · Europe/Berlin · cm/kg</option>
+              <option value="us">United States · USD · America/New_York · in/lb</option>
+            </select>
+            <div class="form-text" id="help-region">{{ help_region }}</div>
+          </div>
+          <div class="mb-4">
             <label for="input-countries" class="form-label">{{ entry_countries }}</label>
             <select name="countries" id="input-countries" class="form-control">
               {% for item in countries %}
