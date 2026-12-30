@@ -48,19 +48,79 @@ class Cart {
 		$this->tax = $registry->get('tax');
 		$this->weight = $registry->get('weight');
 
-		// Remove all the expired carts for visitors who never registered
-		$this->db->query("DELETE FROM `" . DB_PREFIX . "cart` WHERE `store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `customer_id` = '0' AND `date_added` < DATE_SUB(NOW(), INTERVAL " . (int)$this->config->get('config_session_expire') . " SECOND)");
+		// Avoid a range DELETE (and its gap locks) on every storefront request.
+		$expired = "store_id = '" . (int)$this->config->get('config_store_id') . "' AND customer_id = 0 AND date_added < DATE_SUB(NOW(), INTERVAL " . (int)$this->config->get('config_session_expire') . " SECOND)";
+		$rows = $this->db->query("SELECT cart_id FROM `" . DB_PREFIX . "cart` WHERE " . $expired . " ORDER BY cart_id LIMIT 100")->rows;
 
-		if ($this->customer->isLogged()) {
-			// We want to change the session ID on all the old items in the customers cart
-			$this->db->query("UPDATE `" . DB_PREFIX . "cart` SET `session_id` = '" . $this->db->escape($this->session->getId()) . "', `date_added` = NOW() WHERE `store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `customer_id` = '" . (int)$this->customer->getId() . "'");
-
-			// Once the customer is logged in we want to update the customers cart
-			$this->db->query("UPDATE `" . DB_PREFIX . "cart` SET `customer_id` = '" . (int)$this->customer->getId() . "', `date_added` = NOW() WHERE `store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `customer_id` = '0' AND `session_id` = '" . $this->db->escape($this->session->getId()) . "'");
+		if ($rows) {
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "cart` WHERE cart_id IN (" . implode(',', array_map('intval', array_column($rows, 'cart_id'))) . ") AND " . $expired);
 		}
 
-		// Populate the cart data
+		if ($this->customer->isLogged()) {
+			$this->mergeCart();
+		}
+
 		$this->data = $this->getProducts();
+	}
+
+	/**
+	 * Attach the guest cart once. Ordinary requests must not rewrite the
+	 * customer/session index. Keep saved line IDs and distinct customisations.
+	 */
+	private function mergeCart(): void {
+		$customer_id = (int)$this->customer->getId();
+		$session = $this->db->escape($this->session->getId());
+		$table = "`" . DB_PREFIX . "cart`";
+		$where = "store_id = '" . (int)$this->config->get('config_store_id') . "' AND (customer_id = '" . $customer_id . "' OR (customer_id = 0 AND session_id = '" . $session . "'))";
+		$sql = "SELECT * FROM " . $table . " WHERE " . $where . " ORDER BY customer_id DESC, cart_id";
+		$seen = [];
+
+		foreach ($this->db->query($sql)->rows as $row) {
+			$key = $this->lineKey($row);
+
+			if (!$row['customer_id'] || $row['session_id'] !== $this->session->getId() || isset($seen[$key])) {
+				$this->attachLines($sql, $table, $customer_id, $session);
+
+				return;
+			}
+
+			$seen[$key] = true;
+		}
+	}
+
+	private function attachLines(string $sql, string $table, int $customer_id, string $session): void {
+		$this->db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+		$this->db->query("START TRANSACTION");
+
+		try {
+			// Serialize concurrent logins before reading the current quantities.
+			$this->db->query("SELECT customer_id FROM `" . DB_PREFIX . "customer` WHERE customer_id = '" . $customer_id . "' FOR UPDATE");
+			$lines = [];
+
+			foreach ($this->db->query($sql . " FOR UPDATE")->rows as $item) {
+				$lines[$this->lineKey($item)][] = $item;
+			}
+
+			foreach ($lines as $items) {
+				$id = (int)$items[0]['cart_id'];
+				$quantity = array_sum(array_column($items, 'quantity'));
+				$this->db->query("UPDATE " . $table . " SET customer_id = '" . $customer_id . "', session_id = '" . $session . "', quantity = '" . (int)$quantity . "', date_added = NOW() WHERE cart_id = '" . $id . "'");
+
+				foreach (array_slice($items, 1) as $duplicate) {
+					$this->db->query("DELETE FROM " . $table . " WHERE cart_id = '" . (int)$duplicate['cart_id'] . "'");
+				}
+			}
+
+			$this->db->query("COMMIT");
+		} catch (\Throwable $e) {
+			$this->db->query("ROLLBACK");
+
+			throw $e;
+		}
+	}
+
+	private function lineKey(array $item): string {
+		return serialize([$item['product_id'], $item['subscription_plan_id'], $item['option'], $item['override'], $item['price']]);
 	}
 
 	/**
@@ -323,12 +383,12 @@ class Cart {
 	 * $this->cart->add($product_id, $quantity, $option, $subscription_plan_id, $override);
 	 */
 	public function add(int $product_id, int $quantity = 1, array $option = [], int $subscription_plan_id = 0, array $override = []): void {
-		$query = $this->db->query("SELECT COUNT(*) AS `total` FROM `" . DB_PREFIX . "cart` WHERE `store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `customer_id` = '" . (int)$this->customer->getId() . "' AND `session_id` = '" . $this->db->escape($this->session->getId()) . "' AND `product_id` = '" . (int)$product_id . "' AND `subscription_plan_id` = '" . (int)$subscription_plan_id . "' AND `option` = '" . $this->db->escape(json_encode($option)) . "'");
+		$query = $this->db->query("SELECT `cart_id` FROM `" . DB_PREFIX . "cart` WHERE `store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `customer_id` = '" . (int)$this->customer->getId() . "' AND `session_id` = '" . $this->db->escape($this->session->getId()) . "' AND `product_id` = '" . (int)$product_id . "' AND `subscription_plan_id` = '" . (int)$subscription_plan_id . "' AND BINARY `option` = '" . $this->db->escape(json_encode($option)) . "' AND BINARY `override` = '" . $this->db->escape(json_encode($override)) . "' AND `price` IS NULL ORDER BY `cart_id` LIMIT 1");
 
-		if (!$query->row['total']) {
+		if (!$query->num_rows) {
 			$this->db->query("INSERT INTO `" . DB_PREFIX . "cart` SET `store_id` = '" . (int)$this->config->get('config_store_id') . "', `customer_id` = '" . (int)$this->customer->getId() . "', `session_id` = '" . $this->db->escape($this->session->getId()) . "', `product_id` = '" . (int)$product_id . "', `subscription_plan_id` = '" . (int)$subscription_plan_id . "', `option` = '" . $this->db->escape(json_encode($option)) . "', `quantity` = '" . (int)$quantity . "', `override` = '" . $this->db->escape(json_encode($override)) . "', `date_added` = NOW()");
 		} else {
-			$this->db->query("UPDATE `" . DB_PREFIX . "cart` SET `quantity` = (`quantity` + " . (int)$quantity . ") WHERE `store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `customer_id` = '" . (int)$this->customer->getId() . "' AND `session_id` = '" . $this->db->escape($this->session->getId()) . "' AND `product_id` = '" . (int)$product_id . "' AND `subscription_plan_id` = '" . (int)$subscription_plan_id . "' AND `option` = '" . $this->db->escape(json_encode($option)) . "'");
+			$this->db->query("UPDATE `" . DB_PREFIX . "cart` SET `quantity` = (`quantity` + " . (int)$quantity . ") WHERE `cart_id` = '" . (int)$query->row['cart_id'] . "'");
 		}
 
 		$this->data = [];

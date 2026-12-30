@@ -118,3 +118,39 @@
 	path = ocn/docs
 	url = https://github.com/ruOpenCart/opencart.name.git
 	branch = main
+[submodule "ocn/bundles"]
+	path = ocn/bundles
+	url = https://github.com/ruOpenCart/ocn-bundles.git
+	branch = main
+[submodule "ocn/gifts"]
+	path = ocn/gifts
+	url = https://github.com/ruOpenCart/ocn-gifts.git
+	branch = main
+[submodule "ocn/price_drop"]
+	path = ocn/price_drop
+	url = https://github.com/ruOpenCart/ocn-price-drop.git
+	branch = main
+[submodule "ocn/recent"]
+	path = ocn/recent
+	url = https://github.com/ruOpenCart/ocn-recent.git
+	branch = main
+[submodule "ocn/related"]
+	path = ocn/related
+	url = https://github.com/ruOpenCart/ocn-related.git
+	branch = main
+[submodule "ocn/callback"]
+	path = ocn/callback
+	url = https://github.com/ruOpenCart/ocn-callback.git
+	branch = main
+[submodule "ocn/contacts"]
+	path = ocn/contacts
+	url = https://github.com/ruOpenCart/ocn-contacts.git
+	branch = main
+[submodule "ocn/stories"]
+	path = ocn/stories
+	url = https://github.com/ruOpenCart/ocn-stories.git
+	branch = main
+[submodule "ocn/timer"]
+	path = ocn/timer
+	url = https://github.com/ruOpenCart/ocn-timer.git
+	branch = main

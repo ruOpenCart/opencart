@@ -531,3 +531,21 @@ footer h5 {
   font-size: 16px;
   color: #FFFFFF;
 }
+
+/* Let translated footer links set the actual footer height during checkout. */
+#container:has(#checkout-cart, #checkout-checkout) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin-bottom: 0;
+}
+
+#container:has(#checkout-cart, #checkout-checkout) > footer {
+  position: static;
+  margin-top: auto;
+}
+
+:is(#checkout-cart, #checkout-checkout) :is(#content, #column-left, #column-right) {
+  padding-bottom: 2rem;
+}

@@ -29,7 +29,7 @@ function verifyPackageSources(string $source, string $code, array $files, bool $
     }
     if ($code === 'ocn_updater') {
         // Exact contents depend on the committed core and the staged Admin ZIP (checked later).
-        foreach (['system/library/re_index.php', 'system/library/patch.php', 'system/library/patch3.php'] as $name) {
+        foreach (['system/library/re_index.php', 'system/library/patch.php', 'system/library/patch3.php', 'system/library/patch4.php'] as $name) {
             if (empty($files[$name])) throw new RuntimeException("Нет файла перехода: $name");
             unset($files[$name]);
         }
@@ -72,6 +72,20 @@ function updaterIntegrity(string $json): string {
 
 /** Reconstruct the reviewed patch as data. Never include PHP from an archive. */
 function verifyUpdaterBridge(string $upload, string $version): void {
+    if ($version === '4.1.0.4.RE4') {
+        require_once __DIR__.'/../updater/re4.php';
+        $base = __DIR__.'/dist/opencart-4.1.0.4.RE3.zip';
+        $patch = Re4Bridge::generate($base, $upload);
+        $expected = Re4Bridge::previousFiles($base);
+        $expected['system/library/patch4.php'] = "<?php\nreturn ".var_export($patch, true).";\n";
+        foreach ($expected as $path => $bytes) {
+            $file = "$upload/extension/ocn_updater/$path";
+            if (!is_file($file) || file_get_contents($file) !== $bytes) {
+                throw new RuntimeException("RE4 Updater mismatch: $path");
+            }
+        }
+        return;
+    }
     if ($version === '4.1.0.4.RE3') {
         require_once __DIR__.'/../updater/re3.php';
         $library = "$upload/extension/ocn_updater/system/library";

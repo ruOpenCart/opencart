@@ -1101,7 +1101,7 @@ function checkChoice(array $dc, string $target, string $base, string $jar, array
 		}
 
 		$edition = readReVersion((string)file_get_contents($target . '/upload/system/startup.php'));
-		if (in_array($edition, ['4.1.0.4.RE2','4.1.0.4.RE3'], true)) {
+		if (in_array($edition, ['4.1.0.4.RE2','4.1.0.4.RE3','4.1.0.4.RE4'], true)) {
 			if (in_array('ocn_updater', $install, true)) {
 				[$status, $center] = httpSession($jar, $base . 'admin/index.php?route=extension/ocn_updater/other/updater&user_token=' . $token);
 				if ($status !== 200 || !str_contains($center, 'id="updater-state"') || !str_contains($center, 'id="updater-checks"')
