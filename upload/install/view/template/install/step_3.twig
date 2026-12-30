@@ -216,7 +216,7 @@
                     <tr data-ocn-package>
                       <th scope="row" id="package-{{ package.code }}">
                         {{ package.title }}
-                        <span class="form-text">{% if package.available %}{{ package.help }}{% else %}{{ text_package_missing }}{% endif %}</span>
+                        <span class="form-text">{% if package.available %}{{ package.help }}{% else %}{{ package.unavailable_reason ?: text_package_missing }}{% endif %}</span>
                       </th>
                       <td><label><input type="checkbox" name="packages[{{ package.code }}][copy]" value="1" class="check" data-ocn-copy aria-label="{{ column_copy }}: {{ package.title }}"{% if package.available %} checked{% else %} disabled{% endif %}/><span class="ocn-package-action" aria-hidden="true">{{ column_copy }}</span></label></td>
                       <td><label><input type="checkbox" name="packages[{{ package.code }}][install]" value="1" class="check" data-ocn-install data-default="{{ package.default ? 1 : 0 }}" aria-label="{{ column_install }}: {{ package.title }}"{% if not package.available %} disabled{% elseif package.default %} checked{% endif %}/><span class="ocn-package-action" aria-hidden="true">{{ column_install }}</span></label></td>

@@ -113,6 +113,7 @@ class Step3 extends \Opencart\System\Engine\Controller {
 				'title'     => $package['title'][$language],
 				'help'      => $package['help'][$language],
 				'default'   => $package['default'],
+				'unavailable_reason' => $package['unavailable_reason'][$language] ?? '',
 				'available' => $package['available']
 			];
 		}

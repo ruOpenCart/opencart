@@ -40,15 +40,40 @@ if ($options['help']) {
 }
 
 $config = readReleaseConfig($reDir . '/release.json');
+$themeCandidate = (string)getenv('RE_PREVIEW_THEME_SHA256');
+$catalogCandidates = array_filter([
+    'ocn_admin' => (string)getenv('RE_PREVIEW_ADMIN_SHA256'),
+    'ocn_search' => (string)getenv('RE_PREVIEW_SEARCH_SHA256'),
+    'ocn_quick_order' => (string)getenv('RE_PREVIEW_QUICK_SHA256')
+], static fn(string $hash): bool => $hash !== '');
+foreach ($catalogCandidates as $hash) {
+    if (!$options['preview-updater'] || !preg_match('/^[a-f0-9]{64}$/D', $hash)) {
+        fail('Catalog candidates require SHA-256 and --preview-updater');
+    }
+}
+if ($themeCandidate !== '' && (!$options['preview-updater'] || !preg_match('/^[a-f0-9]{64}$/D', $themeCandidate))) {
+    fail('RE_PREVIEW_THEME_SHA256 requires a SHA-256 and --preview-updater');
+}
 if ($options['preview-updater']) {
     if (!$options['allow-dirty'] || $options['no-check'] || $options['local-ocn'] || $options['prepare-updater']) {
         fail('Use --preview-updater with --allow-dirty and checks enabled');
     }
     foreach ($config['packages'] as &$item) {
+        $candidate = $item['code'] === 'ocn_theme_ai_simple' ? $themeCandidate : ($catalogCandidates[$item['code']] ?? '');
+        if ($candidate !== '') {
+            unset($item['url'], $item['sha256'], $item['version']);
+            $item['source'] = $item['code'] === 'ocn_theme_ai_simple' ? 'ocn/theme' : 'ocn/' . substr($item['code'], 4);
+            $item['zip'] = 'ocn/re/build/candidates/' . $candidate . '.zip';
+            $item['local_hash'] = $candidate;
+            if (!is_file($root . '/' . $item['zip']) || hash_file('sha256', $root . '/' . $item['zip']) !== $candidate) {
+                fail('Missing or mismatched candidate: ' . $item['code']);
+            }
+            continue;
+        }
         if (!in_array($item['code'], ['ocn_admin','ocn_seo','ocn_updater'], true)) continue;
         unset($item['url'], $item['sha256'], $item['version']);
         $item['source'] = 'ocn/' . substr($item['code'], 4);
-        $item['zip'] = $item['source'].'/dist/'.($item['code']==='ocn_updater' ? '1.3.0/' : '').$item['code'].'.ocmod.zip';
+        $item['zip'] = $item['source'].'/dist/'.($item['code']==='ocn_updater' ? '1.4.0/' : '').$item['code'].'.ocmod.zip';
         if (!is_file($root . '/' . $item['zip'])) fail('Missing preview package: ' . $item['zip']);
         $item['local_hash'] = hash_file('sha256', $root . '/' . $item['zip']);
     }
@@ -96,7 +121,7 @@ if ($dirty) {
 }
 
 $buildDir = $reDir . '/build';
-$staging = $buildDir . ($options['prepare-updater'] ? '/updater-base' : ($options['preview-updater'] ? '/staging-preview' : ($options['local-ocn'] ? '/staging-local' : '/staging')));
+$staging = $buildDir . ($options['prepare-updater'] ? '/updater-base' : ($options['preview-updater'] ? '/staging-preview' : ($options['local-ocn'] ? '/staging-local' : '/staging'))) . $options['test-suffix'];
 $distDir = $reDir . '/dist';
 
 removeTree($staging);
@@ -138,7 +163,7 @@ foreach ($config['packages'] as $package) {
 
 	$target = $staging . '/upload/system/storage/marketplace/' . $package['code'] . '.ocmod.zip';
 
-	if (!copy($zip, $target)) {
+	if (!copy($zip, $target) || (isset($package['local_hash']) && hash_file('sha256', $target) !== $package['local_hash'])) {
 		fail('Не удалось скопировать ' . $zip);
 	}
 
@@ -193,7 +218,7 @@ if (!$options['no-check']) {
 }
 
 // 5. Архив.
-$zipPath = $distDir . '/' . $config['name'] . '-' . $version . ($options['preview-updater'] ? '-preview.zip' : ($options['local-ocn'] ? '-local.zip' : '.zip'));
+$zipPath = $distDir . '/' . $config['name'] . '-' . $version . ($options['preview-updater'] ? ($catalogCandidates ? '-preview-catalog' : ($themeCandidate !== '' ? '-preview-theme' : '-preview')) : ($options['local-ocn'] ? '-local' : '')) . $options['test-suffix'] . '.zip';
 $temporary = $zipPath . '.' . bin2hex(random_bytes(8)) . '.zip';
 register_shutdown_function(static function () use ($temporary): void {
 	if (is_file($temporary)) unlink($temporary);
@@ -396,8 +421,10 @@ function helpText(): string {
   --no-package-build  не запускать build.php пакетов без tree, взять готовые zip из их dist/
   --no-check          не проверять результат
   --local-ocn         только с --allow-dirty, проверить и взять ZIP всех пакетов из dist, результат в *-local.zip
-  --preview-updater   с --allow-dirty, заменить только Updater локальным ZIP для проверки перехода
+  --preview-updater   с --allow-dirty, локальные Admin, SEO и Updater. Для отдельной проверки темы задайте RE_PREVIEW_THEME_SHA256 и поместите ZIP в ocn/re/build/candidates/<sha256>.zip
+                      RE_PREVIEW_{ADMIN,SEARCH,QUICK}_SHA256 добавляют пакеты в отдельный архив preview-catalog
   --prepare-updater   с --allow-dirty, только ядро и Admin из release.json в build/updater-base/upload
+  --test-suffix=NAME  отдельные временные каталог и ZIP, требуется --allow-dirty
 
 Результат: ocn/re/dist/opencart-<версия>.zip, распакованная копия — ocn/re/build/staging/.
 
@@ -406,12 +433,16 @@ TXT;
 
 /**
  * @param list<string> $args
- * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool,local-ocn:bool,prepare-updater:bool,preview-updater:bool}
+ * @return array{help:bool,allow-dirty:bool,no-package-build:bool,no-check:bool,local-ocn:bool,prepare-updater:bool,preview-updater:bool,test-suffix:string}
  */
 function parseBuildOptions(array $args): array {
-	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false, 'local-ocn' => false, 'prepare-updater' => false, 'preview-updater' => false];
+	$options = ['help' => false, 'allow-dirty' => false, 'no-package-build' => false, 'no-check' => false, 'local-ocn' => false, 'prepare-updater' => false, 'preview-updater' => false, 'test-suffix' => ''];
 
 	foreach ($args as $arg) {
+		if (preg_match('/^--test-suffix=([a-z0-9][a-z0-9-]{0,31})$/D', $arg, $match)) {
+			$options['test-suffix'] = '-test-' . $match[1];
+			continue;
+		}
 		$key = ltrim($arg, '-');
 
 		if ($arg === '-h') {
@@ -425,6 +456,9 @@ function parseBuildOptions(array $args): array {
 		$options[$key] = true;
 	}
 
+	if ($options['test-suffix'] !== '' && (!$options['allow-dirty'] || $options['no-check'] || $options['prepare-updater'])) {
+		fail('--test-suffix requires --allow-dirty and checks, without --prepare-updater');
+	}
 	return $options;
 }
 

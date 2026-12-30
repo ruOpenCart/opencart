@@ -153,6 +153,13 @@ function runChecks(string $staging, array $config, string $version, $out, bool $
 		if ($package['code'] !== 'ocn_language_russian') {
 			$archive = new PharData($zip);
 			foreach (['LICENSE', 'LICENSE.ru.txt'] as $license) {
+				// The pinned Notifications beta includes the original GPL. RE already ships its Russian translation.
+				if ($license === 'LICENSE.ru.txt' && $package['code'] === 'ocn_notifications'
+					&& ($package['version'] ?? '') === '1.0.0-beta.2'
+					&& ($package['sha256'] ?? '') === '4bcd57d52b2ff418b361865279a605d487f85cc729e8c72d0b7fd5dc2e05d521'
+					&& is_file($upload . '/install/language/ru-ru/install/LICENSE.ru.txt')) {
+					continue;
+				}
 				if (!isset($archive['system/library/licenses/' . $license])) {
 					$errors[] = $package['code'] . ': отсутствует ' . $license;
 				}
@@ -168,7 +175,7 @@ function runChecks(string $staging, array $config, string $version, $out, bool $
 		}
 
 		if ($release && $package['code'] !== 'ocn_language_russian') {
-			if (!preg_match('/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?$/D', (string)($install['version'] ?? ''))) {
+			if (empty($package['prerelease']) && !preg_match('/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?$/D', (string)($install['version'] ?? ''))) {
 				$errors[] = $package['code'] . ': для выпуска нужна стабильная версия, сейчас ' . ($install['version'] ?? '?');
 			}
 			if (!isset($package['url'])) {
@@ -376,6 +383,12 @@ function readReleaseConfig(string $path): array {
 			if (!isset($package[$key]) || !is_string($package[$key]) || $package[$key] === '') {
 				fail('В release.json у пакета нет поля ' . $key);
 			}
+		}
+
+		if (isset($package['prerelease']) && ($package['prerelease'] !== true || !isset($package['url'])
+			|| !preg_match('/^\d+\.\d+\.\d+-(?:alpha|beta|rc)\.[1-9]\d*$/D', $package['version'] ?? '')
+			|| ($package['choice']['default'] ?? null) !== false || isset($package['enable']))) {
+			fail('Предварительный пакет ' . $package['code'] . ' должен быть доступен только по явному выбору.');
 		}
 
 		// Выбор в установщике: группа, расширение пакета, название и пояснение на языках установщика.

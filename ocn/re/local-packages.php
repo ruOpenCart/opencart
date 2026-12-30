@@ -19,12 +19,15 @@ function localPackages(array $config, bool $prepareUpdater = false): array {
     $expected = array_diff((new Github())->codes(), ['re']);
     // Backup uses its own Kit updater, including a running-job guard.
     $expected[] = 'ocn_backup';
-    $codes = array_column($config['packages'], 'code');
+    $stable = array_filter($config['packages'], static fn(array $package): bool => empty($package['prerelease']));
+    $codes = array_column($stable, 'code');
     if (count($expected) !== count($codes) || array_diff($expected, $codes)) fail('Список пакетов RE не совпадает с каталогом OCN Updater');
     if ($prepareUpdater) {
         $config['packages'] = array_values(array_filter($config['packages'], static fn(array $p): bool => $p['code'] === 'ocn_admin'));
     }
     foreach ($config['packages'] as &$package) {
+        // Explicitly selected betas are pinned to their verified public archive.
+        if (!empty($package['prerelease'])) continue;
         $code = $package['code'];
         $dir = match ($code) {
             'ocn_language_russian'=>'language', 'ocn_theme_ai_simple'=>'theme', default=>substr($code, 4)

@@ -16,11 +16,40 @@
  <label><input type="checkbox" name="defer" value="1" {% if defer %}checked{% endif %}> {{ text_defer }}</label>
  <button name="op" value="defer" class="btn btn-primary btn-sm">{{ button_save }}</button>
  <p class="form-text">{{ help_images }}</p>
- <button type="button" class="btn btn-outline-primary" id="re-images">{{ text_images }}</button>
- <button type="button" class="btn btn-outline-primary" id="re-warm">{{ text_warm }}</button>
- <button type="button" class="btn btn-outline-secondary" id="re-stop" disabled>{{ text_stop }}</button>
- <output class="d-block mt-2" aria-live="polite"></output>
+ <button name="op" value="images" class="btn btn-outline-primary" id="re-images">{{ text_images }}</button>
+ <button name="op" value="warm" class="btn btn-outline-primary" id="re-warm">{{ text_warm }}</button>
  </form>{% endif %}</section>
+ <section class="card card-body mt-3" id="re-queue">
+ <h2 class="h5">{{ text_queue }}</h2>
+ <p>{{ help_queue }}</p>
+ {% if can_cancel %}
+ <form method="post" action="{{ action }}" class="mb-3">
+ <label><input type="checkbox" name="enabled" value="1" {% if report %}checked{% endif %}> {{ text_report }}</label>
+ <button name="op" value="report" class="btn btn-outline-primary btn-sm">{{ button_save }}</button>
+ </form>{% endif %}
+ <select class="form-select mb-2" aria-label="{{ text_queue }}" onchange="for(const row of this.parentElement.querySelectorAll('[data-state]')) row.hidden=!!this.value && row.dataset.state!==this.value">
+ <option value="">{{ text_all }}</option>
+ {% for key in ['queued','running','paused','failed','cancelled','done'] %}<option value="{{ key }}">{{ states[key] }}</option>{% endfor %}
+ </select>
+ {% for job in jobs %}
+ <article class="border-top py-2" data-state="{{ job.state|e }}" data-job="{{ job.id }}">
+ <div><strong>#{{ job.id }} · {{ kinds[job.kind] }}</strong> · {{ states[job.state] }} · {{ job.processed }}/{{ job.total }}</div>
+ <small>{{ job.heartbeat|date('Y-m-d H:i:s') }} · {{ text_author }} #{{ job.author }}</small>
+ {% if job.stalled %}<div class="alert alert-warning">{{ text_stalled }}</div>{% endif %}
+ {% if job.errors %}<details><summary class="text-danger">{{ text_errors }} ({{ job.errors|length }})</summary>
+ {% for n,reason in job.errors %}<div>#{{ n }} · {{ reasons[reason] }}</div>{% endfor %}</details>{% endif %}
+ {% if modify %}<form method="post" action="{{ action }}" class="d-flex gap-2 flex-wrap">
+ <input type="hidden" name="id" value="{{ job.id }}">
+ {% if job.state in ['queued','running'] %}
+ <button class="btn btn-sm btn-primary" name="op" value="step">{{ text_step }}</button>
+ {% if can_cancel %}<button class="btn btn-sm btn-outline-secondary" name="op" value="pause">{{ text_pause }}</button>{% endif %}
+ {% elseif job.state == 'paused' %}<button class="btn btn-sm btn-primary" name="op" value="resume">{{ text_resume }}</button>
+ {% elseif job.state == 'failed' %}<button class="btn btn-sm btn-primary" name="op" value="retry">{{ text_retry }}</button>{% endif %}
+ {% if can_cancel and job.state in ['queued','running','paused'] %}<button class="btn btn-sm btn-outline-danger" name="op" value="cancel">{{ button_cancel }}</button>{% endif %}
+ </form>{% endif %}
+ </article>{% else %}—{% endfor %}
+ {% if modify and jobs %}<form method="post" action="{{ action }}"><button name="op" value="export" class="btn btn-outline-secondary btn-sm">{{ text_export }}</button></form>{% endif %}
+ </section>
  <section class="card card-body mt-3"><h2 class="h5">Cron</h2>
  {% for item in cron %}<div class="d-flex justify-content-between"><span>{{ item.code|e }} · {{ item.cycle|e }}</span><time>{{ item.date_modified|e }}</time></div>{% endfor %}</section>
  </div>
@@ -31,53 +60,26 @@
  <table class="table table-sm"><thead><tr><th>SQL / Event</th><th>×</th><th>ms</th></tr></thead><tbody>
  {% for label, stats in rows %}<tr><td class="text-break">{{ label|e }}</td><td>{{ stats[0] }}</td><td>{{ (stats[1] / 1000000)|round(2) }}</td></tr>{% endfor %}
  </tbody></table>{% endfor %}</section>
- {% if modify %}<section class="card card-body mt-3">
+ {% if can_domain %}<section class="card card-body mt-3">
  <h2 class="h5">{{ text_domain }}</h2><p>{{ help_domain }}</p>
  <form method="post" action="{{ action }}">
- <p>{{ store|e }}</p>
+ <p class="text-break">{{ store|e }}</p>
+ <ol>{% for step in migration_steps %}<li>{{ step }}</li>{% endfor %}</ol>
  <input class="form-control mb-3" name="target" type="url" placeholder="https://example.com/" aria-label="{{ text_domain }}" required value="{{ target|e }}" {% if changes %}readonly{% endif %}>
- {% if changes %}{% for table,stat in changes %}<p>{{ table }} · {{ stat.total }}</p>{% endfor %}
+ {% if not changes %}<label class="form-check mb-2"><input type="checkbox" class="form-check-input" name="connect" value="1"> {{ text_connect }}</label>{% endif %}
+ {% if connection %}<p class="alert {{ connection == 'ok' ? 'alert-success' : 'alert-warning' }}">{{ check_result[connection] }}</p>{% endif %}
+ {% if changes %}{% for table,stat in changes %}<p>{{ table }} · {{ stat.total }} {% if stat.total %} · ID {{ stat.example }}{% endif %}</p>{% endfor %}
  <label class="alert alert-warning"><input required type="checkbox" name="confirm" value="1"> {{ text_confirm }}</label>
  <button class="btn btn-danger" name="op" value="move">{{ text_apply }}</button><a href="{{ action }}" class="btn btn-light">{{ button_cancel }}</a>
  {% else %}<button class="btn btn-outline-primary" name="op" value="preview">{{ text_preview }}</button>{% endif %}
- </form></section>{% endif %}</div>
+ </form>
+ {% if skipped is not null %}<div class="alert alert-info">{{ text_skipped }} {{ skipped }}</div>{% endif %}
+ {% if undo_id %}<form method="post" action="{{ action }}" class="border-top mt-3 pt-3">
+ <input type="hidden" name="batch" value="{{ undo_id }}">
+ <p>{{ help_undo }}</p><label><input type="checkbox" name="confirm" value="1" required> {{ text_confirm }}</label>
+ <button name="op" value="undo" class="btn btn-outline-danger">{{ text_undo }}</button>
+ </form>{% endif %}</section>{% endif %}</div>
  </div>
  <p class="text-muted mt-3">{{ text_notice }}</p></div>
 </div>
-{% if modify %}
-<script>
-(() => {
- const f=document.getElementById('re-jobs'), stop=f.querySelector('#re-stop'), out=f.querySelector('output');
- const jobs=f.querySelectorAll('#re-warm,#re-images');
- let cancel=false;
- stop.onclick=()=>{cancel=true};
- for (const b of jobs) b.onclick=async()=>{
-  jobs.forEach(j=>j.disabled=true);stop.disabled=false;cancel=false;
-  try {
-   if (b.id==='re-images') {
-    let cursor=0;
-    while (!cancel) {
-     const response=await fetch(f.action,{method:'POST',body:new URLSearchParams({op:'images',cursor})});
-     const data=await response.json();
-     if (!data.done && !(data.cursor>cursor)) throw Error();
-     cursor=data.cursor;out.value='ID '+cursor;
-     if (data.done) break;
-    }
-   } else {
-    const root=new URL('{{ store|escape("js") }}');
-    if (root.origin!==location.origin) throw Error();
-    for (const [i,path] of ['','product/special','product/manufacturer','information/sitemap'].entries()){
-     if(cancel)break;
-     const url=new URL('index.php',root);if(path)url.searchParams.set('route',path);
-     const response=await fetch(url,{mode:'same-origin',credentials:'omit',referrerPolicy:'no-referrer'});
-     if(!response.ok)throw Error();out.value=(i+1)+'/4';
-    }
-   }
-   out.value+=(cancel?' ⏸':' ✓');
-  } catch {out.value='{{ error_action|escape("js") }}'}
-  finally {jobs.forEach(j=>j.disabled=false);stop.disabled=true}
- };
-})();
-</script>
-{% endif %}
 {{ footer }}

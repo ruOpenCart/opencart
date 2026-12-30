@@ -103,6 +103,19 @@ function ocn_install_packages(): array {
 		foreach (require(__DIR__ . '/ocn_packages.php') as $package) {
 			$package['available'] = is_file(DIR_OPENCART . 'extension/' . $package['code'] . '/install.json');
 
+			// The published beta.2 uses trait constants despite declaring PHP 8.1.
+			// Restrict only this package version, for both web and CLI selections.
+			if ($package['available'] && $package['code'] === 'ocn_notifications' && PHP_VERSION_ID < 80200) {
+				$meta = json_decode(file_get_contents(DIR_OPENCART . 'extension/ocn_notifications/install.json'), true);
+				if (($meta['version'] ?? '') === '1.0.0-beta.2') {
+					$package['available'] = false;
+					$package['unavailable_reason'] = [
+						'ru-ru' => 'Для Notifications 1.0.0-beta.2 требуется PHP 8.2 или новее.',
+						'en-gb' => 'Notifications 1.0.0-beta.2 requires PHP 8.2 or later.'
+					];
+				}
+			}
+
 			$packages[$package['code']] = $package;
 		}
 	}

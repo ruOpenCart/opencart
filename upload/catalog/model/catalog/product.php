@@ -97,6 +97,9 @@ class Product extends \Opencart\System\Engine\Model {
 	 * $products = $this->model_catalog_product->getProducts();
 	 */
 	public function getProducts(array $data = []): array {
+		foreach (['filter_search','filter_tag'] as $field) {
+			if (isset($data[$field])) $data[$field] = trim((string)$data[$field]);
+		}
 		$select = "SELECT DISTINCT *, `pd`.`name`, `p`.`image`, " . $this->statement['discount'] . ", " . $this->statement['special'] . ", " . $this->statement['reward'] . ", " . $this->statement['review'];
 		$sql = '';
 
@@ -124,7 +127,7 @@ class Product extends \Opencart\System\Engine\Model {
 			$sql .= " FROM `" . DB_PREFIX . "product_to_store` `p2s` LEFT JOIN `" . DB_PREFIX . "product` `p` ON (`p`.`product_id` = `p2s`.`product_id` AND `p`.`status` = '1' AND `p2s`.`store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `p`.`date_available` <= NOW())";
 		}
 
-		if (!empty($data['filter_search'])) {
+		if (($data['filter_search'] ?? '') !== '') {
 			$sql .= " LEFT JOIN `" . DB_PREFIX . "product_code` `pc` ON (`p`.`product_id` = `pc`.`product_id`)";
 		}
 
@@ -138,14 +141,14 @@ class Product extends \Opencart\System\Engine\Model {
 			}
 		}
 
-		if (!empty($data['filter_search']) || !empty($data['filter_tag'])) {
+		if (($data['filter_search'] ?? '') !== '' || ($data['filter_tag'] ?? '') !== '') {
 			$sql .= " AND (";
 
-			if (!empty($data['filter_search'])) {
+			if (($data['filter_search'] ?? '') !== '') {
 				$implode = [];
 
 				$words = explode(' ', trim(preg_replace('/\s+/', ' ', (string)$data['filter_search'])));
-				$words = array_filter($words);
+				$words = array_filter($words, 'strlen');
 
 				foreach ($words as $word) {
 					$implode[] = "`pd`.`name` LIKE '" . $this->db->escape('%' . $word . '%') . "'";
@@ -176,15 +179,15 @@ class Product extends \Opencart\System\Engine\Model {
 				}
 			}
 
-			if (!empty($data['filter_search']) && !empty($data['filter_tag'])) {
+			if (($data['filter_search'] ?? '') !== '' && ($data['filter_tag'] ?? '') !== '') {
 				$sql .= " OR ";
 			}
 
-			if (!empty($data['filter_tag'])) {
+			if (($data['filter_tag'] ?? '') !== '') {
 				$implode = [];
 
 				$words = explode(' ', trim(preg_replace('/\s+/', ' ', (string)$data['filter_tag'])));
-				$words = array_filter($words);
+				$words = array_filter($words, 'strlen');
 
 				foreach ($words as $word) {
 					$implode[] = "`pd`.`tag` LIKE '" . $this->db->escape('%' . $word . '%') . "'";
@@ -199,7 +202,7 @@ class Product extends \Opencart\System\Engine\Model {
 				}
 			}
 
-			if (!empty($data['filter_search'])) {
+			if (($data['filter_search'] ?? '') !== '') {
 				$sql .= " OR LCASE(`p`.`model`) = '" . $this->db->escape(oc_strtolower((string)$data['filter_search'])) . "' OR pc.`value` LIKE '" . $this->db->escape((string)$data['filter_search'] . '%') . "'";
 			}
 
@@ -255,7 +258,7 @@ class Product extends \Opencart\System\Engine\Model {
 
 			// GROUP BY in the ID subquery also collapses multiple matching product codes.
 			// Keep price ordering on the full query because it uses computed discounts.
-			$text = !empty($data['filter_search']) || !empty($data['filter_tag']);
+			$text = ($data['filter_search'] ?? '') !== '' || ($data['filter_tag'] ?? '') !== '';
 			$category = !empty($data['filter_category_id']);
 			if (defined('OCN_RE_VERSION') && (string)$this->config->get('re_catalog_fast') !== '0'
 				&& (($category && !$text && empty($data['filter_sub_category'])) || (!$category && $text))
@@ -266,7 +269,7 @@ class Product extends \Opencart\System\Engine\Model {
 
 				// Keep a single snapshot and the original SELECT * column order.
 				// The extra SELECT makes LIMIT legal inside IN on MySQL and MariaDB.
-				$page = "SELECT `p`.`product_id`" . $source . $sql . " LIMIT " . $start . "," . $limit;
+				$page = ($category ? "SELECT /*!80000 STRAIGHT_JOIN */ " : "SELECT ") . "`p`.`product_id`" . $source . $sql . " LIMIT " . $start . "," . $limit;
 				$source .= " AND `p`.`product_id` IN (SELECT `product_id` FROM (" . $page . ") AS `re_page`)";
 			} else {
 				$sql .= " LIMIT " . $start . "," . $limit;
@@ -306,6 +309,9 @@ class Product extends \Opencart\System\Engine\Model {
 	 * $product_total = $this->model_catalog_product->getTotalProducts();
 	 */
 	public function getTotalProducts(array $data = []): int {
+		foreach (['filter_search','filter_tag'] as $field) {
+			if (isset($data[$field])) $data[$field] = trim((string)$data[$field]);
+		}
 		$sql = "SELECT COUNT(DISTINCT `p`.`product_id`) AS `total`";
 
 		if (!empty($data['filter_category_id'])) {
@@ -314,10 +320,10 @@ class Product extends \Opencart\System\Engine\Model {
 			if (!empty($data['filter_sub_category'])) {
 				$sql .= " LEFT JOIN `" . DB_PREFIX . "category_path` `cp` ON (`cp`.`category_id` = `c2s`.`category_id` AND `c2s`.`store_id` = '" . (int)$this->config->get('config_store_id') . "') LEFT JOIN `" . DB_PREFIX . "product_to_category` `p2c` ON (`p2c`.`category_id` = `cp`.`category_id`)";
 			} else {
-				$sql .= " LEFT JOIN `" . DB_PREFIX . "product_to_category` `p2c` ON (`p2c`.`category_id` = `c2s`.`category_id`)";
+				$sql .= " LEFT JOIN `" . DB_PREFIX . "product_to_category` `p2c` ON (`p2c`.`category_id` = `c2s`.`category_id` AND `c2s`.`store_id` = '" . (int)$this->config->get('config_store_id') . "')";
 			}
 
-			$sql .= " INNER JOIN `" . DB_PREFIX . "product_to_store` `p2s` ON (`p2s`.`product_id` = `p2c`.`product_id`)";
+			$sql .= " INNER JOIN `" . DB_PREFIX . "product_to_store` `p2s` ON (`p2s`.`product_id` = `p2c`.`product_id` AND `p2s`.`store_id` = '" . (int)$this->config->get('config_store_id') . "')";
 
 			if (!empty($data['filter_filter'])) {
 				$filters = explode(',', $data['filter_filter']);
@@ -332,7 +338,7 @@ class Product extends \Opencart\System\Engine\Model {
 			$sql .= " FROM `" . DB_PREFIX . "product_to_store` `p2s` LEFT JOIN `" . DB_PREFIX . "product` `p` ON (`p`.`product_id` = `p2s`.`product_id` AND `p`.`status` = '1' AND `p2s`.`store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `p`.`date_available` <= NOW())";
 		}
 
-		if (!empty($data['filter_search'])) {
+		if (($data['filter_search'] ?? '') !== '') {
 			$sql .= " LEFT JOIN `" . DB_PREFIX . "product_code` `pc` ON (`p`.`product_id` = `pc`.`product_id`)";
 		}
 
@@ -346,14 +352,14 @@ class Product extends \Opencart\System\Engine\Model {
 			}
 		}
 
-		if (!empty($data['filter_search']) || !empty($data['filter_tag'])) {
+		if (($data['filter_search'] ?? '') !== '' || ($data['filter_tag'] ?? '') !== '') {
 			$sql .= " AND (";
 
-			if (!empty($data['filter_search'])) {
+			if (($data['filter_search'] ?? '') !== '') {
 				$implode = [];
 
 				$words = explode(' ', trim(preg_replace('/\s+/', ' ', (string)$data['filter_search'])));
-				$words = array_filter($words);
+				$words = array_filter($words, 'strlen');
 
 				foreach ($words as $word) {
 					$implode[] = "`pd`.`name` LIKE '" . $this->db->escape('%' . $word . '%') . "'";
@@ -384,15 +390,15 @@ class Product extends \Opencart\System\Engine\Model {
 				}
 			}
 
-			if (!empty($data['filter_search']) && !empty($data['filter_tag'])) {
+			if (($data['filter_search'] ?? '') !== '' && ($data['filter_tag'] ?? '') !== '') {
 				$sql .= " OR ";
 			}
 
-			if (!empty($data['filter_tag'])) {
+			if (($data['filter_tag'] ?? '') !== '') {
 				$implode = [];
 
 				$words = explode(' ', trim(preg_replace('/\s+/', ' ', (string)$data['filter_tag'])));
-				$words = array_filter($words);
+				$words = array_filter($words, 'strlen');
 
 				foreach ($words as $word) {
 					$implode[] = "`pd`.`tag` LIKE '" . $this->db->escape('%' . $word . '%') . "'";
@@ -407,7 +413,7 @@ class Product extends \Opencart\System\Engine\Model {
 				}
 			}
 
-			if (!empty($data['filter_search'])) {
+			if (($data['filter_search'] ?? '') !== '') {
 				$sql .= " OR LCASE(`p`.`model`) = '" . $this->db->escape(oc_strtolower((string)$data['filter_search'])) . "' OR `pc`.`value` LIKE '" . $this->db->escape((string)$data['filter_search'] . '%') . "'";
 			}
 
@@ -418,9 +424,24 @@ class Product extends \Opencart\System\Engine\Model {
 			$sql .= " AND `p`.`manufacturer_id` = '" . (int)$data['filter_manufacturer_id'] . "'";
 		}
 
-		$query = $this->db->query($sql);
-
-		return (int)$query->row['total'];
+		// Reuse counts only for the same SQL, storefront context and calendar day.
+		// The product prefix shares invalidation with the existing product page cache.
+		$fast = defined('OCN_RE_VERSION') && (string)$this->config->get('re_catalog_fast') !== '0';
+		// Start with mappings in this category. Starting from the whole product
+		// table makes each empty sidebar category scan the entire catalogue.
+		if ($fast && !empty($data['filter_category_id']) && empty($data['filter_filter'])
+				&& ($data['filter_search'] ?? '') === '' && ($data['filter_tag'] ?? '') === '') {
+			$sql = 'SELECT /*!80000 STRAIGHT_JOIN */ ' . substr($sql, 7);
+		}
+		if ($fast) {
+			$key = 'product.re6.' . hash('sha256', serialize([$sql, date('Ymd'), $this->config->get('config_customer_group_id'),
+				$this->config->get('config_tax'), $this->session->data['currency'] ?? '']));
+			$cached = $this->cache->get($key);
+			if (isset($cached['total']) && $cached['expires'] > time()) return (int)$cached['total'];
+		}
+		$total = (int)$this->db->query($sql)->row['total'];
+		if ($fast) $this->cache->set($key, ['total' => $total, 'expires' => time()+60], 60);
+		return $total;
 	}
 
 	/**

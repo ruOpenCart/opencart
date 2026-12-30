@@ -240,5 +240,15 @@ if ($registry->has('db')) {
 // invokes subscriptions unconditionally, even when they are disabled.
 (new \Opencart\System\Library\ReScheduler($registry))->scheduled();
 
+// No persistent cron route is left behind when the store rolls back to RE5.
+if (PHP_SAPI === 'cli' && $registry->has('db')) {
+	try {
+		(new \Opencart\System\Library\ReJobs($registry))->run('cron');
+	} catch (\Throwable $e) {
+		$log->write('RE maintenance worker failed: ' . get_class($e));
+		exit(1);
+	}
+}
+
 // Output
 $response->output();
